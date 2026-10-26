@@ -1,0 +1,127 @@
+# ==========================================
+# Datasets & Large Archives (Dữ liệu cuộc thi & File nén)
+# ==========================================
+# Bỏ qua toàn bộ nội dung trong thư mục datasets của các track
+**/datasets/*
+!**/datasets/.gitkeep
+!**/datasets/README.md
+
+# File nén dữ liệu lớn
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+
+# ==========================================
+# Model Weights & Checkpoints (Trọng số mô hình)
+# ==========================================
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+*.onnx
+*.engine
+*.h5
+*.pkl
+*.pickle
+*.joblib
+checkpoints/
+weights/
+saved_models/
+
+# ==========================================
+# Outputs, Predictions & Submissions
+# ==========================================
+outputs/
+predictions/
+results/
+submissions/
+submission.csv
+submission_*.csv
+sub_*.csv
+
+# ==========================================
+# Training Logs & Experiment Tracking
+# ==========================================
+wandb/
+runs/
+lightning_logs/
+mlruns/
+tensorboard/
+logs/
+*.log
+
+# ==========================================
+# Python & Virtual Environments
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Môi trường ảo (Virtualenv / Conda)
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Phân phối / Đóng gói Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# ==========================================
+# Jupyter Notebooks
+# ==========================================
+.ipynb_checkpoints/
+*-checkpoint.ipynb
+
+# ==========================================
+# Environment Variables & Secrets (Bảo mật)
+# ==========================================
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# ==========================================
+# IDEs & Code Editors
+# ==========================================
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.swp
+*.swo
+
+# ==========================================
+# OS Generated Files (Hệ điều hành)
+# ==========================================
+.DS_Store
+.DS_Store?
+._*
+__MACOSX/
+Thumbs.db
+Desktop.ini
+ehthumbs.db
