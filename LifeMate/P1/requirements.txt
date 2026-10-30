@@ -1,0 +1,6 @@
+# P1 Requirements
+pytest>=7.0.0
+torch>=2.0.0
+numpy>=1.24.0
+transformers>=4.40.0
+accelerate>=0.28.0
