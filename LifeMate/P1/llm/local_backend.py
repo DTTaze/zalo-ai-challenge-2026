@@ -267,3 +267,16 @@ class LocalLLMBackend(LLMBackendProtocol):
             }
         )
 
+    def is_ready(self) -> bool:
+        return self._is_loaded and self._model is not None
+
+    def get_model_info(self) -> Dict[str, Any]:
+        return {
+            "model_type": "LocalLLMBackend",
+            "model_name_or_path": self.config.model_path,
+            "device": self.config.device,
+            "dtype": self.config.dtype,
+            "load_in_4bit": self.config.load_in_4bit,
+            "is_loaded": self._is_loaded,
+        }
+

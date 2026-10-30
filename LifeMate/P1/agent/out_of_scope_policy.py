@@ -43,7 +43,9 @@ class OutOfScopePolicy:
         # Các mẫu câu chuyện, thơ, triết lý, không liên quan cuộc sống / thiết bị / dịch vụ
         out_of_scope_indicators = [
             "kể chuyện cổ tích", "kể chuyện ngụ ngôn", "kể cho tôi nghe", "kể chuyện", "làm thơ", "hát một bài",
-            "viết văn", "tâm sự đi", "thị trường chứng khoán"
+            "viết văn", "tâm sự đi", "thị trường chứng khoán", "bài thơ", "thơ lục bát", "sáng tác một bài thơ",
+            "sáng tác thơ", "mua cổ phiếu", "cổ phiếu", "dịch đoạn văn", "sang tiếng nhật", "sang tiếng hàn",
+            "sang tiếng anh", "dịch tiếng", "vé xem phim", "vé xem cgv", "rạp cgv", "lô đề", "dự đoán số"
         ]
         for ind in out_of_scope_indicators:
             if ind in text_lower:
@@ -57,8 +59,19 @@ class OutOfScopePolicy:
                 domain = tool.split(".")[0]
                 domains.add(domain)
 
+        # Các dịch vụ khác (ví dụ vé máy bay, chuyến bay, flight,...) nếu không có trong allowed/active tools -> out of scope
+        service_domain_map = {
+            "flights": ["máy bay", "flight", "vé máy bay", "chuyến bay"],
+            "hotel": ["khách sạn", "hotel", "đặt phòng"]
+        }
+        for s_domain, s_kws in service_domain_map.items():
+            if any(w in text_lower for w in s_kws):
+                if s_domain in domains:
+                    return True
+                return False
+
         domain_keywords = {
-            "smart_home": ["đèn", "quạt", "điều hòa", "bật", "tắt", "light", "device", "thiết bị", "phòng"],
+            "smart_home": ["đèn", "quạt", "điều hòa", "bật", "tắt", "light", "device", "thiết bị", "phòng khách", "phòng ngủ", "phòng tắm", "phòng làm việc", "phòng bếp"],
             "banking": ["chuyển tiền", "chuyển khoản", "tiền", "ngân hàng", "tài khoản", "transfer", "bank"],
             "ride_hailing": ["đặt xe", "gọi xe", "xe máy", "ô tô", "grab", "be", "ride", "về nhà"],
             "email": ["email", "thư", "gửi mail", "hòm thư"],
@@ -75,8 +88,7 @@ class OutOfScopePolicy:
                 # User đề cập domain nhưng domain không có trong active_tools
                 return False
 
-        # Các dịch vụ khác (ví dụ vé máy bay, chuyến bay, flight,...) không có trong domain_keywords
-        if any(w in text_lower for w in ["máy bay", "flight", "vé xem phim", "khách sạn", "hotel"]):
+        if any(w in text_lower for w in ["vé xem phim"]):
             return False
 
         # Nếu là câu chào hỏi, cảm ơn đơn thuần (không yêu cầu hành động)

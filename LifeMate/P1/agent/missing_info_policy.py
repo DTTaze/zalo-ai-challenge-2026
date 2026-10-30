@@ -39,6 +39,17 @@ class MissingInfoPolicy:
             if val is None or val == "":
                 missing.append(field)
 
+        # Kiểm tra x-one-of trong schema
+        # Nếu schema định nghĩa x-one-of (ví dụ [["contact_id"], ["phone_number"]])
+        # và không có trường nào trong nhóm được cung cấp -> thêm danh sách các lựa chọn
+        x_one_of = parameters_schema.get("x-one-of", [])
+        for group in x_one_of:
+            has_group_field = any(provided_args.get(f) is not None and provided_args.get(f) != "" for f in group)
+            if not has_group_field:
+                for f in group:
+                    if f not in missing:
+                        missing.append(f)
+
         return missing
 
     def can_ground_from_context(
