@@ -73,7 +73,9 @@ def run_holdout_evaluation(
     dataset_file: Path,
     output_report_file: Path,
     model_path: str = "d:/models/Qwen2.5-1.5B-Instruct",
-    max_cases: Optional[int] = None
+    max_cases: Optional[int] = None,
+    load_in_4bit: bool = False,
+    dtype: str = "float16",
 ) -> Dict[str, Any]:
     with open(dataset_file, "r", encoding="utf-8") as f:
         ds_data = json.load(f)
@@ -84,14 +86,15 @@ def run_holdout_evaluation(
 
     print("=" * 80)
     print(f"BẮT ĐẦU HOLDOUT EVALUATION (P1.8.4) - {len(cases)} SCENARIOS")
-    print(f"Mô hình: {model_path}")
+    print(f"Mô hình: {model_path} | load_in_4bit={load_in_4bit} | dtype={dtype}")
     print("=" * 80)
 
     # Khởi tạo mô hình
     cfg = LocalLLMConfig(
         model_path=model_path,
         device="cuda" if torch.cuda.is_available() else "cpu",
-        dtype="float16" if torch.cuda.is_available() else "float32",
+        dtype=dtype if torch.cuda.is_available() else "float32",
+        load_in_4bit=load_in_4bit,
         do_sample=False,
         max_new_tokens=256
     )
