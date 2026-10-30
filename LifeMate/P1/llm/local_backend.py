@@ -113,11 +113,10 @@ class LocalLLMBackend(LLMBackendProtocol):
         }
         torch_dtype = dtype_map.get(self.config.dtype, torch.float32)
 
-        # Tối ưu hóa SDPA attention: vô hiệu hóa math kernel (vốn cấp phát O(N^2) ~5.8GB ma trận attention)
-        # Bắt buộc sử dụng mem_efficient_sdp hoặc flash_sdp (chỉ tốn O(N) ~150MB trên CUDA)
+        # Bật đầy đủ các kernel SDPA của PyTorch
         if torch.cuda.is_available() and "cuda" in self.config.device:
             try:
-                torch.backends.cuda.enable_math_sdp(False)
+                torch.backends.cuda.enable_math_sdp(True)
                 torch.backends.cuda.enable_mem_efficient_sdp(True)
                 torch.backends.cuda.enable_flash_sdp(True)
             except Exception as e:

@@ -18,16 +18,62 @@ class ContextBuilder:
     def filter_tool_schemas(
         self,
         all_schemas: Dict[str, Any],
-        allowed_tools: Optional[Set[str]] = None
+        allowed_tools: Optional[Set[str]] = None,
+        user_text: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """
         Lọc danh sách tool schema theo tập allowed_tools được cấp cho sample.
         Nếu allowed_tools is None, trả về toàn bộ all_schemas.
+        Nếu số lượng tools trong context quá lớn (>20 tools), ưu tiên các tools
+        thuộc domain liên quan đến user_text để tránh làm phình context vượt ngưỡng
+        bộ nhớ attention GPU.
         """
+        candidate_names = set(all_schemas.keys()) if allowed_tools is None else set(allowed_tools)
+
+        # Keyword matching map để xác định domain liên quan từ user_text
+        keywords_domain_map = {
+            "smart_home": ["đèn", "quạt", "điều hòa", "nhiệt độ", "công tắc", "thiết bị", "phòng", "bếp", "khách", "ngủ", "nhà"],
+            "phone": ["gọi", "cuộc gọi", "điện thoại", "mẹ", "bố", "anh", "em", "chị", "liên lạc", "alo"],
+            "contacts": ["danh bạ", "số điện thoại", "sđt", "tìm số", "lưu số", "người quen"],
+            "sms": ["tin nhắn", "sms", "gửi tin", "nhắn tin", "nhắn cho"],
+            "alarm": ["báo thức", "đặt báo thức", "hẹn giờ", "chuông", "dậy"],
+            "reminders": ["nhắc nhở", "nhắc", "ghi nhớ", "deadline", "hẹn", "quên"],
+            "calendar": ["lịch", "sự kiện", "họp", "cuộc hẹn", "ngày mai", "hôm nay", "thứ"],
+            "weather": ["thời tiết", "mưa", "nắng", "nhiệt độ", "dự báo", "độ ẩm", "nóng", "lạnh"],
+            "music": ["nhạc", "bài hát", "phát nhạc", "ca sĩ", "album", "playlist", "nghe nhạc", "âm lượng"],
+            "tv": ["tivi", "tv", "kênh", "chiếu", "phim"],
+            "bill_payment": ["hóa đơn", "tiền điện", "tiền nước", "thanh toán", "nạp tiền", "tiền mạng", "internet"],
+            "ewallet": ["ví", "chuyển tiền", "số dư", "nạp", "rút", "tài khoản", "qr"],
+            "ride_hailing": ["xe", "đặt xe", "cuốc xe", "tài xế", "grab", "be", "đến đón", "chở"],
+            "food_delivery": ["đồ ăn", "giao hàng", "món", "cơm", "trà sữa"],
+            "gold_price": ["giá vàng", "vàng", "sjc"],
+            "fuel_price": ["giá xăng", "xăng", "dầu", "ron 95", "e5"],
+            "chat_ott": ["zalo", "tin nhắn zalo", "gửi ảnh"],
+        }
+
+        selected_names: Set[str] = set()
+        if user_text and len(candidate_names) > 20:
+            text_lower = user_text.lower()
+            matched_domains = set()
+            for domain, kws in keywords_domain_map.items():
+                if any(kw in text_lower for kw in kws):
+                    matched_domains.add(domain)
+
+            # Luôn giữ lại meta tools như sys.ask_missing_info
+            for name in candidate_names:
+                domain = name.split(".")[0]
+                if domain in matched_domains or domain == "sys":
+                    selected_names.add(name)
+
+            # Nếu quá ít hoặc không match được keyword, giữ nguyên candidate_names
+            if len(selected_names) < 3:
+                selected_names = candidate_names
+        else:
+            selected_names = candidate_names
+
         filtered: List[Dict[str, Any]] = []
         for name, schema in all_schemas.items():
-            if allowed_tools is None or name in allowed_tools:
-                # Chuẩn hóa về format tool schema
+            if name in selected_names:
                 tool_dict = {
                     "type": "function",
                     "function": {

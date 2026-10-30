@@ -120,7 +120,7 @@ class AgentController:
 
         # Lọc danh sách tool_schemas theo allowed_tools để đưa vào LLM context
         active_tool_schemas = self.context_builder.filter_tool_schemas(
-            catalog_schemas, allowed_tools=allowed_tools
+            catalog_schemas, allowed_tools=allowed_tools, user_text=text
         )
 
         # 2. Khởi tạo messages hội thoại
