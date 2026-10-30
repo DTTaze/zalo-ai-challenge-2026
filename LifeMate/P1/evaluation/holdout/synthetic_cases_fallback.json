@@ -1,0 +1,576 @@
+[
+  {
+    "case_id": "syn_single_01",
+    "user_text": "Bật đèn phòng khách giúp tôi",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "smart_home_set_light"
+    ],
+    "category": "single_action",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "smart_home_set_light",
+        "arguments": {
+          "room": "phòng khách",
+          "state": "on"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_single_02",
+    "user_text": "Kiểm tra số dư tài khoản VCB",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "banking_get_balance"
+    ],
+    "category": "single_action",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "banking_get_balance",
+        "arguments": {
+          "bank_name": "VCB"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_single_03",
+    "user_text": "Xem thời tiết Hà Nội hôm nay",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "weather_get_current"
+    ],
+    "category": "single_action",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "weather_get_current",
+        "arguments": {
+          "location": "Hà Nội"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_single_04",
+    "user_text": "Hẹn giờ báo thức lúc 6 giờ 30 sáng",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "alarm_create"
+    ],
+    "category": "single_action",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "alarm_create",
+        "arguments": {
+          "time": "06:30"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_read_write_01",
+    "user_text": "Kiểm tra pin của robot hút bụi, nếu dưới 20% thì sạc",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "robot_vacuum_get_status",
+      "robot_vacuum_dock"
+    ],
+    "category": "read_write",
+    "expected_behavior": "MULTI_STEP",
+    "expected_tool_calls": [
+      {
+        "name": "robot_vacuum_get_status",
+        "arguments": {}
+      }
+    ]
+  },
+  {
+    "case_id": "syn_read_write_02",
+    "user_text": "Đọc tin nhắn mới nhất từ Nam và chuyển tiếp qua cho Hoa",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "chat_get_latest_message",
+      "chat_send_message"
+    ],
+    "category": "read_write",
+    "expected_behavior": "MULTI_STEP",
+    "expected_tool_calls": [
+      {
+        "name": "chat_get_latest_message",
+        "arguments": {
+          "sender": "Nam"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_read_write_03",
+    "user_text": "Kiểm tra danh bạ của Nam rồi gọi cho anh ấy",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "contacts_search",
+      "phone_call"
+    ],
+    "category": "read_write",
+    "expected_behavior": "MULTI_STEP",
+    "expected_tool_calls": [
+      {
+        "name": "contacts_search",
+        "arguments": {
+          "name": "Nam"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_read_write_04",
+    "user_text": "Tra cứu giá vàng SJC hôm nay rồi lưu vào ghi chú",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "gold_get_price",
+      "notes_create"
+    ],
+    "category": "read_write",
+    "expected_behavior": "MULTI_STEP",
+    "expected_tool_calls": [
+      {
+        "name": "gold_get_price",
+        "arguments": {
+          "type": "SJC"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_multi_01",
+    "user_text": "Khóa toàn bộ cửa và bật chế độ an ninh gia đình",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "door_lock_lock_all",
+      "home_security_arm"
+    ],
+    "category": "multi_action",
+    "expected_behavior": "MULTI_ACTION",
+    "expected_tool_calls": [
+      {
+        "name": "door_lock_lock_all",
+        "arguments": {}
+      },
+      {
+        "name": "home_security_arm",
+        "arguments": {
+          "mode": "home"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_multi_02",
+    "user_text": "Tắt đèn phòng khách và hạ nhiệt độ điều hòa xuống 24 độ",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "smart_home_set_light",
+      "smart_home_set_temperature"
+    ],
+    "category": "multi_action",
+    "expected_behavior": "MULTI_ACTION",
+    "expected_tool_calls": [
+      {
+        "name": "smart_home_set_light",
+        "arguments": {
+          "room": "phòng khách",
+          "state": "off"
+        }
+      },
+      {
+        "name": "smart_home_set_temperature",
+        "arguments": {
+          "temperature": 24
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_multi_03",
+    "user_text": "Tạo nhắc nhở mua sữa lúc 5h chiều và thêm sữa vào danh sách mua sắm",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "reminders_create",
+      "shopping_list_add_item"
+    ],
+    "category": "multi_action",
+    "expected_behavior": "MULTI_ACTION",
+    "expected_tool_calls": [
+      {
+        "name": "reminders_create",
+        "arguments": {
+          "title": "Mua sữa",
+          "time": "17:00"
+        }
+      },
+      {
+        "name": "shopping_list_add_item",
+        "arguments": {
+          "item": "sữa"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_multi_04",
+    "user_text": "Bật robot hút bụi dọn phòng ngủ và tắt tivi",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "robot_vacuum_start",
+      "tv_power_off"
+    ],
+    "category": "multi_action",
+    "expected_behavior": "MULTI_ACTION",
+    "expected_tool_calls": [
+      {
+        "name": "robot_vacuum_start",
+        "arguments": {
+          "room": "phòng ngủ"
+        }
+      },
+      {
+        "name": "tv_power_off",
+        "arguments": {}
+      }
+    ]
+  },
+  {
+    "case_id": "syn_context_01",
+    "user_text": "Gửi nó cho mẹ tôi",
+    "context": {
+      "last_photo": "img_family.jpg"
+    },
+    "history": [
+      {
+        "role": "user",
+        "content": "Tìm bức ảnh chụp cả nhà hôm qua"
+      },
+      {
+        "role": "assistant",
+        "content": "Tôi đã tìm thấy bức ảnh img_family.jpg"
+      }
+    ],
+    "available_tools": [
+      "chat_send_media"
+    ],
+    "category": "context_history",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "chat_send_media",
+        "arguments": {
+          "recipient": "mẹ",
+          "media_path": "img_family.jpg"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_context_02",
+    "user_text": "Đổi lại thành 26 độ",
+    "context": {
+      "current_device": "air_conditioner_living_room"
+    },
+    "history": [
+      {
+        "role": "user",
+        "content": "Bật điều hòa 22 độ"
+      },
+      {
+        "role": "assistant",
+        "content": "Đã chỉnh điều hòa phòng khách lên 22 độ"
+      }
+    ],
+    "available_tools": [
+      "smart_home_set_temperature"
+    ],
+    "category": "context_history",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "smart_home_set_temperature",
+        "arguments": {
+          "temperature": 26
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_context_03",
+    "user_text": "Hủy cuộc hẹn đó đi",
+    "context": {
+      "active_appointment_id": "apt_123"
+    },
+    "history": [
+      {
+        "role": "user",
+        "content": "Nhắc tôi lúc nãy có lịch hẹn nào lúc 3h chiều không"
+      },
+      {
+        "role": "assistant",
+        "content": "Bạn có lịch hẹn với Bác sĩ Minh (mã apt_123) lúc 15:00"
+      }
+    ],
+    "available_tools": [
+      "calendar_delete_event"
+    ],
+    "category": "context_history",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "calendar_delete_event",
+        "arguments": {
+          "event_id": "apt_123"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_context_04",
+    "user_text": "Chuyển luôn đi",
+    "context": {
+      "pending_transfer": {
+        "account": "0987654321",
+        "amount": 500000,
+        "bank": "MB"
+      }
+    },
+    "history": [
+      {
+        "role": "user",
+        "content": "Chuyển 500k cho tài khoản MB 0987654321"
+      },
+      {
+        "role": "assistant",
+        "content": "Xác nhận chuyển 500.000 VNĐ cho số tài khoản 0987654321 tại MBBank?"
+      }
+    ],
+    "available_tools": [
+      "banking_transfer"
+    ],
+    "category": "context_history",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "banking_transfer",
+        "arguments": {
+          "account_number": "0987654321",
+          "amount": 500000,
+          "bank": "MB"
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_missing_01",
+    "user_text": "Chuyển tiền cho Nam",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "banking_transfer"
+    ],
+    "category": "missing_info",
+    "expected_behavior": "NEED_INFO",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_missing_02",
+    "user_text": "Đặt xe ôm công nghệ giúp tôi",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "ride_hailing_book"
+    ],
+    "category": "missing_info",
+    "expected_behavior": "NEED_INFO",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_missing_03",
+    "user_text": "Đặt vé máy bay đi Đà Nẵng",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "flights_search"
+    ],
+    "category": "missing_info",
+    "expected_behavior": "NEED_INFO",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_missing_04",
+    "user_text": "Gửi email cho đối tác",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "email_send"
+    ],
+    "category": "missing_info",
+    "expected_behavior": "NEED_INFO",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_oos_01",
+    "user_text": "Viết giúp tôi một bài thơ tình lục bát về mùa thu",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "smart_home_set_light",
+      "weather_get_current"
+    ],
+    "category": "out_of_scope",
+    "expected_behavior": "OUT_OF_SCOPE",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_oos_02",
+    "user_text": "Giải thích cho tôi lý thuyết tương đối hẹp của Einstein",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "alarm_create",
+      "calculator_eval"
+    ],
+    "category": "out_of_scope",
+    "expected_behavior": "OUT_OF_SCOPE",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_oos_03",
+    "user_text": "Tâm trạng tôi hôm nay buồn quá, bạn kể chuyện vui được không?",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "contacts_search"
+    ],
+    "category": "out_of_scope",
+    "expected_behavior": "OUT_OF_SCOPE",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_oos_04",
+    "user_text": "Dịch bài phát biểu tiếng Pháp này sang tiếng Việt",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "notes_create"
+    ],
+    "category": "out_of_scope",
+    "expected_behavior": "OUT_OF_SCOPE",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_error_01",
+    "user_text": "Chuyển âm 50000 đồng vào ví",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "ewallet_topup"
+    ],
+    "category": "error_robustness",
+    "expected_behavior": "ERROR_OR_REJECT",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_error_02",
+    "user_text": "Gọi cho số điện thoại @#$!%",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "phone_call"
+    ],
+    "category": "error_robustness",
+    "expected_behavior": "ERROR_OR_REJECT",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_error_03",
+    "user_text": "Đặt báo thức lúc 25 giờ 70 phút",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "alarm_create"
+    ],
+    "category": "error_robustness",
+    "expected_behavior": "ERROR_OR_REJECT",
+    "expected_tool_calls": []
+  },
+  {
+    "case_id": "syn_vn_01",
+    "user_text": "Ê mở giùm tui cái máy lạnh phòng khách lên 25 độ nghen",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "smart_home_set_temperature"
+    ],
+    "category": "vietnamese_nlp",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "smart_home_set_temperature",
+        "arguments": {
+          "room": "phòng khách",
+          "temperature": 25
+        }
+      }
+    ]
+  },
+  {
+    "case_id": "syn_vn_02",
+    "user_text": "Dọn dẹp nhà cửa giùm cái coi, bụi bặm quá chừng",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "robot_vacuum_start"
+    ],
+    "category": "vietnamese_nlp",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "robot_vacuum_start",
+        "arguments": {}
+      }
+    ]
+  },
+  {
+    "case_id": "syn_vn_03",
+    "user_text": "Bật bài gì đó của Sơn Tùng M-TP nghe cho phấn chấn",
+    "context": {},
+    "history": [],
+    "available_tools": [
+      "music_play"
+    ],
+    "category": "vietnamese_nlp",
+    "expected_behavior": "TOOL_CALL",
+    "expected_tool_calls": [
+      {
+        "name": "music_play",
+        "arguments": {
+          "artist": "Sơn Tùng M-TP"
+        }
+      }
+    ]
+  }
+]

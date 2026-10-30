@@ -1,0 +1,31 @@
+# Datasets and local data
+Data/
+data_local/
+datasets/
+models/
+checkpoints/
+
+# Environments and secrets
+.env
+.env.*
+!.env.example
+
+# Evaluation outputs and reports
+P1/evaluation/reports/
+reports/
+eval_outputs/
+
+# Python cache and testing artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

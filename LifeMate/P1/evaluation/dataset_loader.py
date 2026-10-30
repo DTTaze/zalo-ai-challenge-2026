@@ -50,6 +50,7 @@ class EvalDatasetLoader:
                 self.data_root = PROJECT_ROOT / "Data" / "train+public_test"
 
         self.synthetic_path = PROJECT_ROOT / "data_local" / "synthetic" / "synthetic_cases.jsonl"
+        self.fallback_synthetic_path = PROJECT_ROOT / "P1" / "evaluation" / "holdout" / "synthetic_cases_fallback.json"
 
     def load_mock_cases(self) -> List[EvalCase]:
         """Tạo sẵn fixture mock nhỏ trong code, không cần external file hay GPU."""
@@ -81,14 +82,35 @@ class EvalDatasetLoader:
         ]
 
     def load_synthetic_cases(self, file_path: Optional[Path] = None) -> Tuple[str, List[EvalCase]]:
-        """Đọc danh sách synthetic cases từ file JSONL cục bộ."""
+        """Đọc danh sách synthetic cases từ file JSONL cục bộ hoặc fallback file JSON."""
         target_path = Path(file_path) if file_path else self.synthetic_path
         if not target_path.exists():
-            logger.warning("Synthetic dataset không tìm thấy tại: %s", target_path)
-            return DatasetLoadStatus.BLOCKED, []
+            if not file_path and self.fallback_synthetic_path.exists():
+                target_path = self.fallback_synthetic_path
+            else:
+                logger.warning("Synthetic dataset không tìm thấy tại: %s", target_path)
+                return DatasetLoadStatus.BLOCKED, []
 
         cases = []
         try:
+            if target_path.suffix == ".json":
+                with open(target_path, "r", encoding="utf-8") as f:
+                    raw_items = json.load(f)
+                for line_idx, item in enumerate(raw_items, start=1):
+                    case = EvalCase(
+                        case_id=item.get("case_id", f"syn_{line_idx:03d}"),
+                        user_text=item.get("user_text", ""),
+                        available_tools=item.get("available_tools", []),
+                        context=item.get("context", {}),
+                        history=item.get("history", []),
+                        category=item.get("category", "synthetic"),
+                        expected_behavior=item.get("expected_behavior"),
+                        expected_tool_calls=item.get("expected_tool_calls"),
+                        expected_state_hash=item.get("expected_state_hash"),
+                    )
+                    cases.append(case)
+                return DatasetLoadStatus.READY, cases
+
             with open(target_path, "r", encoding="utf-8") as f:
                 for line_idx, line in enumerate(f, start=1):
                     line_clean = line.strip()
