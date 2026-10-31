@@ -1,2 +1,5 @@
 khi tới out of scope gây nghễn vram
 khi nạp model phải sài eager để không bị mất case đầu tiên do lazy loading gây chậm
+Ai tự hard code thêm thủ công
+Qwen bị nhạy cảm mẫu cho trước
+load phù hợp chạy được trên mô hình tránh trả lỗi không phù hợp 6

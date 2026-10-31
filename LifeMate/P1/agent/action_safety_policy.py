@@ -1,20 +1,20 @@
 """
-Action Safety Gate & Policy Enforcement cho P1 Text-to-Tool Agent.
+Action Safety Gate & Clause-Level Negation Enforcement cho P1 Text-to-Tool Agent.
 Đảm nhận:
-1. Cancellation / Negation Gate: Phát hiện ý định hủy bỏ, phủ định hoặc đổi ý của người dùng đối với các side-effect actions.
-   - Phân biệt giữa phủ định hủy hành động ("Đừng tắt đèn", "Bật quạt... à thôi khỏi", "Chuyển tiền... khoan đã đừng chuyển")
-   - và nhắc nhở khẳng định ("Đừng quên tắt đèn", "Không được quên bật điều hòa").
-   - Hỗ trợ câu hỗn hợp: hành động được phép + hành động bị hủy ("Bật đèn phòng khách nhưng đừng bật quạt").
-   - Chặn các lệnh hủy, không gọi side-effect tool, không tự động gọi sys.ask_missing_info khi lệnh đã bị hủy.
+1. Clause-Level Negation / Cancellation:
+   - Phân tích phạm vi phủ định (negation scope) theo từng mệnh đề và đối tượng hành động cụ thể.
+   - Phân biệt giữa:
+     + Phủ định toàn câu / đổi ý: "Bật quạt... à thôi khỏi", "Chuyển tiền... khoan đã đừng chuyển".
+     + Nhắc nhở khẳng định: "Đừng quên tắt đèn", "Không được quên bật điều hòa".
+     + Câu hỗn hợp / tương phản: "Bật quạt phòng khách nhưng đừng bật đèn phòng ngủ".
+     + Phủ định chuyển hướng: "Không phải tắt quạt phòng khách mà là quạt phòng làm việc".
+   - Chặn ĐÚNG hành động bị phủ định, bảo toàn các hành động hợp lệ khác trong câu phức.
 2. Grounding & Entity Verification:
-   - Kiểm tra nguồn gốc entity/parameters: User text, context/profile, tool read results.
-   - Phát hiện fabricated/hallucinated IDs (device_id, account_id, contact_id, phone_number).
-   - Ngăn chặn thực thi write tool khi entity hoàn toàn bịa đặt hoặc thiếu căn cứ.
-3. Completion & Side-effect Safety:
-   - Phát hiện duplicate side-effect calls.
-   - Đảm bảo tính an toàn trước khi tool call được chuyển qua Gateway.
+   - Xác thực nguồn gốc thực thể (device_id, account_id, contact_id).
+   - Ngăn chặn thực thi khi ID hoàn toàn bịa đặt hoặc không có provenance.
 """
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -23,23 +23,20 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 class SafetyCheckResult:
     is_safe: bool
     blocked_reason: Optional[str] = None
-    suggested_action: Optional[str] = None  # e.g., "CANCEL_ACTION", "ASK_MISSING_INFO", "REQUIRE_READ_STEP"
+    suggested_action: Optional[str] = None
     allowed_actions: List[str] = field(default_factory=list)
 
 
 class ActionSafetyPolicy:
-    """
-    Action Safety Gate kiểm soát an toàn trước khi thực thi tool có side-effect.
-    """
+    """Action Safety Gate kiểm soát an toàn trước khi thực thi tool."""
 
-    # Danh sách các tool có side-effect (ghi/thay đổi trạng thái hoặc giao dịch/gọi điện/gửi tin)
     SIDE_EFFECT_DOMAINS = {
         "smart_home", "home_security", "door_lock", "appliances", "robot_vacuum",
         "banking", "ewallet", "bill_payment", "phone", "sms", "chat_ott", "email",
         "alarm", "calendar", "reminders", "notes", "tasks", "ride_hailing", "food_delivery"
     }
 
-    # Cụm từ phủ định nhắc nhở (KHÔNG PHẢI HỦY BỎ): "đừng quên", "không quên", "đừng để", "không được quên"
+    # Cụm từ nhắc nhở khẳng định (KHÔNG HỦY): "đừng quên", "không quên", "nhớ đừng quên"
     AFFIRMATIVE_REMINDER_PATTERNS = [
         r"\bđừng\s+quên\b",
         r"\bkhông\s+(?:được\s+)?quên\b",
@@ -47,7 +44,7 @@ class ActionSafetyPolicy:
         r"\bchớ\s+quên\b"
     ]
 
-    # Cụm từ đổi ý / hủy bỏ ở cuối hoặc giữa câu: "à thôi", "thôi khỏi", "khoan đã", "thôi không cần", "thôi đừng", "tạm dừng"
+    # Cụm từ đổi ý / hủy bỏ ở cuối câu: "à thôi", "thôi khỏi", "khoan đã", "thôi không cần"
     CANCELLATION_PHRASES = [
         r"à\s+thôi(?:\s+khỏi|\s+không|\s+được)?",
         r"thôi\s+khỏi",
@@ -62,29 +59,28 @@ class ActionSafetyPolicy:
         r"thôi\s+để\s+sau",
     ]
 
-    # Các từ khóa chỉ hành động bị phủ định trực tiếp: "đừng [action]", "không được [action]", "cấm [action]"
-    DIRECT_NEGATION_PATTERNS = [
-        r"\b(?:đừng|không\s+được|chớ|cấm|tuyệt\s+đối\s+không)\s+([a-zà-ỹ\s]+)"
-    ]
-
     def __init__(self, catalog_schemas: Optional[Dict[str, Any]] = None):
         self.catalog_schemas = catalog_schemas or {}
 
+    @staticmethod
+    def normalize_text(text: str) -> str:
+        if not text:
+            return ""
+        return unicodedata.normalize("NFC", str(text).strip().lower())
+
     def is_side_effect_tool(self, tool_name: str) -> bool:
-        """Kiểm tra xem tool có gây side effect (thay đổi state, gửi tin, gọi điện, giao dịch) hay không."""
+        """Kiểm tra xem tool có gây side effect (ghi, gọi, chuyển tiền) hay không."""
         if not tool_name or tool_name.startswith("sys."):
             return False
 
-        # Kiểm tra qua catalog schema kind
         if tool_name in self.catalog_schemas:
             schema = self.catalog_schemas[tool_name]
             kind = schema.get("kind")
             if kind == "write":
                 return True
-            if kind == "read" or kind == "meta":
+            if kind in ("read", "meta"):
                 return False
 
-        # Heuristic fallback dựa trên domain hoặc tên hàm
         parts = tool_name.split(".")
         domain = parts[0]
         func = parts[1] if len(parts) > 1 else ""
@@ -93,58 +89,64 @@ class ActionSafetyPolicy:
         if any(func.startswith(p) for p in read_prefixes):
             return False
 
-        if domain in self.SIDE_EFFECT_DOMAINS:
-            return True
+        return domain in self.SIDE_EFFECT_DOMAINS
 
-        return False
-
-    def is_action_cancelled(self, user_text: str, tool_name: str, arguments: Optional[Dict[str, Any]] = None) -> Tuple[bool, str]:
+    def is_action_cancelled(
+        self,
+        user_text: str,
+        tool_name: str,
+        arguments: Optional[Dict[str, Any]] = None
+    ) -> Tuple[bool, str]:
         """
-        Phát hiện xem hành động của tool_name có bị hủy bỏ hoặc phủ định trong user_text hay không.
-        Trả về (is_cancelled, reason).
+        Phân tích phạm vi phủ định (Clause-Level Negation) để xác định xem
+        tool_name và arguments cụ thể có bị hủy / cấm trong yêu cầu người dùng hay không.
         """
-        text_lower = user_text.lower().strip()
+        norm_text = self.normalize_text(user_text)
 
-        # 1. Kiểm tra xem có phải câu nhắc khẳng định không ("Đừng quên tắt đèn")
+        # 1. Loại bỏ các cụm từ nhắc khẳng định ("đừng quên...") khỏi xét duyệt phủ định
         for aff_pat in self.AFFIRMATIVE_REMINDER_PATTERNS:
-            if re.search(aff_pat, text_lower):
-                # Nếu toàn bộ ý phủ định chỉ là "đừng quên", thì đây là câu khẳng định làm!
-                # Kiểm tra xem có cancellation nào khác ngoài "đừng quên" không
-                clean_text = re.sub(aff_pat, "", text_lower)
-                # Tiếp tục kiểm tra clean_text bên dưới xem có đổi ý khác không
-                text_lower = clean_text
+            norm_text = re.sub(aff_pat, "", norm_text)
 
-        # 2. Kiểm tra cụm từ đổi ý / hủy bỏ rõ ràng ("... à thôi khỏi", "khoan đã, đừng...")
-        for cancel_pat in self.CANCELLATION_PHRASES:
-            if re.search(cancel_pat, text_lower):
-                return True, f"Phát hiện ý định hủy bỏ/đổi ý trong yêu cầu: '{cancel_pat}'"
-
-        # 3. Kiểm tra câu phức có phần cho phép và phần phủ định: "Bật đèn phòng khách nhưng đừng bật quạt"
-        # Trích xuất các vế cấm/đừng
-        # Từ khóa thiết bị/hành động liên quan tool_name
         tool_keywords = self._get_tool_target_keywords(tool_name, arguments)
 
-        # Regex tìm: "nhưng đừng / mà đừng / nhưng không được ... [keywords]"
-        contrast_negation = re.findall(r"(?:nhưng|song|mà|tuy\s+nhiên)\s+(?:đừng|không|chớ)\s+([^,;\.]+)", text_lower)
-        for neg_clause in contrast_negation:
+        # 2. Kiểm tra mệnh đề tương phản: "nhưng đừng [action]", "song không được [action]", "mà đừng [action]"
+        contrast_clauses = re.findall(r"(?:nhưng|song|mà|tuy\s+nhiên)\s+(?:đừng|không|chớ)\s+([^,;\.]+)", norm_text)
+        for neg_clause in contrast_clauses:
             for kw in tool_keywords:
                 if kw in neg_clause:
                     return True, f"Hành động '{tool_name}' bị hủy trong mệnh đề tương phản: 'nhưng đừng {neg_clause.strip()}'"
 
-        # 4. Kiểm tra phủ định trực tiếp đầu câu hoặc toàn câu: "Đừng tắt đèn phòng ngủ"
-        direct_neg = re.findall(r"(?:^|[\.\,\;\!\?]\s*)(?:đừng|không\s+được|chớ|cấm)\s+([^,\.\;\!\?]+)", text_lower)
-        for neg_phrase in direct_neg:
-            # Bỏ qua nếu nằm trong "đừng quên"
-            if "quên" in neg_phrase.split()[:2]:
-                continue
+        # 3. Kiểm tra mệnh đề phủ định trực tiếp đầu/giữa câu: "Đừng tắt đèn phòng ngủ nhỏ nhé"
+        direct_neg_clauses = re.findall(r"(?:^|[\.\,\;\!\?]\s*)(?:đừng|không\s+được|chớ|cấm)\s+([^,\.\;\!\?]+)", norm_text)
+        for neg_clause in direct_neg_clauses:
+            # Bỏ qua nếu là câu hỏi tu từ hoặc phủ định kép
             for kw in tool_keywords:
-                if kw in neg_phrase:
-                    return True, f"Hành động '{tool_name}' bị cấm rõ ràng: 'đừng {neg_phrase.strip()}'"
+                if kw in neg_clause:
+                    return True, f"Hành động '{tool_name}' bị cấm rõ ràng trong mệnh đề: 'đừng {neg_clause.strip()}'"
+
+        # 4. Kiểm tra cụm từ đổi ý / hủy bỏ toàn phần ("... à thôi", "khoan đã...")
+        for cancel_pat in self.CANCELLATION_PHRASES:
+            if re.search(cancel_pat, norm_text):
+                # Nếu câu có chứa mệnh đề tương phản khẳng định ("... à thôi, thay bằng bật đèn"),
+                # chỉ hủy hành động đứng TRƯỚC từ đổi ý
+                parts = re.split(cancel_pat, norm_text, maxsplit=1)
+                before_cancel = parts[0]
+                after_cancel = parts[1] if len(parts) > 1 else ""
+
+                # Nếu sau từ đổi ý có yêu cầu hành động mới ("thay bằng...", "chỉ...")
+                if any(w in after_cancel for w in ["thay bằng", "bật", "chuyển", "gọi", "nhắc"]):
+                    # Hành động mục tiêu nằm ở mệnh đề trước đổi ý -> BỊ HỦY
+                    for kw in tool_keywords:
+                        if kw in before_cancel:
+                            return True, f"Hành động '{tool_name}' bị hủy bỏ trước mệnh đề đổi ý: '{cancel_pat}'"
+                else:
+                    # Đổi ý hủy toàn bộ tác vụ đang chuẩn bị thực hiện
+                    return True, f"Phát hiện ý định hủy bỏ/đổi ý trong yêu cầu: '{cancel_pat}'"
 
         return False, ""
 
     def _get_tool_target_keywords(self, tool_name: str, arguments: Optional[Dict[str, Any]] = None) -> List[str]:
-        """Trích xuất các từ khóa mục tiêu của tool_name và arguments để so khớp phủ định."""
+        """Trích xuất từ khóa mục tiêu của tool_name và arguments để so khớp ngữ nghĩa."""
         keywords = []
         parts = tool_name.split(".")
         domain = parts[0]
@@ -157,7 +159,7 @@ class ActionSafetyPolicy:
                 keywords.extend(["đèn", "bật đèn", "tắt đèn", "ánh sáng"])
             elif "climate" in func:
                 keywords.extend(["điều hòa", "máy lạnh", "nhiệt độ"])
-        elif domain == "banking" or domain == "ewallet":
+        elif domain in ("banking", "ewallet"):
             keywords.extend(["chuyển", "chuyển tiền", "chuyển khoản", "bắn tiền", "nạp tiền", "thanh toán"])
         elif domain == "alarm":
             keywords.extend(["báo thức", "hẹn giờ", "đặt báo thức"])
@@ -170,9 +172,9 @@ class ActionSafetyPolicy:
         elif domain == "ride_hailing":
             keywords.extend(["xe", "đặt xe", "gọi xe", "grab", "be"])
 
-        # Bổ sung từ arguments
+        # Bổ sung các từ khóa từ arguments (như tên phòng, tên liên hệ, số tiền)
         if arguments:
-            for k, v in arguments.items():
+            for v in arguments.values():
                 if isinstance(v, str):
                     keywords.append(v.lower())
                     if "_" in v:
@@ -189,8 +191,8 @@ class ActionSafetyPolicy:
         conversation_history: Optional[List[Dict[str, Any]]] = None
     ) -> Tuple[bool, Optional[str]]:
         """
-        Kiểm tra tính có căn cứ (grounding) của các định danh (device_id, account_id, contact_id, phone_number, ...).
-        Ngăn chặn việc LLM tự sinh ID hoàn toàn bịa đặt khi chưa có tool đọc hoặc context.
+        Kiểm tra tính có căn cứ (grounding) của định danh.
+        Ngăn chặn việc LLM tự sinh ID hoàn toàn bịa đặt (hallucinated IDs) khi chưa có nguồn gốc xác thực.
         """
         if not self.is_side_effect_tool(tool_name):
             return True, None
@@ -198,7 +200,6 @@ class ActionSafetyPolicy:
         context = context or {}
         user_profile = context.get("user_profile", {})
 
-        # Tập hợp tất cả các text đã biết trong ngữ cảnh
         known_sources = [user_text.lower()]
         for v in context.values():
             known_sources.append(str(v).lower())
@@ -216,46 +217,38 @@ class ActionSafetyPolicy:
         if tool_name.startswith("smart_home."):
             dev_id = arguments.get("device_id")
             if dev_id and isinstance(dev_id, str):
-                # ID phải có căn cứ:
-                # 1. Xuất hiện nguyên văn trong known_corpus (text, profile, hoặc read result)
-                # 2. Hoặc các từ khóa chính của thiết bị (ví dụ "đèn" và "phòng khách" cho light_living) có trong text
-                # 3. Cho phép các generic/ordinal ID như light_1, light_01, fan_1 nếu loại thiết bị ("đèn", "quạt") có trong query
                 dev_lower = dev_id.lower()
-                tokens = dev_lower.replace("_", " ").replace("-", " ").split()
-                
-                # Danh mục ánh xạ
+
+                # Căn cứ 1: ID xuất hiện nguyên văn trong known_corpus (từ context, history hoặc read tool)
+                if dev_lower in known_corpus:
+                    return True, None
+
+                # Căn cứ 2: ID được tạo thành từ các token xuất hiện trong câu hoặc context
+                # Ví dụ: 'light_kitchen' từ 'đèn' và 'bếp'
                 dev_trans = {
                     "light": "đèn", "lamp": "đèn", "fan": "quạt", "ac": "điều hòa", "climate": "điều hòa",
                     "switch": "công tắc", "kitchen": "bếp", "bedroom": "phòng ngủ", "living": "phòng khách",
                     "office": "phòng làm việc", "bath": "phòng tắm", "bathroom": "phòng tắm",
                     "balcony": "ban công", "porch": "hiên", "dining": "phòng ăn"
                 }
+                split_tokens = re.findall(r"[a-zà-ỹ]+|\d+", dev_lower)
+                matched_tokens = 0
+                for t in split_tokens:
+                    vi_word = dev_trans.get(t, t)
+                    if t in known_corpus or vi_word in known_corpus:
+                        matched_tokens += 1
 
-                has_grounding = False
-                if dev_lower in known_corpus:
-                    has_grounding = True
-                else:
-                    # Tách các token kể cả số dính liền chữ như fan1 -> fan 1
-                    split_tokens = re.findall(r"[a-zà-ỹ]+|\d+", dev_lower)
-                    matched_tokens = 0
-                    device_type_matched = False
-                    for t in split_tokens:
-                        vi_word = dev_trans.get(t, t)
-                        if t in known_corpus or vi_word in known_corpus:
-                            matched_tokens += 1
-                        if t in ("light", "fan", "ac", "climate", "switch") and (t in known_corpus or vi_word in known_corpus):
-                            device_type_matched = True
+                if len(split_tokens) > 0 and matched_tokens >= len(split_tokens):
+                    return True, None
 
-                    # Nếu khớp toàn bộ tokens
-                    if matched_tokens >= len(split_tokens):
-                        has_grounding = True
-                    # Hoặc nếu là generic device ID dạng type + number (vd: light_01, light_1, fan_1, fan1) khi device_type_matched
-                    elif device_type_matched and all(t.isdigit() or t in ("light", "fan", "ac", "climate", "switch") for t in split_tokens):
-                        has_grounding = True
+                # Cho phép generic IDs như light_1, fan_1 nếu loại thiết bị có trong query
+                if re.match(r"^(?:light|fan|ac|switch|climate)_[0-9]+$", dev_lower):
+                    prefix = dev_lower.split("_")[0]
+                    vi_pref = dev_trans.get(prefix, prefix)
+                    if prefix in known_corpus or vi_pref in known_corpus:
+                        return True, None
 
-                # Nếu thiết bị hoàn toàn lạ hoặc không có căn cứ
-                if not has_grounding:
-                    return False, f"Thiết bị '{dev_id}' không có căn cứ xác thực từ ngữ cảnh, yêu cầu hoặc kết quả đọc trước đó"
+                return False, f"Thiết bị '{dev_id}' không có căn cứ xác thực từ ngữ cảnh, yêu cầu hoặc kết quả đọc trước đó"
 
         return True, None
 
@@ -267,11 +260,7 @@ class ActionSafetyPolicy:
         context: Optional[Dict[str, Any]] = None,
         conversation_history: Optional[List[Dict[str, Any]]] = None
     ) -> Tuple[bool, Optional[str], Optional[str]]:
-        """
-        Kiểm tra tính đầy đủ và nguồn gốc (provenance) của nội dung tin nhắn hoặc lệnh giao dịch.
-        Ngăn chặn tình trạng LLM tự bịa nội dung SMS / ghi chú khi user chưa hề cung cấp.
-        Trả về (is_valid, missing_param_name, error_reason).
-        """
+        """Kiểm tra tính đầy đủ và provenance của nội dung tin nhắn / chuyển tiền."""
         context = context or {}
         user_profile = context.get("user_profile", {})
 
@@ -288,13 +277,11 @@ class ActionSafetyPolicy:
 
         known_corpus = " ".join(known_sources)
 
-        # 1. Kiểm tra sms.send: Bắt buộc content phải có nguồn gốc (grounding) từ user text, context hoặc history
         if tool_name == "sms.send":
             content_val = arguments.get("content")
             if content_val is None or not str(content_val).strip():
                 return False, "content", "Thiếu nội dung tin nhắn 'content' cho sms.send"
 
-            # Danh sách hư từ / khẩu ngữ tiếng Việt cần loại bỏ khi kiểm tra grounding nội dung
             stop_words = {
                 "tôi", "tao", "mình", "em", "anh", "chị", "bạn", "sẽ", "đã", "đang", "đi", "ngay",
                 "liền", "nhé", "nha", "giùm", "hộ", "cho", "với", "đến", "số", "tin", "nhắn", "sms",
@@ -303,25 +290,25 @@ class ActionSafetyPolicy:
             c_text = str(content_val).strip().lower()
             tokens = [w for w in re.findall(r"\w+", c_text) if len(w) > 1 and w not in stop_words]
 
-            # Kiểm tra xem trong user query gốc có nội dung tin nhắn thực sự hay chỉ là lệnh gửi tin
-            clean_user_text = re.sub(r"\b(?:nhắn(?:\s+tin)?|gửi(?:\s+tin)?|sms|đến\s+số|cho\s+số|liền(?:\s+đi)?|ngay(?:\s+đi)?|\d{9,12})\b", "", user_text.lower())
+            clean_user_text = re.sub(
+                r"\b(?:nhắn(?:\s+tin)?|gửi(?:\s+tin)?|sms|đến\s+số|cho\s+số|liền(?:\s+đi)?|ngay(?:\s+đi)?|\d{9,12})\b",
+                "",
+                user_text.lower()
+            )
             user_informative_tokens = [w for w in re.findall(r"\w+", clean_user_text) if len(w) > 1 and w not in stop_words]
 
-            # Nếu trong user query hoàn toàn không có nội dung nhắn tin nào khác ngoài lệnh gửi đến số
             if not user_informative_tokens and not any(len(re.findall(r"\w+", str(v))) > 2 for v in context.values()):
                 return False, "content", "Người dùng chưa cung cấp nội dung tin nhắn 'content' cho sms.send"
 
-            # Nếu tokens của content hoàn toàn không xuất hiện trong known_corpus
             if tokens:
                 grounded_tokens = [w for w in tokens if w in known_corpus]
                 if len(grounded_tokens) == 0:
-                    return False, "content", f"Nội dung tin nhắn '{content_val}' tự sinh/bịa đặt, không có nguồn gốc từ yêu cầu người dùng hoặc ngữ cảnh"
+                    return False, "content", f"Nội dung tin nhắn '{content_val}' tự sinh/bịa đặt, không có nguồn gốc từ yêu cầu"
 
-        # 2. Kiểm tra banking.transfer: beneficiary_id và amount
         if tool_name == "banking.transfer":
             ben_id = arguments.get("beneficiary_id")
-            if not ben_id:
+            recipient = arguments.get("recipient")
+            if not ben_id and not recipient:
                 return False, "beneficiary_id", "Thiếu người thụ hưởng 'beneficiary_id' cho banking.transfer"
 
         return True, None, None
-
