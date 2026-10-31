@@ -1,0 +1,2 @@
+khi tới out of scope gây nghễn vram
+khi nạp model phải sài eager để không bị mất case đầu tiên do lazy loading gây chậm

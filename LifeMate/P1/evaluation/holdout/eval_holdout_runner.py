@@ -100,7 +100,16 @@ def run_holdout_evaluation(
     )
     backend = LocalLLMBackend(cfg)
 
+    # Eager Loading & Warmup: Nạp model và chạy 1 lượt khởi động CUDA kernels trước khi đo
+    print("[*] Eager Loading: Khởi tạo mô hình và chuyển trọng số vào VRAM...")
+    backend.load_model()
     if torch.cuda.is_available():
+        print("[*] Warmup GPU: Khởi tạo SDPA/cuBLAS kernels...")
+        try:
+            _ = backend.generate(messages=[{"role": "user", "content": "warmup"}])
+        except Exception as e:
+            logger.warning("Warmup pass warning: %s", e)
+        torch.cuda.empty_cache()
         torch.cuda.reset_peak_memory_stats()
 
     results: List[Dict[str, Any]] = []

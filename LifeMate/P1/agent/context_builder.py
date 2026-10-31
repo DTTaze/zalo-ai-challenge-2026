@@ -43,13 +43,25 @@ class ContextBuilder:
             "music": ["nhạc", "bài hát", "phát nhạc", "ca sĩ", "album", "playlist", "nghe nhạc", "âm lượng"],
             "tv": ["tivi", "tv", "kênh", "chiếu", "phim"],
             "bill_payment": ["hóa đơn", "tiền điện", "tiền nước", "thanh toán", "nạp tiền", "tiền mạng", "internet"],
-            "ewallet": ["ví", "chuyển tiền", "số dư", "nạp", "rút", "tài khoản", "qr"],
-            "ride_hailing": ["xe", "đặt xe", "cuốc xe", "tài xế", "grab", "be", "đến đón", "chở"],
-            "food_delivery": ["đồ ăn", "giao hàng", "món", "cơm", "trà sữa"],
+            "ewallet": ["ví", "chuyển tiền", "số dư", "nạp", "rút", "tài khoản", "qr", "chuyển khoản", "ngân hàng"],
+            "ride_hailing": ["xe", "đặt xe", "cuốc xe", "tài xế", "grab", "be", "đến đón", "chở", "đón"],
+            "food_delivery": ["đồ ăn", "giao hàng", "món", "cơm", "trà sữa", "bún", "phở", "đặt món", "thức ăn"],
             "gold_price": ["giá vàng", "vàng", "sjc"],
             "fuel_price": ["giá xăng", "xăng", "dầu", "ron 95", "e5"],
             "chat_ott": ["zalo", "tin nhắn zalo", "gửi ảnh"],
         }
+
+        # Danh sách tool cốt lõi/phổ biến làm fallback an toàn khi query không khớp domain nào (ví dụ câu OOS, chém gió)
+        fallback_core_tools = [
+            "sys.ask_missing_info",
+            "weather.get_current_weather",
+            "reminders.get_reminders",
+            "calendar.get_events",
+            "smart_home.get_device_status",
+            "alarm.get_alarms",
+            "phone.call_contact",
+            "sms.send_sms",
+        ]
 
         selected_names: Set[str] = set()
         if user_text and len(candidate_names) > 20:
@@ -65,9 +77,16 @@ class ContextBuilder:
                 if domain in matched_domains or domain == "sys":
                     selected_names.add(name)
 
-            # Nếu quá ít hoặc không match được keyword, giữ nguyên candidate_names
+            # Nếu không khớp domain nào hoặc quá ít (ví dụ out_of_scope query: 'Mua cổ phiếu FPT'),
+            # chỉ fallback về một tập nhỏ core tools (tối đa 10-15 tools) để tránh làm phình context >7000 tokens gây OOM GPU.
             if len(selected_names) < 3:
-                selected_names = candidate_names
+                selected_names = set(t for t in fallback_core_tools if t in candidate_names)
+                # Đảm bảo luôn có ít nhất sys.ask_missing_info nếu có trong catalog
+                if "sys.ask_missing_info" in candidate_names:
+                    selected_names.add("sys.ask_missing_info")
+                # Nếu vẫn trống, lấy tối đa 10 tools đầu tiên từ candidate_names
+                if not selected_names:
+                    selected_names = set(sorted(list(candidate_names))[:10])
         else:
             selected_names = candidate_names
 
