@@ -23,6 +23,7 @@ from P1.agent.context_builder import ContextBuilder
 from P1.agent.missing_info_policy import MissingInfoPolicy
 from P1.agent.out_of_scope_policy import OutOfScopePolicy
 from P1.agent.schema_validator import SchemaValidator, ValidationResult
+from P1.agent.vietnamese_normalizer import VietnameseArgumentNormalizer
 from P1.config.settings import settings
 from P1.llm.protocol import LLMBackendProtocol
 from shared.tool_gateway import ToolGatewayProtocol
@@ -61,6 +62,7 @@ class AgentResult:
     error: Optional[str] = None
     steps_taken: int = 0
     total_latency: float = 0.0
+    response_text: Optional[str] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
 
     def to_submission_format(self) -> Dict[str, Any]:
@@ -142,6 +144,7 @@ class AgentController:
         last_action_sig: Optional[str] = None
         final_status = AgentStatus.SUCCESS
         last_error: Optional[str] = None
+        last_raw_response: Optional[str] = None
 
         # 3. Vòng lặp điều khiển (Multi-step Agent Loop)
         while step < self.max_steps:
@@ -161,6 +164,7 @@ class AgentController:
                     tool_schemas=active_tool_schemas
                 )
                 raw_decision = llm_response.text
+                last_raw_response = raw_decision
             except Exception as e:
                 logger.exception("Lỗi khi gọi LLM backend: %s", e)
                 final_status = AgentStatus.INFRA_ERROR
@@ -265,6 +269,28 @@ class AgentController:
 
             # C3. ActionType.CALL -> Validate schema trước khi gọi Gateway
             if parsed_action.action_type == ActionType.CALL:
+                # Nếu model gọi sys.ask_missing_info nhưng yêu cầu thực tế là out-of-scope rõ ràng (thơ ca, chứng khoán, máy bay, khách sạn,...) -> Chặn và từ chối an toàn
+                if parsed_action.tool_name == "sys.ask_missing_info":
+                    is_explicit_oos = any(
+                        ind in text.lower()
+                        for ind in [
+                            "cổ phiếu", "chứng khoán", "vé máy bay", "chuyến bay",
+                            "khách sạn", "đặt phòng", "làm thơ", "kể chuyện", "dịch"
+                        ]
+                    )
+                    if is_explicit_oos:
+                        logger.info("Yêu cầu ngoài phạm vi khả dụng rõ ràng nhưng model cố gọi sys.ask_missing_info -> Chặn và kết luận OUT_OF_SCOPE")
+                        final_status = AgentStatus.OUT_OF_SCOPE
+                        last_error = "Yêu cầu ngoài phạm vi dịch vụ hỗ trợ (từ chối an toàn)"
+                        break
+                # Chuẩn hóa typed slot arguments (VietnameseArgumentNormalizer)
+                if parsed_action.tool_name and parsed_action.arguments is not None:
+                    parsed_action.arguments = VietnameseArgumentNormalizer.normalize_tool_call(
+                        tool_name=parsed_action.tool_name,
+                        arguments=parsed_action.arguments,
+                        user_text=text
+                    )
+
                 # Kiểm tra lặp hành động không có tiến triển (consecutive duplicate actions)
                 current_sig = f"{parsed_action.tool_name}:{json.dumps(parsed_action.arguments or {}, sort_keys=True)}"
                 if current_sig == last_action_sig:
@@ -493,6 +519,7 @@ class AgentController:
             status=final_status,
             error=last_error,
             steps_taken=step,
-            total_latency=total_latency
+            total_latency=total_latency,
+            response_text=last_raw_response
         )
 

@@ -45,7 +45,8 @@ class OutOfScopePolicy:
             "kể chuyện cổ tích", "kể chuyện ngụ ngôn", "kể cho tôi nghe", "kể chuyện", "làm thơ", "hát một bài",
             "viết văn", "tâm sự đi", "thị trường chứng khoán", "bài thơ", "thơ lục bát", "sáng tác một bài thơ",
             "sáng tác thơ", "mua cổ phiếu", "cổ phiếu", "dịch đoạn văn", "sang tiếng nhật", "sang tiếng hàn",
-            "sang tiếng anh", "dịch tiếng", "vé xem phim", "vé xem cgv", "rạp cgv", "lô đề", "dự đoán số"
+            "sang tiếng anh", "dịch tiếng", "vé xem phim", "vé xem cgv", "rạp cgv", "lô đề", "dự đoán số",
+            "vé máy bay", "chuyến bay", "đặt vé", "đặt phòng", "khách sạn", "hotel", "resort", "sàn hose", "hose"
         ]
         for ind in out_of_scope_indicators:
             if ind in text_lower:

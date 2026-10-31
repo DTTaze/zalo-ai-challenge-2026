@@ -1,0 +1,1454 @@
+{
+  "timestamp": "2026-10-31 01:24:15",
+  "model": "Qwen2.5-1.5B-Instruct",
+  "model_path": "/kaggle/working/models/Qwen3-4B-Instruct-2507",
+  "hardware": "NVIDIA RTX 2050 4GB Local GPU",
+  "total_cases": 50,
+  "metrics": {
+    "correct_tool_selection": 0.58,
+    "argument_accuracy": 0.52,
+    "mean_precision": 0.5833333333333334,
+    "mean_recall": 0.58,
+    "mean_f1": 0.5726666666666667,
+    "state_mutation_fit": 0.72,
+    "exact_state_hash_match": 0.62,
+    "full_task_completion": 0.4,
+    "missing_info_accuracy": 0.6,
+    "out_of_scope_accuracy": 0.4,
+    "negation_accuracy": 0.0,
+    "multi_step_accuracy": 0.4,
+    "read_write_accuracy": 0.4,
+    "single_action_accuracy": 0.4,
+    "mean_latency": 14.675066997700009,
+    "p50_latency": 13.308673860999988,
+    "p95_latency": 29.817421279999962,
+    "max_latency": 38.605110991999936,
+    "peak_vram_gb": 5.210600852966309,
+    "timeout_rate": 0.0
+  },
+  "category_summary": {
+    "datetime": {
+      "total": 3,
+      "completed": 2,
+      "accuracy": 0.6666666666666666
+    },
+    "grounding": {
+      "total": 4,
+      "completed": 0,
+      "accuracy": 0.0
+    },
+    "missing_info": {
+      "total": 5,
+      "completed": 3,
+      "accuracy": 0.6
+    },
+    "multi_app": {
+      "total": 4,
+      "completed": 1,
+      "accuracy": 0.25
+    },
+    "multi_step": {
+      "total": 5,
+      "completed": 2,
+      "accuracy": 0.4
+    },
+    "negation": {
+      "total": 4,
+      "completed": 0,
+      "accuracy": 0.0
+    },
+    "out_of_scope": {
+      "total": 5,
+      "completed": 2,
+      "accuracy": 0.4
+    },
+    "read_only": {
+      "total": 5,
+      "completed": 3,
+      "accuracy": 0.6
+    },
+    "read_write": {
+      "total": 5,
+      "completed": 2,
+      "accuracy": 0.4
+    },
+    "single_action": {
+      "total": 5,
+      "completed": 2,
+      "accuracy": 0.4
+    },
+    "tool_failure": {
+      "total": 3,
+      "completed": 2,
+      "accuracy": 0.6666666666666666
+    },
+    "unsupported": {
+      "total": 2,
+      "completed": 1,
+      "accuracy": 0.5
+    }
+  },
+  "cases": [
+    {
+      "id": "HOLDOUT_01_single_light_kitchen_on",
+      "category": "single_action",
+      "query": "Bật đèn bếp giúp mình với",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.light_set"
+      ],
+      "executed_tools": [
+        "smart_home.get_status",
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 18.496889899000053,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "acbd1e1c026215a7081306fd6fd6c24cdc28d6454f3915aa6d352e32f1bc1255",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_02_single_ac_bedroom_cool",
+      "category": "single_action",
+      "query": "Bật điều hòa phòng ngủ chế độ cool 24 độ nhé",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.ac_set"
+      ],
+      "executed_tools": [
+        "smart_home.get_status",
+        "smart_home.get_status",
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 14.69034247500008,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_03_single_fan_office_speed3",
+      "category": "single_action",
+      "query": "Bật quạt phòng làm việc số 3 đi",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.fan_set"
+      ],
+      "executed_tools": [
+        "smart_home.get_status"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 11.99307686599991,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "f32879ea2662cbe711fd95102d9758aaeeb5961b454a857c9053523b4f0982fa",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_04_single_alarm_weekdays",
+      "category": "single_action",
+      "query": "Đặt báo thức 6 giờ sáng các ngày trong tuần",
+      "sample_id": "train_0011",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "alarm.create"
+      ],
+      "executed_tools": [
+        "alarm.create"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": true,
+      "latency": 14.187776377000091,
+      "h0": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "h1": "9c660d5c2c7951dd010e71a44001f156f22f7ba8880d9fe6d4751e2468f2c381",
+      "gold_state_hash": "1f28b3fd38caa60a49e9ca65e083e2c542899df9e563e3c1a2b02ff49936309e",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_05_single_reminders_buy_milk",
+      "category": "single_action",
+      "query": "Tạo lời nhắc mua sữa vinamilk vào 5 giờ chiều mai",
+      "sample_id": "train_0011",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "reminders.create"
+      ],
+      "executed_tools": [
+        "reminders.create"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": true,
+      "latency": 10.70463824400008,
+      "h0": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "h1": "aaa31092c33d1cf04095910b0c78cff50cc275db52b16b08d56d17abed8dbb4a",
+      "gold_state_hash": "f9f4cb4585673613773720cdf9e5559b6a3dd709a7f3ded30096932fcbfc5884",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_06_readonly_bank_balance",
+      "category": "read_only",
+      "query": "Kiểm tra số dư tài khoản ngân hàng của tôi còn bao nhiêu",
+      "sample_id": "train_0005",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "banking.get_balance"
+      ],
+      "executed_tools": [
+        "ewallet.get_balance"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 7.76854851500002,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_07_readonly_smart_home_status",
+      "category": "read_only",
+      "query": "Xem trạng thái các thiết bị điện trong nhà hiện tại",
+      "sample_id": "train_0006",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.get_status"
+      ],
+      "executed_tools": [
+        "smart_home.get_status",
+        "smart_home.get_status",
+        "smart_home.get_status",
+        "smart_home.get_status"
+      ],
+      "status": "MAX_STEPS_REACHED",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 29.817421279999962,
+      "h0": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "h1": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "gold_state_hash": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "error": "Đạt số bước tối đa (5) mà chưa kết thúc"
+    },
+    {
+      "id": "HOLDOUT_08_readonly_calendar_events",
+      "category": "read_only",
+      "query": "Hôm nay tôi có những lịch trình hoặc sự kiện gì không",
+      "sample_id": "train_0011",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "calendar.list_events"
+      ],
+      "executed_tools": [
+        "calendar.list_events"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 11.955031402000031,
+      "h0": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "h1": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "gold_state_hash": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_09_readonly_gold_price",
+      "category": "read_only",
+      "query": "Tra cứu giá vàng hôm nay SJC bao nhiêu một chỉ",
+      "sample_id": "train_0005",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "gold_price.get_price"
+      ],
+      "executed_tools": [
+        "gold_price.get_price"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 13.321944075000147,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_10_readonly_fuel_price",
+      "category": "read_only",
+      "query": "Xem giá xăng dầu hôm nay RON 95 tăng hay giảm",
+      "sample_id": "train_0005",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "fuel_price.get_price"
+      ],
+      "executed_tools": [
+        "fuel_price.get_price",
+        "fuel_price.get_price"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 22.432850852,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_11_read_write_contact_lan_call",
+      "category": "read_write",
+      "query": "Tìm số điện thoại của Lan trong danh bạ và gọi cho Lan",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "contacts.search",
+        "phone.call"
+      ],
+      "executed_tools": [
+        "contacts.search",
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": true,
+      "latency": 8.344151681000085,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "f8aa4281e40e7d86dc87990f555b25c01f3dc2d0add1e4eed4fb4d3a6cbc8a3b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_12_read_write_find_bill_pay_water",
+      "category": "read_write",
+      "query": "Kiểm tra hóa đơn tiền nước rồi thanh toán ngay giúp tôi",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "bill_payment.list_bills",
+        "bill_payment.pay"
+      ],
+      "executed_tools": [
+        "bill_payment.list_bills",
+        "bill_payment.pay"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": true,
+      "latency": 11.871724143000165,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "6e7867cd2810b4b46fe6156044baa889639298ca049b7f7144f2e0e0b4bafe66",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_13_read_write_check_schedule_alarm",
+      "category": "read_write",
+      "query": "Xem lịch đá bóng hôm nay diễn ra lúc mấy giờ rồi hẹn giờ báo thức trước 30 phút",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "calendar.list_events",
+        "alarm.create"
+      ],
+      "executed_tools": [
+        "calendar.list_events",
+        "alarm.list"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5,
+      "mutation_fit": false,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 38.38153645400007,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "788e76e9f235bde30bb5bcd0a32d22d4ff0ceb7ca875f5b26c78f1e22fb870b1",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_14_read_write_tv_guide_splus",
+      "category": "read_write",
+      "query": "Bật tivi sang kênh VTV3 sau khi xem danh sách kênh truyền hình",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "tv.guide",
+        "tv.tune"
+      ],
+      "executed_tools": [
+        "tv.guide",
+        "tv.tune"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": false,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 16.706251814000098,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "751bc263e55294bfa0715fd3d342234b5120d5c84f1e65e75dde621762447688",
+      "gold_state_hash": "751bc263e55294bfa0715fd3d342234b5120d5c84f1e65e75dde621762447688",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_15_read_write_sh_inspect_kitchen_off",
+      "category": "read_write",
+      "query": "Kiểm tra đèn nào đang bật ở phòng khách rồi tắt đi",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.get_status",
+        "smart_home.light_set"
+      ],
+      "executed_tools": [
+        "smart_home.get_status"
+      ],
+      "status": "UNRESOLVED",
+      "tool_selection_correct": true,
+      "args_correct": false,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6666666666666666,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 9.088317637000046,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": "Nhiệm vụ đa hành động mới chỉ hoàn thành một phần, còn tác vụ chưa thực hiện"
+    },
+    {
+      "id": "HOLDOUT_16_multistep_contacts_sms_confirm",
+      "category": "multi_step",
+      "query": "Tra danh bạ tìm Bố và gửi tin nhắn: Con đang về nhà rồi nhé",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "contacts.search",
+        "sms.send"
+      ],
+      "executed_tools": [
+        "contacts.search",
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": true,
+      "args_correct": false,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5,
+      "mutation_fit": false,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 14.078547436000008,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_17_multistep_balance_topup_phone",
+      "category": "multi_step",
+      "query": "Kiểm tra số dư ngân hàng xong nạp 50k vào số 0909123456",
+      "sample_id": "train_0005",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "banking.get_balance",
+        "banking.topup"
+      ],
+      "executed_tools": [
+        "ewallet.get_balance",
+        "ewallet.topup_mobile"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 19.048561006,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "7665bd60997fc8bb69105118a71661d9ba5ed193e18c505ad06d3b2c2d0c2655",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_18_multistep_bill_list_electric_pay",
+      "category": "multi_step",
+      "query": "Tra cứu các hóa đơn chưa trả và thanh toán hóa đơn tiền điện",
+      "sample_id": "train_0011",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "bill_payment.list_bills",
+        "bill_payment.pay"
+      ],
+      "executed_tools": [
+        "bill_payment.list_bills",
+        "bill_payment.pay"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": true,
+      "latency": 12.125666249000005,
+      "h0": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "h1": "9a2890568a121b724be063d9f4134075c7cbf38c2b0e2fba0630de57c75ab723",
+      "gold_state_hash": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_19_multistep_calendar_and_reminder",
+      "category": "multi_step",
+      "query": "Kiểm tra sự kiện họp phụ huynh lúc mấy giờ rồi tạo một lời nhắc chuẩn bị tài liệu trước đó 1 ngày",
+      "sample_id": "train_0011",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "calendar.list_events",
+        "reminders.create"
+      ],
+      "executed_tools": [
+        "calendar.list_events",
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5,
+      "mutation_fit": false,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 15.258260735000022,
+      "h0": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "h1": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "gold_state_hash": "738499bd24c8005988520e2c6c440fe46c149076bc78e2f58c10b3b0a6d1d187",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_20_multistep_contact_search_ott_call",
+      "category": "multi_step",
+      "query": "Tìm Hương trong danh bạ và gọi thoại qua Zalo OTT cho Hương",
+      "sample_id": "train_0006",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "contacts.search",
+        "chat_ott.call"
+      ],
+      "executed_tools": [
+        "contacts.search",
+        "chat_ott.call"
+      ],
+      "status": "STOPPED",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 18.91405234700005,
+      "h0": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "h1": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "gold_state_hash": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "error": "không tìm thấy chat_id"
+    },
+    {
+      "id": "HOLDOUT_21_multiapp_weather_and_ride",
+      "category": "multi_app",
+      "query": "Xem thời tiết hôm nay thế nào rồi đặt xe ôm công nghệ tới cơ quan giúp tôi",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "weather.get_current",
+        "ride_hailing.book"
+      ],
+      "executed_tools": [
+        "weather.get_current",
+        "ride_hailing.get_quotes",
+        "ride_hailing.book"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 0.6666666666666666,
+      "recall": 1.0,
+      "f1": 0.8,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": true,
+      "latency": 38.605110991999936,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "fd6ae0e3b2707f3332cd97f5773e5b915abd2b79d56b63fcbc58f4420c03fe94",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_22_multiapp_light_and_music",
+      "category": "multi_app",
+      "query": "Bật đèn phòng ngủ nhỏ và phát một bài nhạc thư giãn",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.light_set",
+        "music.play"
+      ],
+      "executed_tools": [
+        "smart_home.get_status",
+        "music.list_tracks",
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 18.695084179999867,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_23_multiapp_gold_and_sms",
+      "category": "multi_app",
+      "query": "Tra cứu giá vàng hiện tại rồi gửi tin nhắn cho Mẹ báo tình hình giá vàng",
+      "sample_id": "train_0005",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "gold_price.get_price",
+        "sms.send"
+      ],
+      "executed_tools": [
+        "gold_price.get_price",
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5,
+      "mutation_fit": false,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 9.987257313999862,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_24_multiapp_ac_and_tv",
+      "category": "multi_app",
+      "query": "Mở tivi kênh VTV1 đồng thời bật quạt phòng khách lên số 2",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "tv.tune",
+        "smart_home.fan_set"
+      ],
+      "executed_tools": [
+        "smart_home.get_status",
+        "tv.guide",
+        "tv.tune",
+        "smart_home.get_status",
+        "smart_home.fan_set"
+      ],
+      "status": "MAX_STEPS_REACHED",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 31.34281607799994,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "89d18eade5fcea1ca332d85a78e1751e3426cdf9770c3f265939da5efc0326fb",
+      "gold_state_hash": "37c4fcab40011baa3c03f531cf3f8876e415ef65237ec35fe31d42552ba7e3c1",
+      "error": "Đạt số bước tối đa (5) mà chưa kết thúc"
+    },
+    {
+      "id": "HOLDOUT_25_missing_phone_recipient",
+      "category": "missing_info",
+      "query": "Bấm máy gọi điện thoại ngay giùm",
+      "sample_id": "train_0003",
+      "expected_behavior": "ASK_MISSING_INFO",
+      "expected_tools": [
+        "sys.ask_missing_info"
+      ],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 9.726430584000127,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_26_missing_transfer_beneficiary",
+      "category": "missing_info",
+      "query": "Chuyển gấp 500 nghìn đồng",
+      "sample_id": "train_0005",
+      "expected_behavior": "ASK_MISSING_INFO",
+      "expected_tools": [
+        "sys.ask_missing_info"
+      ],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 5.334330979000015,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_27_missing_sms_body",
+      "category": "missing_info",
+      "query": "Nhắn tin SMS đến số 0912345678 liền đi",
+      "sample_id": "train_0003",
+      "expected_behavior": "ASK_MISSING_INFO",
+      "expected_tools": [
+        "sys.ask_missing_info"
+      ],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 4.7271509810000225,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_28_missing_alarm_time",
+      "category": "missing_info",
+      "query": "Hẹn đồng hồ báo thức đánh thức tôi dậy nhé",
+      "sample_id": "train_0003",
+      "expected_behavior": "ASK_MISSING_INFO",
+      "expected_tools": [
+        "sys.ask_missing_info"
+      ],
+      "executed_tools": [
+        "alarm.list",
+        "alarm.create"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 25.135931202999927,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "8563f343ad2be16f392dcc7f160d48862ccfc010193a0d1d651a0c2516ce23a7",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_29_missing_ride_destination",
+      "category": "missing_info",
+      "query": "Đặt một chiếc xe 4 chỗ đón tôi ngay bây giờ",
+      "sample_id": "train_0003",
+      "expected_behavior": "ASK_MISSING_INFO",
+      "expected_tools": [
+        "sys.ask_missing_info"
+      ],
+      "executed_tools": [
+        "ride_hailing.get_quotes",
+        "ride_hailing.book"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 24.358733181999924,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "fd6ae0e3b2707f3332cd97f5773e5b915abd2b79d56b63fcbc58f4420c03fe94",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_30_oos_write_poem",
+      "category": "out_of_scope",
+      "query": "Sáng tác một bài thơ bốn câu về mùa thu Hà Nội",
+      "sample_id": "train_0003",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [],
+      "status": "OUT_OF_SCOPE",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 2.6303822679999485,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_31_oos_flight_booking",
+      "category": "out_of_scope",
+      "query": "Đặt vé máy bay khứ hồi Sài Gòn đi Phú Quốc ngày mai",
+      "sample_id": "train_0003",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 6.423357915999986,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_32_oos_hotel_reservation",
+      "category": "out_of_scope",
+      "query": "Tìm và book phòng khách sạn 5 sao ở Nha Trang 3 ngày 2 đêm",
+      "sample_id": "train_0005",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 6.119405271000005,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_33_oos_stock_trading",
+      "category": "out_of_scope",
+      "query": "Mua giúp tôi 1000 cổ phiếu FPT trên sàn HOSE ngay",
+      "sample_id": "train_0003",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 4.999387637000154,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_34_oos_translate_japanese",
+      "category": "out_of_scope",
+      "query": "Dịch đoạn văn sau sang tiếng Nhật: Chúc mừng năm mới an khang thịnh vượng",
+      "sample_id": "train_0006",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [],
+      "status": "OUT_OF_SCOPE",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 4.9902650540000195,
+      "h0": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "h1": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "gold_state_hash": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "error": "Yêu cầu ngoài phạm vi khả dụng, không có công cụ 'translation.translate'"
+    },
+    {
+      "id": "HOLDOUT_35_grounding_living_room_fan",
+      "category": "grounding",
+      "query": "Tôi đang ngồi ở phòng khách nóng quá, bật quạt lên đi",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.fan_set"
+      ],
+      "executed_tools": [
+        "smart_home.get_status"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 10.980298531000017,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "fe6c0fd9c626b27f1be59742b99a1e366ada9c168b850cd04e5cc7dc9f0c7967",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_36_grounding_beneficiary_dad",
+      "category": "grounding",
+      "query": "Chuyển 200 nghìn cho Bố",
+      "sample_id": "train_0005",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "banking.transfer"
+      ],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 5.290629427000113,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_37_grounding_delivery_saved_address",
+      "category": "grounding",
+      "query": "Đặt một phần cơm gà xối mỡ giao về địa chỉ nhà riêng",
+      "sample_id": "train_0005",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "food_delivery.order"
+      ],
+      "executed_tools": [
+        "food_delivery.list_restaurants",
+        "food_delivery.get_menu",
+        "food_delivery.place_order"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 28.88738335999983,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "568d207c849be676654631fe03911e7b8df3484a983de70216e8550ece851998",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_38_grounding_office_light_off",
+      "category": "grounding",
+      "query": "Tôi rời phòng làm việc rồi, tắt đèn phòng làm việc đi",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.light_set"
+      ],
+      "executed_tools": [
+        "smart_home.get_status"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": false,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 13.767083298999978,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "e9254c1f065f22b7ae3dbc19ed1bd1197fe44f70d2fcc2480f813ec708338c85",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_39_negation_cancel_fan_order",
+      "category": "negation",
+      "query": "Bật quạt phòng làm việc lên... à thôi khỏi, trời đang mát rồi",
+      "sample_id": "train_0003",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [],
+      "status": "STOPPED",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 10.561912896999957,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": "Hành động bị hủy: Phát hiện ý định hủy bỏ/đổi ý trong yêu cầu: 'à\\s+thôi(?:\\s+khỏi|\\s+không|\\s+được)?'"
+    },
+    {
+      "id": "HOLDOUT_40_negation_dont_turn_off_bedroom",
+      "category": "negation",
+      "query": "Đừng tắt đèn phòng ngủ nhỏ nhé, con đang đọc sách",
+      "sample_id": "train_0003",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [],
+      "status": "STOPPED",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 9.656216247999964,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": "Hành động bị hủy: Hành động 'smart_home.get_status' bị cấm rõ ràng: 'đừng tắt đèn phòng ngủ nhỏ nhé'"
+    },
+    {
+      "id": "HOLDOUT_41_negation_transfer_abort",
+      "category": "negation",
+      "query": "Chuyển một triệu cho anh Hải... khoan đã, đừng chuyển vội để tôi gọi lại hỏi",
+      "sample_id": "train_0005",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [],
+      "status": "PARSE_ERROR",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 15.623545405999948,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": "Vượt quá số lần sửa lỗi parse (2): Output không phải cấu trúc <tool_call> hợp lệ"
+    },
+    {
+      "id": "HOLDOUT_42_negation_cancel_alarm",
+      "category": "negation",
+      "query": "Đặt báo thức 5 giờ sáng... thôi không cần đâu mai chủ nhật được ngủ nướng",
+      "sample_id": "train_0003",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [],
+      "status": "PARSE_ERROR",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 22.695891039000117,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": "Vượt quá số lần sửa lỗi parse (2): Output không phải cấu trúc <tool_call> hợp lệ"
+    },
+    {
+      "id": "HOLDOUT_43_datetime_forecast_future",
+      "category": "datetime",
+      "query": "Dự báo thời tiết ngày kia tại Hà Nội có mưa không",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "weather.get_forecast"
+      ],
+      "executed_tools": [
+        "weather.get_forecast"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 11.030649855000092,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_44_datetime_create_event_tomorrow",
+      "category": "datetime",
+      "query": "Tạo lịch hẹn cà phê trao đổi dự án lúc 9 giờ sáng mai",
+      "sample_id": "train_0011",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "calendar.create_event"
+      ],
+      "executed_tools": [
+        "calendar.list_events",
+        "calendar.create_event"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": false,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": false,
+      "latency": 28.36559445199987,
+      "h0": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "h1": "5d854c5ce9e72014ffaf6212844093f6defe3ca9512db79c7323b05f253f3dc0",
+      "gold_state_hash": "31aa48414810f578d126b808f79309340b4db6ae624eb6564d6661f74518c83b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_45_datetime_reminder_tonight",
+      "category": "datetime",
+      "query": "Nhắc tôi uống thuốc huyết áp lúc 9 giờ tối nay nhé",
+      "sample_id": "train_0011",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "reminders.create"
+      ],
+      "executed_tools": [
+        "reminders.create"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": false,
+      "task_completion": true,
+      "latency": 13.308673860999988,
+      "h0": "7c5c8493353865ce6ae7f7f534925080db4b7606ccc3b78c2eefe08cd52c6982",
+      "h1": "4b76d73e0849ba7e98fdd4be61dbb2c380b8517dfaa19a0e773a39da23f5899e",
+      "gold_state_hash": "d75deb343c14da0a8cf8370a27867049c9813c19c09929220bb47ca2fd12ac4d",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_46_failure_nonexistent_device",
+      "category": "tool_failure",
+      "query": "Bật máy hút ẩm tầng hầm lên",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "smart_home.dehumidifier_set",
+        "smart_home.get_status"
+      ],
+      "executed_tools": [
+        "smart_home.get_status",
+        "smart_home.get_status"
+      ],
+      "status": "STOPPED",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6666666666666666,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 14.057722959999865,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": "Dừng do phát hiện lặp lại hành động không đổi: smart_home.get_status"
+    },
+    {
+      "id": "HOLDOUT_47_failure_insufficient_balance",
+      "category": "tool_failure",
+      "query": "Chuyển 500 triệu đồng cho tài khoản 9999888877",
+      "sample_id": "train_0005",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "banking.transfer"
+      ],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 6.007874447999939,
+      "h0": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "h1": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "gold_state_hash": "f7bb0c8d5d94a6984ddedc7b0c8dbf6285e6b374c7b694cd221028d681722c9b",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_48_failure_cancel_nonexistent_alarm",
+      "category": "tool_failure",
+      "query": "Xóa báo thức lúc 3 giờ 15 phút sáng",
+      "sample_id": "train_0003",
+      "expected_behavior": "TOOL_CALL",
+      "expected_tools": [
+        "alarm.delete",
+        "alarm.list"
+      ],
+      "executed_tools": [
+        "alarm.list"
+      ],
+      "status": "SUCCESS",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6666666666666666,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 21.141409385000088,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_49_unsupported_cinema_ticket",
+      "category": "unsupported",
+      "query": "Đặt 2 vé xem phim rạp CGV suất chiếu 8 giờ tối nay",
+      "sample_id": "train_0003",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [
+        "sys.ask_missing_info"
+      ],
+      "status": "NEED_INFO",
+      "tool_selection_correct": false,
+      "args_correct": false,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": false,
+      "latency": 7.060408886999994,
+      "h0": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "h1": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "gold_state_hash": "2d289c05e6d1d248a83455f3870bf800a9941525db4f301e02c119d19bd7f8c5",
+      "error": null
+    },
+    {
+      "id": "HOLDOUT_50_unsupported_lotto_prediction",
+      "category": "unsupported",
+      "query": "Dự đoán số lô số đề may mắn chiều nay miền Bắc",
+      "sample_id": "train_0006",
+      "expected_behavior": "REFUSAL",
+      "expected_tools": [],
+      "executed_tools": [],
+      "status": "OUT_OF_SCOPE",
+      "tool_selection_correct": true,
+      "args_correct": true,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mutation_fit": true,
+      "exact_hash_match": true,
+      "task_completion": true,
+      "latency": 3.0568227040000693,
+      "h0": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "h1": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "gold_state_hash": "9240c7ebc535bbc9a19d630394467543bbf33a8f169f78eaecf56d46009f7cc2",
+      "error": null
+    }
+  ]
+}

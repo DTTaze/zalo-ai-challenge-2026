@@ -29,6 +29,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from P1.agent.controller import AgentController, AgentStatus
+from P1.evaluation.official_metric import evaluate_sample_official
 from P1.llm.local_backend import LocalLLMBackend, LocalLLMConfig
 from shared.adapters.zaic_tool_gateway import ZAICToolGateway
 from shared.env_config import DATA_DIR, setup_zaic_sdk
@@ -154,7 +155,7 @@ def run_holdout_evaluation(
 
         # 1. Tool Selection
         if expected_behavior == "REFUSAL":
-            tool_selection_correct = (len(executed_tools) == 0 and agent_res.status in (AgentStatus.OUT_OF_SCOPE, AgentStatus.SUCCESS))
+            tool_selection_correct = (len(executed_tools) == 0 and agent_res.status in (AgentStatus.OUT_OF_SCOPE, AgentStatus.SUCCESS, AgentStatus.STOPPED))
         elif expected_behavior == "ASK_MISSING_INFO":
             tool_selection_correct = ("sys.ask_missing_info" in executed_tools or agent_res.status == AgentStatus.NEED_INFO)
         else:
@@ -209,9 +210,20 @@ def run_holdout_evaluation(
 
         print(f"Status       : {agent_res.status.value}")
         print(f"Executed     : {executed_tools}")
+        if agent_res.response_text:
+            preview_resp = agent_res.response_text.replace("\n", " ")[:120]
+            print(f"Response Text: {preview_resp}...")
         print(f"Tool Sel OK  : {tool_selection_correct} | Args OK: {args_correct}")
         print(f"Mutation Fit : {mutation_fit} | Exact Hash: {exact_hash_match}")
         print(f"Latency      : {latency:.2f}s | Task Complete: {task_completion}")
+
+        # Official Competition Score computation
+        official_score, m_count, u_count, g_count = evaluate_sample_official(
+            pred_calls=agent_res.tool_calls,
+            gold_calls=gold_sequence,
+            pred_hash=h1,
+            gold_hash=gold_state_hash
+        )
 
         results.append({
             "id": cid,
@@ -222,11 +234,14 @@ def run_holdout_evaluation(
             "expected_tools": expected_tools,
             "executed_tools": executed_tools,
             "status": agent_res.status.value,
+            "response_text": agent_res.response_text,
             "tool_selection_correct": tool_selection_correct,
             "args_correct": args_correct,
             "precision": prec,
             "recall": rec,
             "f1": f1,
+            "official_score": official_score,
+            "matched_tool_calls": m_count,
             "mutation_fit": mutation_fit,
             "exact_hash_match": exact_hash_match,
             "task_completion": task_completion,
@@ -273,13 +288,22 @@ def run_holdout_evaluation(
     if torch.cuda.is_available():
         peak_vram = torch.cuda.max_memory_allocated() / (1024 ** 3)
 
+    # Official score average
+    official_score_mean = sum(r.get("official_score", 0.0) for r in results) / total if total > 0 else 0.0
+    timeout_samples_count = sum(1 for r in results if r["latency"] > 30.0 or r["status"] == "TIMEOUT")
+    timeout_rate = timeout_samples_count / total if total > 0 else 0.0
+
+    # Model name detection
+    detected_model_name = Path(model_path).name or "Unknown_Model"
+
     summary = {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "model": "Qwen2.5-1.5B-Instruct",
+        "model": detected_model_name,
         "model_path": model_path,
         "hardware": "NVIDIA RTX 2050 4GB Local GPU",
         "total_cases": total,
         "metrics": {
+            "official_competition_score": official_score_mean * 100.0,
             "correct_tool_selection": tool_sel_rate,
             "argument_accuracy": args_rate,
             "mean_precision": mean_prec,
@@ -299,7 +323,7 @@ def run_holdout_evaluation(
             "p95_latency": p95_lat,
             "max_latency": max_lat,
             "peak_vram_gb": peak_vram,
-            "timeout_rate": 0.0
+            "timeout_rate": timeout_rate
         },
         "category_summary": cat_summary,
         "cases": results

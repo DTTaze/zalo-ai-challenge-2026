@@ -32,7 +32,7 @@ class ContextBuilder:
 
         # Keyword matching map để xác định domain liên quan từ user_text
         keywords_domain_map = {
-            "smart_home": ["đèn", "quạt", "điều hòa", "nhiệt độ", "công tắc", "thiết bị", "phòng", "bếp", "khách", "ngủ", "nhà"],
+            "smart_home": ["đèn", "quạt", "điều hòa", "nhiệt độ", "công tắc", "thiết bị", "phòng", "bếp", "khách", "ngủ", "nhà", "máy giặt", "bình nóng lạnh"],
             "phone": ["gọi", "cuộc gọi", "điện thoại", "mẹ", "bố", "anh", "em", "chị", "liên lạc", "alo"],
             "contacts": ["danh bạ", "số điện thoại", "sđt", "tìm số", "lưu số", "người quen"],
             "sms": ["tin nhắn", "sms", "gửi tin", "nhắn tin", "nhắn cho"],
@@ -43,7 +43,8 @@ class ContextBuilder:
             "music": ["nhạc", "bài hát", "phát nhạc", "ca sĩ", "album", "playlist", "nghe nhạc", "âm lượng"],
             "tv": ["tivi", "tv", "kênh", "chiếu", "phim"],
             "bill_payment": ["hóa đơn", "tiền điện", "tiền nước", "thanh toán", "nạp tiền", "tiền mạng", "internet"],
-            "ewallet": ["ví", "chuyển tiền", "số dư", "nạp", "rút", "tài khoản", "qr", "chuyển khoản", "ngân hàng"],
+            "banking": ["ngân hàng", "stk", "tài khoản ngân hàng", "tiết kiệm", "sổ tiết kiệm", "sao kê", "chuyển khoản"],
+            "ewallet": ["ví", "ví điện tử", "momo", "zalopay", "vnpay", "nạp tiền vào ví", "rút tiền về ngân hàng", "qr ví"],
             "ride_hailing": ["xe", "đặt xe", "cuốc xe", "tài xế", "grab", "be", "đến đón", "chở", "đón"],
             "food_delivery": ["đồ ăn", "giao hàng", "món", "cơm", "trà sữa", "bún", "phở", "đặt món", "thức ăn"],
             "gold_price": ["giá vàng", "vàng", "sjc"],
