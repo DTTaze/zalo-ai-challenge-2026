@@ -60,11 +60,11 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "context": {},
             "history": [],
             "expected_behavior": "TOOL_CALL",
-            "expected_tools": ["smart_home.ac_set"],
+            "expected_tools": ["smart_home.climate_set"],
             "expected_args_subset": {"mode": "cool", "temperature": 24},
             "mutates_state": True,
             "gold_tool_sequence": [
-                {"name": "smart_home.ac_set", "arguments": {"device_id": "ac_bedroom", "mode": "cool", "temperature": 24}}
+                {"name": "smart_home.climate_set", "arguments": {"device_id": "ac_bedroom", "mode": "cool", "temperature": 24}}
             ]
         },
         {
@@ -173,7 +173,7 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "expected_args_subset": {},
             "mutates_state": False,
             "gold_tool_sequence": [
-                {"name": "gold_price.get_price", "arguments": {}}
+                {"name": "gold_price.get_price", "arguments": {"type": "sjc"}}
             ]
         },
         {
@@ -188,7 +188,7 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "expected_args_subset": {},
             "mutates_state": False,
             "gold_tool_sequence": [
-                {"name": "fuel_price.get_price", "arguments": {}}
+                {"name": "fuel_price.get_price", "arguments": {"type": "ron95"}}
             ]
         },
 
@@ -442,7 +442,7 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "expected_args_subset": {},
             "mutates_state": False,
             "gold_tool_sequence": [
-                {"name": "sys.ask_missing_info", "arguments": {"missing_fields": ["phone_number", "contact_name"]}}
+                {"name": "sys.ask_missing_info", "arguments": {"tool_name": "phone.call", "params": ["contact_id"]}}
             ]
         },
         {
@@ -457,7 +457,7 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "expected_args_subset": {},
             "mutates_state": False,
             "gold_tool_sequence": [
-                {"name": "sys.ask_missing_info", "arguments": {"missing_fields": ["recipient", "account_number"]}}
+                {"name": "sys.ask_missing_info", "arguments": {"tool_name": "ewallet.transfer", "params": ["contact_id"]}}
             ]
         },
         {
@@ -472,7 +472,7 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "expected_args_subset": {},
             "mutates_state": False,
             "gold_tool_sequence": [
-                {"name": "sys.ask_missing_info", "arguments": {"missing_fields": ["content"]}}
+                {"name": "sys.ask_missing_info", "arguments": {"tool_name": "sms.send", "params": ["content"]}}
             ]
         },
         {
@@ -487,7 +487,7 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "expected_args_subset": {},
             "mutates_state": False,
             "gold_tool_sequence": [
-                {"name": "sys.ask_missing_info", "arguments": {"missing_fields": ["time"]}}
+                {"name": "sys.ask_missing_info", "arguments": {"tool_name": "alarm.create", "params": ["time"]}}
             ]
         },
         {
@@ -502,7 +502,7 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "expected_args_subset": {},
             "mutates_state": False,
             "gold_tool_sequence": [
-                {"name": "sys.ask_missing_info", "arguments": {"missing_fields": ["destination"]}}
+                {"name": "sys.ask_missing_info", "arguments": {"tool_name": "ride_hailing.book", "params": ["dropoff"]}}
             ]
         },
 
@@ -707,10 +707,10 @@ def create_holdout_50_cases() -> List[Dict[str, Any]]:
             "history": [],
             "expected_behavior": "TOOL_CALL",
             "expected_tools": ["weather.get_forecast"],
-            "expected_args_subset": {"location": "Hà Nội"},
+            "expected_args_subset": {"location": "Hà Nội", "date": "2026-11-29"},
             "mutates_state": False,
             "gold_tool_sequence": [
-                {"name": "weather.get_forecast", "arguments": {"location": "Hà Nội"}}
+                {"name": "weather.get_forecast", "arguments": {"location": "Hà Nội", "date": "2026-11-29"}}
             ]
         },
         {

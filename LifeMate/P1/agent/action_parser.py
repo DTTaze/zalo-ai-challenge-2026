@@ -81,6 +81,13 @@ class ActionParser:
                     error_message=f"Nội dung <tool_call> phải là JSON object (dict), nhận được: {type(data).__name__}"
                 )
 
+            # Trường hợp đặc biệt: LLM sinh thẻ dừng <tool_call>{"type": "FINISH"}</tool_call>
+            if data.get("type") == "FINISH" or (not data.get("name") and data.get("action") == "FINISH"):
+                return ParsedAction(
+                    action_type=ActionType.FINISH,
+                    raw_text=text
+                )
+
             name = data.get("name")
             arguments = data.get("arguments", {})
 
@@ -105,7 +112,13 @@ class ActionParser:
                 raw_text=text
             )
 
-        # 2. Kiểm tra nếu toàn bộ text là JSON trực tiếp (ví dụ MockLLM trả format dict)
+        # 2. Kiểm tra nếu trong text có nhúng trực tiếp {"type": "FINISH"} hoặc direct JSON
+        if '{"type": "FINISH"}' in text or '{"type":"FINISH"}' in text:
+            return ParsedAction(
+                action_type=ActionType.FINISH,
+                raw_text=text
+            )
+
         if (text.startswith("{") and text.endswith("}")):
             try:
                 data = json.loads(text)

@@ -195,6 +195,21 @@ class AgentController:
                         final_status = AgentStatus.OUT_OF_SCOPE
                         break
 
+                    # Trường hợp 1b: Yêu cầu bị hủy bỏ / đổi ý (Negation) và model xác nhận bằng văn bản dừng
+                    is_cancelled, cancel_reason = safety_policy.is_action_cancelled(
+                        user_text=text,
+                        tool_name="",
+                        arguments={}
+                    )
+                    cancellation_ack_phrases = [
+                        "hủy bỏ", "không thực hiện", "không cần", "đã được hủy",
+                        "tạm hoãn", "ghi nhận", "sẽ không", "dừng", "finish"
+                    ]
+                    has_cancel_ack = any(cp in raw_lower for cp in cancellation_ack_phrases)
+                    if is_cancelled or has_cancel_ack:
+                        final_status = AgentStatus.SUCCESS
+                        break
+
                 # Trường hợp 2: Đã có tool call trước đó và model xuất text xác nhận hoàn tất
                 if len(executed_calls) > 0 and parsed_action.action_type == ActionType.UNSTRUCTURED_TEXT:
                     last_msg = messages[-1] if messages else {}

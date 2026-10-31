@@ -51,7 +51,7 @@
       "history": [],
       "expected_behavior": "TOOL_CALL",
       "expected_tools": [
-        "smart_home.ac_set"
+        "smart_home.climate_set"
       ],
       "expected_args_subset": {
         "mode": "cool",
@@ -60,7 +60,7 @@
       "mutates_state": true,
       "gold_tool_sequence": [
         {
-          "name": "smart_home.ac_set",
+          "name": "smart_home.climate_set",
           "arguments": {
             "device_id": "ac_bedroom",
             "mode": "cool",
@@ -222,7 +222,9 @@
       "gold_tool_sequence": [
         {
           "name": "gold_price.get_price",
-          "arguments": {}
+          "arguments": {
+            "type": "sjc"
+          }
         }
       ]
     },
@@ -242,7 +244,9 @@
       "gold_tool_sequence": [
         {
           "name": "fuel_price.get_price",
-          "arguments": {}
+          "arguments": {
+            "type": "ron95"
+          }
         }
       ]
     },
@@ -666,9 +670,9 @@
         {
           "name": "sys.ask_missing_info",
           "arguments": {
-            "missing_fields": [
-              "phone_number",
-              "contact_name"
+            "tool_name": "phone.call",
+            "params": [
+              "contact_id"
             ]
           }
         }
@@ -691,9 +695,9 @@
         {
           "name": "sys.ask_missing_info",
           "arguments": {
-            "missing_fields": [
-              "recipient",
-              "account_number"
+            "tool_name": "ewallet.transfer",
+            "params": [
+              "contact_id"
             ]
           }
         }
@@ -716,7 +720,8 @@
         {
           "name": "sys.ask_missing_info",
           "arguments": {
-            "missing_fields": [
+            "tool_name": "sms.send",
+            "params": [
               "content"
             ]
           }
@@ -740,7 +745,8 @@
         {
           "name": "sys.ask_missing_info",
           "arguments": {
-            "missing_fields": [
+            "tool_name": "alarm.create",
+            "params": [
               "time"
             ]
           }
@@ -764,8 +770,9 @@
         {
           "name": "sys.ask_missing_info",
           "arguments": {
-            "missing_fields": [
-              "destination"
+            "tool_name": "ride_hailing.book",
+            "params": [
+              "dropoff"
             ]
           }
         }
@@ -1012,7 +1019,8 @@
         {
           "name": "weather.get_forecast",
           "arguments": {
-            "location": "Hà Nội"
+            "location": "Hà Nội",
+            "date": "2026-11-29"
           }
         }
       ]
