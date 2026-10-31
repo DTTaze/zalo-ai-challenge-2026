@@ -168,8 +168,22 @@ class AgentController:
                         user_text=text,
                         allowed_tools=allowed_tools
                     )
+                    # Kiểm tra xem câu lệnh có bị hủy bỏ / đổi ý (Negation) hay không
+                    is_cancelled, _ = safety_policy.is_action_cancelled(
+                        user_text=text,
+                        tool_name="",
+                        arguments={}
+                    )
+                    cancellation_phrases = [
+                        "thôi không cần", "thôi khỏi", "hủy", "không cần", "đừng", "bỏ qua", "khoan"
+                    ]
+                    has_cancel_phrase = any(cp in text.lower() for cp in cancellation_phrases)
+
                     if not is_supported:
                         final_status = AgentStatus.OUT_OF_SCOPE
+                    elif is_cancelled or has_cancel_phrase:
+                        # Người dùng đổi ý / hủy lệnh nên FINISH với 0 tool calls là hoàn toàn chính xác
+                        final_status = AgentStatus.SUCCESS
                     else:
                         final_status = AgentStatus.PREMATURE_FINISH
                         last_error = "Model FINISH sớm khi tác vụ có thể thực hiện nhưng chưa hoàn thành"

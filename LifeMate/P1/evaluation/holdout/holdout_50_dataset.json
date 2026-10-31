@@ -115,8 +115,9 @@
         {
           "name": "alarm.create",
           "arguments": {
-            "time": "2026-11-20T06:00:00+07:00",
-            "label": "thức dậy"
+            "time": "2026-11-11T06:00:00+07:00",
+            "label": "Sáng",
+            "repeat": "daily"
           }
         }
       ]
@@ -141,7 +142,7 @@
           "name": "reminders.create",
           "arguments": {
             "content": "mua sữa vinamilk",
-            "time": "2026-11-21T17:00:00+07:00"
+            "time": "2026-11-12T17:00:00+07:00"
           }
         }
       ]
@@ -1044,8 +1045,8 @@
         {
           "name": "calendar.create_event",
           "arguments": {
-            "title": "cà phê trao đổi dự án",
-            "start": "2026-11-21T09:00:00+07:00"
+            "title": "Cà phê trao đổi dự án",
+            "start": "2026-11-12T09:00:00+07:00"
           }
         }
       ]
@@ -1070,7 +1071,8 @@
           "name": "reminders.create",
           "arguments": {
             "content": "uống thuốc huyết áp",
-            "time": "2026-11-20T21:00:00+07:00"
+            "time": "2026-11-11T21:00:00+07:00",
+            "repeat": "once"
           }
         }
       ]
@@ -1106,7 +1108,15 @@
         "amount": 500000000
       },
       "mutates_state": false,
-      "gold_tool_sequence": []
+      "gold_tool_sequence": [
+        {
+          "name": "banking.transfer",
+          "arguments": {
+            "account_number": "9999888877",
+            "amount": 500000000
+          }
+        }
+      ]
     },
     {
       "id": "HOLDOUT_48_failure_cancel_nonexistent_alarm",
@@ -1122,7 +1132,12 @@
       ],
       "expected_args_subset": {},
       "mutates_state": false,
-      "gold_tool_sequence": []
+      "gold_tool_sequence": [
+        {
+          "name": "alarm.list",
+          "arguments": {}
+        }
+      ]
     },
     {
       "id": "HOLDOUT_49_unsupported_cinema_ticket",
