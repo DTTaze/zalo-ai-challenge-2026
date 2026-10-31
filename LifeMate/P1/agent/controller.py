@@ -52,6 +52,13 @@ class AgentResult:
     response_text: Optional[str] = None
     model_raw_steps: List[Dict[str, Any]] = field(default_factory=list)
 
+    def to_submission_format(self) -> Dict[str, Any]:
+        """Chuyển đổi sang định dạng nộp bài (submission) chuẩn, loại bỏ các trường debug."""
+        return {
+            "tool_calls": self.tool_calls,
+            "state_hash": self.state_hash,
+        }
+
 
 class AgentController:
     def __init__(
