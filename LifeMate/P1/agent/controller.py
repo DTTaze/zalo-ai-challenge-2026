@@ -63,6 +63,7 @@ class AgentResult:
     steps_taken: int = 0
     total_latency: float = 0.0
     response_text: Optional[str] = None
+    model_raw_steps: List[Dict[str, Any]] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
 
     def to_submission_format(self) -> Dict[str, Any]:
@@ -145,6 +146,7 @@ class AgentController:
         final_status = AgentStatus.SUCCESS
         last_error: Optional[str] = None
         last_raw_response: Optional[str] = None
+        model_raw_steps: List[Dict[str, Any]] = []
 
         # 3. Vòng lặp điều khiển (Multi-step Agent Loop)
         while step < self.max_steps:
@@ -165,6 +167,11 @@ class AgentController:
                 )
                 raw_decision = llm_response.text
                 last_raw_response = raw_decision
+                model_raw_steps.append({
+                    "step": step,
+                    "raw_output": raw_decision,
+                    "tokens_used": getattr(llm_response, "tokens_used", None)
+                })
             except Exception as e:
                 logger.exception("Lỗi khi gọi LLM backend: %s", e)
                 final_status = AgentStatus.INFRA_ERROR
@@ -520,6 +527,7 @@ class AgentController:
             error=last_error,
             steps_taken=step,
             total_latency=total_latency,
-            response_text=last_raw_response
+            response_text=last_raw_response,
+            model_raw_steps=model_raw_steps
         )
 

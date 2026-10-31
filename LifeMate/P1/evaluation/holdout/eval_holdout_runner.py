@@ -210,7 +210,15 @@ def run_holdout_evaluation(
 
         print(f"Status       : {agent_res.status.value}")
         print(f"Executed     : {executed_tools}")
-        if agent_res.response_text:
+        if agent_res.model_raw_steps:
+            print("--- Log suy luận của mô hình (Model Output Steps) ---")
+            for step_info in agent_res.model_raw_steps:
+                s_num = step_info["step"]
+                raw_out = (step_info["raw_output"] or "").strip()
+                preview = raw_out if len(raw_out) <= 300 else raw_out[:300] + "... [trực quan hóa rút gọn]"
+                print(f"  [Step {s_num} Raw Output]: {preview}")
+            print("-----------------------------------------------------")
+        elif agent_res.response_text:
             preview_resp = agent_res.response_text.replace("\n", " ")[:120]
             print(f"Response Text: {preview_resp}...")
         print(f"Tool Sel OK  : {tool_selection_correct} | Args OK: {args_correct}")
@@ -235,6 +243,7 @@ def run_holdout_evaluation(
             "executed_tools": executed_tools,
             "status": agent_res.status.value,
             "response_text": agent_res.response_text,
+            "model_raw_steps": agent_res.model_raw_steps,
             "tool_selection_correct": tool_selection_correct,
             "args_correct": args_correct,
             "precision": prec,
