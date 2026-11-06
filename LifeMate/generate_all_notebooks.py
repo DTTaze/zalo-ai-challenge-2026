@@ -365,7 +365,10 @@ print(f"Tổng số tham số mô hình: {sum(p.numel() for p in model.parameter
 
     # Cell 10
     cells.append(md_cell("### Cell 10 - Cấu hình Seq2SeqTrainingArguments (DDP & FP16)"))
-    cells.append(code_cell("""training_args = Seq2SeqTrainingArguments(
+    cells.append(code_cell("""# Tương thích tham số eval giữa các phiên bản transformers
+eval_arg = "eval_strategy" if "eval_strategy" in Seq2SeqTrainingArguments.__init__.__code__.co_varnames else "evaluation_strategy"
+
+training_args = Seq2SeqTrainingArguments(
     output_dir=str(cfg.OUTPUT_DIR),
     per_device_train_batch_size=cfg.BATCH_SIZE,
     per_device_eval_batch_size=cfg.BATCH_SIZE,
@@ -374,7 +377,6 @@ print(f"Tổng số tham số mô hình: {sum(p.numel() for p in model.parameter
     warmup_steps=cfg.WARMUP_STEPS,
     num_train_epochs=cfg.NUM_EPOCHS,
     fp16=cfg.FP16,                        # Huấn luyện FP16 trên 2x Tesla T4
-    evaluation_strategy="epoch",
     save_strategy="epoch",
     save_total_limit=2,
     load_best_model_at_end=True,
@@ -385,7 +387,8 @@ print(f"Tổng số tham số mô hình: {sum(p.numel() for p in model.parameter
     report_to=["none"],                  # Chạy offline không phụ thuộc internet
     dataloader_num_workers=2,
     predict_with_generate=True,
-    generation_max_length=225
+    generation_max_length=225,
+    **{eval_arg: "epoch"}
 )
 
 def compute_metrics(pred):
@@ -682,7 +685,9 @@ def get_nb3_cells():
     
     # Cell 1
     cells.append(md_cell("### Cell 1 - Cài đặt các thư viện cần thiết"))
-    cells.append(code_cell("""# Cài đặt thư viện huấn luyện LLM Agent (PEFT LoRA, TRL, Accelerate) trên Kaggle
+    cells.append(code_cell("""# Gỡ bỏ torchao cũ xung đột phiên bản trên Kaggle (tránh lỗi PEFT TORCHAO_MINIMUM_VERSION)
+!pip uninstall -y torchao
+# Cài đặt thư viện huấn luyện LLM Agent (PEFT LoRA, TRL, Accelerate) trên Kaggle
 !pip install -q transformers peft trl accelerate bitsandbytes datasets
 """))
 
@@ -702,6 +707,10 @@ from sklearn.model_selection import train_test_split
 import torch
 import transformers
 from peft import LoraConfig, get_peft_model, PeftModel, TaskType
+import peft.import_utils
+# Vô hiệu hóa kiểm tra torchao bị lỗi phiên bản trên Kaggle
+if hasattr(peft.import_utils, "is_torchao_available"):
+    peft.import_utils.is_torchao_available = lambda *args, **kwargs: False
 from transformers import AutoTokenizer, AutoModelForCausalLM, TrainingArguments
 from trl import SFTTrainer
 
@@ -933,6 +942,11 @@ print("Tokenizer và Base Model đã sẵn sàng.")
     cells.append(code_cell("""# ==============================================================================
 # KIỂM TRA VÀ TẢI CHECKPOINT RESUME
 # ==============================================================================
+# Đảm bảo bỏ qua kiểm tra torchao không tương thích nếu có trên Kaggle
+import peft.import_utils
+if hasattr(peft.import_utils, "is_torchao_available"):
+    peft.import_utils.is_torchao_available = lambda *args, **kwargs: False
+
 resume_dir = None
 if cfg.CHECKPOINT_SOURCE.exists():
     adapter_file = cfg.CHECKPOINT_SOURCE / "adapter_model.safetensors"
@@ -1020,32 +1034,70 @@ def build_hf_dataset(sample_list, catalog):
 hf_train_ds = build_hf_dataset(train_data, catalog_data)
 hf_val_ds = build_hf_dataset(val_data, catalog_data)
 
-training_args = TrainingArguments(
-    output_dir=str(cfg.OUTPUT_DIR),
-    per_device_train_batch_size=cfg.BATCH_SIZE,
-    gradient_accumulation_steps=cfg.GRAD_ACCUM_STEPS,
-    learning_rate=cfg.LEARNING_RATE,
-    num_train_epochs=cfg.NUM_EPOCHS,
-    fp16=cfg.FP16,
-    logging_steps=10,
-    evaluation_strategy="epoch",
-    save_strategy="epoch",
-    save_total_limit=2,
-    load_best_model_at_end=False,
-    report_to=["none"],
-    gradient_checkpointing=True,
-    optim="adamw_torch"
-)
+# Tương thích tham số eval giữa các phiên bản transformers cũ và mới
+eval_arg = "eval_strategy" if "eval_strategy" in TrainingArguments.__init__.__code__.co_varnames else "evaluation_strategy"
 
-trainer = SFTTrainer(
-    model=model,
-    train_dataset=hf_train_ds,
-    eval_dataset=hf_val_ds,
-    dataset_text_field="text",
-    max_seq_length=cfg.MAX_SEQ_LENGTH,
-    tokenizer=tokenizer,
-    args=training_args
-)
+train_params = {
+    "output_dir": str(cfg.OUTPUT_DIR),
+    "per_device_train_batch_size": cfg.BATCH_SIZE,
+    "gradient_accumulation_steps": cfg.GRAD_ACCUM_STEPS,
+    "learning_rate": cfg.LEARNING_RATE,
+    "num_train_epochs": cfg.NUM_EPOCHS,
+    "fp16": cfg.FP16,
+    "logging_steps": 10,
+    "save_strategy": "epoch",
+    "save_total_limit": 2,
+    "load_best_model_at_end": False,
+    "report_to": ["none"],
+    "gradient_checkpointing": True,
+    "optim": "adamw_torch",
+    eval_arg: "epoch"
+}
+
+# Tương thích cấu hình SFTTrainer cho cả TRL mới (SFTConfig) và TRL cũ
+try:
+    from trl import SFTConfig
+    sft_config_params = dict(train_params)
+    sft_varnames = SFTConfig.__init__.__code__.co_varnames
+    if "dataset_text_field" in sft_varnames:
+        sft_config_params["dataset_text_field"] = "text"
+    if "max_seq_length" in sft_varnames:
+        sft_config_params["max_seq_length"] = cfg.MAX_SEQ_LENGTH
+    elif "max_length" in sft_varnames:
+        sft_config_params["max_length"] = cfg.MAX_SEQ_LENGTH
+
+    sft_args = SFTConfig(**sft_config_params)
+    
+    trainer_kwargs = {
+        "model": model,
+        "train_dataset": hf_train_ds,
+        "eval_dataset": hf_val_ds,
+        "args": sft_args
+    }
+    trainer_varnames = SFTTrainer.__init__.__code__.co_varnames
+    if "processing_class" in trainer_varnames:
+        trainer_kwargs["processing_class"] = tokenizer
+    else:
+        trainer_kwargs["tokenizer"] = tokenizer
+        
+    trainer = SFTTrainer(**trainer_kwargs)
+except Exception as e:
+    print(f"Khởi tạo qua SFTConfig gặp lỗi ({e}), chuyển sang cấu hình TrainingArguments cơ bản...")
+    training_args = TrainingArguments(**train_params)
+    trainer_kwargs = {
+        "model": model,
+        "train_dataset": hf_train_ds,
+        "eval_dataset": hf_val_ds,
+        "dataset_text_field": "text",
+        "max_seq_length": cfg.MAX_SEQ_LENGTH,
+        "args": training_args
+    }
+    trainer_varnames = SFTTrainer.__init__.__code__.co_varnames
+    if "processing_class" in trainer_varnames:
+        trainer_kwargs["processing_class"] = tokenizer
+    else:
+        trainer_kwargs["tokenizer"] = tokenizer
+    trainer = SFTTrainer(**trainer_kwargs)
 
 print("SFTTrainer đã được cấu hình thành công.")
 """))
@@ -1093,7 +1145,9 @@ def get_nb4_cells():
     
     # Cell 1
     cells.append(md_cell("### Cell 1 - Cài đặt các thư viện cần thiết"))
-    cells.append(code_cell("""# Cài đặt thư viện chạy suy luận (Inference Pipeline) cho Agent trên Kaggle
+    cells.append(code_cell("""# Gỡ bỏ torchao cũ xung đột phiên bản trên Kaggle (tránh lỗi PEFT TORCHAO_MINIMUM_VERSION)
+!pip uninstall -y torchao
+# Cài đặt thư viện chạy suy luận (Inference Pipeline) cho Agent trên Kaggle
 !pip install -q transformers peft accelerate
 """))
 
@@ -1110,6 +1164,9 @@ from tqdm.auto import tqdm
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from peft import PeftModel
+import peft.import_utils
+if hasattr(peft.import_utils, "is_torchao_available"):
+    peft.import_utils.is_torchao_available = lambda *args, **kwargs: False
 
 # Nạp thư viện zaic_tools của Ban Tổ Chức
 try:
@@ -1133,36 +1190,92 @@ print(f"PyTorch Version: {torch.__version__} | GPU Count: {torch.cuda.device_cou
 class Config:
     SPLIT_NAME = "public_test"
     
-    # Thư mục dữ liệu kiểm thử
-    TEST_DIR = Path("/kaggle/input/lifemate-zac2026/public_test")
-    if not TEST_DIR.exists():
-        TEST_DIR = Path("./LifeMate/datasets/train+public_test/public_test")
+    # 1. Tự động tìm thư mục dữ liệu kiểm thử (TEST_DIR)
+    TEST_DIR = None
+    candidate_test_dirs = [
+        Path("/kaggle/input/lifemate-zac2026/public_test"),
+        Path("./LifeMate/datasets/train+public_test/public_test"),
+        Path("./public_test")
+    ]
+    for d in candidate_test_dirs:
+        if (d / "public_test.jsonl").exists():
+            TEST_DIR = d
+            break
+            
+    # Quét mở rộng toàn bộ /kaggle/input nếu tên dataset khác nhau
+    if TEST_DIR is None and Path("/kaggle/input").exists():
+        found = list(Path("/kaggle/input").rglob("public_test.jsonl"))
+        if found:
+            TEST_DIR = found[0].parent
+            
+    if TEST_DIR is None:
+        TEST_DIR = Path("/kaggle/input/lifemate-zac2026/public_test")
         
     TEST_JSONL = TEST_DIR / "public_test.jsonl"
     CATALOG_JSON = TEST_DIR / "public_test_tools_catalog.json"
+    if not CATALOG_JSON.exists():
+        for c_name in ["tools_catalog.json", "catalog.json", "train_tools_catalog.json"]:
+            if (TEST_DIR / c_name).exists():
+                CATALOG_JSON = TEST_DIR / c_name
+                break
     
-    # Kết quả nhận dạng giọng nói ASR từ Notebook 02 (nếu có)
-    ASR_PREDICTIONS_PATH = Path("/kaggle/working/asr_predictions.jsonl")
-    if not ASR_PREDICTIONS_PATH.exists():
-        ASR_PREDICTIONS_PATH = Path("/kaggle/input/lifemate-asr-results/asr_predictions.jsonl")
+    # 2. Tự động tìm Checkpoint LoRA đã huấn luyện từ Notebook 03
+    AGENT_CHECKPOINT_DIR = None
+    candidate_ckpt_dirs = [
+        Path("/kaggle/working/checkpoint_best"),
+        Path("/kaggle/input/lifemate-agent-checkpoint/checkpoint_best"),
+        Path("/kaggle/input/lifemate-agent-checkpoint"),
+        Path("./checkpoint_best")
+    ]
+    for d in candidate_ckpt_dirs:
+        if (d / "adapter_config.json").exists():
+            AGENT_CHECKPOINT_DIR = d
+            break
+            
+    if AGENT_CHECKPOINT_DIR is None and Path("/kaggle/input").exists():
+        found_ckpts = list(Path("/kaggle/input").rglob("adapter_config.json"))
+        if found_ckpts:
+            AGENT_CHECKPOINT_DIR = found_ckpts[0].parent
+            
+    if AGENT_CHECKPOINT_DIR is None:
+        AGENT_CHECKPOINT_DIR = Path("/kaggle/working/checkpoint_best")
         
-    # Mô hình nền tảng và checkpoint Agent đã huấn luyện
+    # 3. Kết quả nhận dạng giọng nói ASR từ Notebook 02 (tùy chọn)
+    ASR_PREDICTIONS_PATH = None
+    candidate_asr = [
+        Path("/kaggle/working/asr_predictions.jsonl"),
+        Path("/kaggle/input/lifemate-asr-results/asr_predictions.jsonl"),
+        Path("./asr_predictions.jsonl")
+    ]
+    for p in candidate_asr:
+        if p.exists():
+            ASR_PREDICTIONS_PATH = p
+            break
+            
+    if ASR_PREDICTIONS_PATH is None and Path("/kaggle/input").exists():
+        found_asr = list(Path("/kaggle/input").rglob("asr_predictions.jsonl"))
+        if found_asr:
+            ASR_PREDICTIONS_PATH = found_asr[0]
+            
+    if ASR_PREDICTIONS_PATH is None:
+        ASR_PREDICTIONS_PATH = Path("/kaggle/working/asr_predictions.jsonl")
+        
+    # 4. Mô hình nền tảng và đường dẫn file nộp bài
     BASE_MODEL = "Qwen/Qwen2.5-3B-Instruct"
-    AGENT_CHECKPOINT_DIR = Path("/kaggle/working/checkpoint_best")
-    if not AGENT_CHECKPOINT_DIR.exists():
-        AGENT_CHECKPOINT_DIR = Path("/kaggle/input/lifemate-agent-checkpoint/checkpoint_best")
-    
-    # Đường dẫn file nộp bài chuẩn quy cách BTC
     SUBMISSION_OUTPUT = Path("/kaggle/working/submission.jsonl")
     SUBMISSION_OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     
     FP16 = True
 
 cfg = Config()
-print(f"Split: {cfg.SPLIT_NAME}")
-print(f"Test data: {cfg.TEST_JSONL}")
-print(f"Agent Checkpoint: {cfg.AGENT_CHECKPOINT_DIR}")
-print(f"Submission File: {cfg.SUBMISSION_OUTPUT}")
+print("=" * 65)
+print("THÔNG TIN CẤU HÌNH ĐƯỜNG DẪN INFERENCE AGENT:")
+print(f"1. Dữ liệu Test:       {cfg.TEST_JSONL} -> {'[ĐÃ TÌM THẤY]' if cfg.TEST_JSONL.exists() else '[CHƯA THẤY]'}")
+print(f"2. Danh mục Catalog:   {cfg.CATALOG_JSON} -> {'[ĐÃ TÌM THẤY]' if cfg.CATALOG_JSON.exists() else '[CHƯA THẤY]'}")
+print(f"3. LoRA Checkpoint:    {cfg.AGENT_CHECKPOINT_DIR} -> {'[ĐÃ CÓ ADAPTER]' if (cfg.AGENT_CHECKPOINT_DIR / 'adapter_config.json').exists() else '[CHƯA CÓ, DÙNG BASE MODEL]'}")
+print(f"4. Kết quả ASR (opt):  {cfg.ASR_PREDICTIONS_PATH} -> {'[ĐÃ TÌM THẤY]' if cfg.ASR_PREDICTIONS_PATH.exists() else '[FALLBACK: DÙNG AUDIO_TEXT]'}")
+print(f"5. File nộp bài:       {cfg.SUBMISSION_OUTPUT}")
+print("=" * 65)
 """))
 
     # Cell 4
@@ -1430,10 +1543,8 @@ for r in submission_records[:3]:
 # MAIN EXPORT
 # ==============================================================================
 def main():
-    dest_dirs = [
-        Path("LifeMate/notebooks"),
-        Path("notebooks")
-    ]
+    script_dir = Path(__file__).resolve().parent
+    dest_dirs = [script_dir / "notebooks"]
     
     notebooks = {
         "01_asr_train.ipynb": get_nb1_cells(),
