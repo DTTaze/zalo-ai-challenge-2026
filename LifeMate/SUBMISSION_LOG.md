@@ -8,9 +8,9 @@ Tài liệu này ghi lại chi tiết các lần nộp bài (submission), đánh
 
 Tất cả các file kết quả nộp bài được lưu trữ tập trung tại thư mục: [`LifeMate/submissions/`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions)
 
-| Mã ID | File Lưu Trữ (Archive Path) | Mã UUID Hệ Thống | Public Score | Kỹ thuật & Mô hình chính | Thời gian nộp |
-| :---: | :--- | :--- | :---: | :--- | :---: |
-| **`SUB-001`** | [`sub_001_baseline_slm_score6.29000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_001_baseline_slm_score6.29000.jsonl) | `3b1912cb-02fc-4f50-a675-89cd5eaa51ee` | <span style="color: #2e7d32; font-weight: bold;">6.29000</span> | Whisper Small (ASR) + Qwen 2.5 3B (SLM) + Schema Trimming + `env.validate()` | 07/11/2026 13:46:26 |
+| Mã ID | File Lưu Trữ (Archive Path) | Mã UUID Hệ Thống | Public Score | ASR Input | Kỹ thuật & Mô hình chính | Thời gian nộp |
+| :---: | :--- | :--- | :---: | :---: | :--- | :---: |
+| **`SUB-001`** | [`sub_001_baseline_slm_score6.29000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_001_baseline_slm_score6.29000.jsonl) | `3b1912cb-02fc-4f50-a675-89cd5eaa51ee` | <span style="color: #2e7d32; font-weight: bold;">6.29000</span> | [`ASR-001`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#1-chi-tiết-lần-chạy-asr-001-baseline) | Whisper Small (ASR) + Qwen 2.5 3B (SLM) + Schema Trimming + `env.validate()` | 07/11/2026 13:46:26 |
 
 ---
 
@@ -21,6 +21,7 @@ Tất cả các file kết quả nộp bài được lưu trữ tập trung tạ
 | **Mã định danh nội bộ** | **`SUB-001`** |
 | **File lưu trữ** | [`LifeMate/submissions/sub_001_baseline_slm_score6.29000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_001_baseline_slm_score6.29000.jsonl) |
 | **Mã file ZAC UUID** | `3b1912cb-02fc-4f50-a675-89cd5eaa51ee.jsonl` |
+| **Đầu vào ASR sử dụng** | [**`ASR-001`** (`asr_001_whisper_small_baseline.jsonl`)](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md) |
 | **Thời gian nộp** | `07/11/2026 13:46:26` |
 | **Người thực hiện** | **Đặng Thành Tài** |
 | **Mô tả phương pháp** | **`baseline` (SLM - Small Language Model)** |
