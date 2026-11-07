@@ -102,6 +102,12 @@ share/python-wheels/
 .env.*.local
 *.pem
 *.key
+.chatgpt_profile/
+DataMate/.chatgpt_profile/
+.chatgpt_profile*/
+.chatgpt_edge_profile/
+DataMate/.cache/
+*.duckdb
 
 # ==========================================
 # IDEs & Code Editors
