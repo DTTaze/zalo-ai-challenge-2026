@@ -100,26 +100,41 @@ flowchart TD
    - File nộp bài `sub_001_baseline_slm_score6.29000.jsonl` được hệ thống chấm điểm tự động của BTC ghi nhận hợp lệ 100%, không bị lỗi cấu trúc hay schema vi phạm.
 2. **Khẳng định tính ổn định của môi trường thực thi:**
    - Cơ chế Guardrail `env.validate()` hoạt động hiệu quả, ngăn chặn toàn bộ các lệnh sinh rác hoặc sai cú pháp cơ bản.
-   - Thời gian suy luận trung bình nằm sâu dưới ngưỡng 30 giây/mẫu.
 
-### Hạn chế cần khắc phục để bứt phá điểm số:
-1. **Mô hình SLM chạy ở chế độ Zero-shot / Chưa Fine-tune sâu:**
-   - `Qwen2.5-3B-Instruct` phiên bản gốc chưa được huấn luyện thích nghi (Supervised Fine-Tuning) trên bộ dữ liệu 1.545 mẫu của ZAC 2026, nên khả năng suy luận logic nghiệp vụ Việt Nam (chuyển tiền, đặt xe, tìm kiếm thiết bị nhà thông minh) còn hạn chế.
-2. **Chưa có cơ chế ReAct Loop đa bước (Multi-turn Interaction):**
-   - Pipeline hiện tại sinh toàn bộ danh sách lệnh gọi trong 1 lượt (Single-shot generation). Trong khi đó, nhiều bài toán đòi hỏi cơ chế **Read-before-Write**: phải gọi lệnh `read`/`search` trước (ví dụ: tìm device_id, contact_id), nhận kết quả từ môi trường rồi mới ra quyết định gọi lệnh `action` tiếp theo.
-3. **Mô hình ASR Whisper Small nguyên bản:**
-   - Chưa fine-tune trên phương ngữ tiếng Việt 3 miền của ZAC 2026, dễ dẫn đến nhận dạng sai tên riêng, số tiền, địa chỉ đường phố.
-4. **Xử lý các trường hợp đặc biệt:**
-   - **Out-of-Scope (~15-20% mẫu):** Yêu cầu nằm ngoài các app đã cài đặt, cần trả về `[]`.
-   - **Thiếu thông tin (`sys.ask_missing_info` ~14% mẫu):** Chưa có bộ phân loại chuyên biệt để gọi công cụ hỏi lại người dùng khi thiếu tham số bắt buộc.
+### Phân tích định lượng (script: [`analysis/analyze_sub001.py`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/analysis/analyze_sub001.py), chạy 07/11/2026)
+
+Schema đã xác nhận bằng `python -m zaic_tools --validate`: **634 dòng, 0 lỗi schema**.
+
+| Dạng lời giải | Gold train (N=1545) | SUB-001 (N=634) |
+| :--- | :---: | :---: |
+| `[]` (rỗng) | 7.2% | **70.0%** |
+| read → write | 47.7% | **3.3%** |
+| write ngay (không read) | 23.0% | 19.9% |
+| `sys.ask_missing_info` | 14.0% | 2.4% |
+| chỉ read | 8.0% | 4.4% |
+| Trung bình call/mẫu | 2.29 | 0.56 |
+
+- **Nhận xét chính:** Nếu public có phân phối giống train, một submission **toàn `[]`** sẽ đạt ≈ **7.2 điểm**, tức SUB-001 (6.29) gần như không có đóng góp nào từ agent; điểm chủ yếu đến từ các mẫu out-of-scope trả `[]` đúng.
+- **69 mẫu** gọi tool write với tham số `*_id` mà không có lệnh read nào trước đó → ID bị bịa, `state_hash` sai.
+
+### Nguyên nhân gốc (theo mức độ ảnh hưởng)
+1. **ASR-001 sai rất nhiều** (xem [`ASR_LOG.md`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md)). Ví dụ `public_0003`: *"Nếu máy mới thí dơi trầy vù sàng máy mùn 2 tiếng..."* (đúng ra là *"Nếu mai mưa thì dời chạy bộ sáng mai muộn 2 tiếng..."*). Agent không thể đoán đúng ý định từ văn bản này.
+2. **Sinh một lượt (single-shot):** model sinh toàn bộ danh sách call mà không thấy kết quả read → không có `device_id` / `contact_id` / `event_id` thật.
+3. **Prompt làm mất thông tin:**
+   - History chỉ giữ `role: text`, **bỏ `tool_calls` / `tool_results` của assistant** (chứa các ID như `alm_01`, `evt_01`).
+   - `get_clean_tool_schema` bỏ các trường `x-ref`, `x-one-of`, `x-match`, `format`, `minimum`, và mảng `items`.
+   - Chỉ có quy tắc chung chung, không có ví dụ few-shot (điều kiện "nếu mai mưa", đổi ý, ask_missing_info).
+   - `max_new_tokens=256` có thể cắt cụt mảng JSON nhiều call → parse lỗi → `[]`.
+4. **Model chưa fine-tune** (Qwen2.5-3B base, zero-shot).
 
 ---
 
-## 5. Kế Hoạch Tối Ưu Nâng Điểm (Next Steps)
+## 5. Kế Hoạch Tối Ưu Nâng Điểm (Next Steps, theo thứ tự ưu tiên)
 
-| Hạng mục | Kỹ thuật nâng cấp | Mục tiêu điểm số kỳ vọng |
-| :--- | :--- | :---: |
-| **ASR Upgrade** | Fine-tune Whisper trên tập `train.jsonl` (`01_asr_train.ipynb`) hoặc chuyển sang `whisper-large-v3-turbo` / `vinai/PhoWhisper`. | Giảm WER, tăng độ chính xác thực thể. |
-| **Agent Fine-Tuning** | Huấn luyện PEFT LoRA cho Qwen 2.5 3B (`03_agent_train.ipynb`) trên tập `train` với cơ chế Schema Shuffling. | **15.0 - 25.0+** |
-| **Interactive ReAct** | Triển khai vòng lặp ReAct đa bước: Call Read $\rightarrow$ Parse Observation $\rightarrow$ Call Write. | **30.0 - 45.0+** |
-| **Guardrails & Out-of-Scope** | Thêm chốt chặn phát hiện đổi ý, phủ định và Out-of-Scope Classifier. | **50.0+** |
+| # | Hạng mục | Việc cần làm | Cách đo |
+| :---: | :--- | :--- | :--- |
+| 0 | **Local evaluator** | Chấm F1 + `state_hash` trên tập train giữ lại (holdout) bằng `ToolEnv("train", ...)` so với `label`. | Điểm local, không tốn lượt nộp |
+| 1 | **ASR** | Đo WER của Whisper-small trên train holdout; thử `whisper-large-v3-turbo`, `PhoWhisper-medium/large`; fine-tune trên `audio_text` của train. | WER / CER |
+| 2 | **ReAct đa bước** | Mỗi bước model sinh 1 call → `env.validate` → `env.call` → nạp kết quả vào hội thoại → lặp đến khi model báo xong. | Tỉ lệ read→write, điểm local |
+| 3 | **Sửa prompt** | Đưa `tool_calls` + `tool_results` của history vào prompt; giữ `x-ref`/`x-one-of`/`format`; thêm few-shot từ train; tăng `max_new_tokens`. | Điểm local |
+| 4 | **SFT LoRA** | Dựng chuỗi hội thoại ReAct từ `label.tool_calls` + `label.tool_results` của train để fine-tune; thử `Qwen3-4B-Instruct-2507`. | Điểm local trên holdout |
