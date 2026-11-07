@@ -56,20 +56,14 @@ flowchart TD
     ASROutput -. Tự động liên kết .-> AgentInputASR
 ```
 
-### Chi tiết 2 Notebooks Colab:
-1. **[`02_asr_inference_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/02_asr_inference_colab.ipynb):**
-   - Đọc dữ liệu từ: `/content/drive/MyDrive/zaic-2026/lifemate/train+public_test`
-   - Nhận dạng toàn bộ file âm thanh trong `public_test`.
-   - Ghi file kết quả trực tiếp vào: `/content/drive/MyDrive/zaic-2026/lifemate/asr_inference/asr_predictions.jsonl`
-2. **[`04_agent_inference_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/04_agent_inference_colab.ipynb):**
-   - Đọc dataset & nạp `zaic_tools` từ: `/content/drive/MyDrive/zaic-2026/lifemate/train+public_test`
-   - Nạp kết quả ASR từ: `/content/drive/MyDrive/zaic-2026/lifemate/asr_inference/asr_predictions.jsonl`
-   - **Tối ưu hóa đặc thù cho NVIDIA L4 (24GB VRAM) & RAM Tiêu chuẩn (~12GB):**
-     + Khai thác kiến trúc **Ada Lovelace (sm_89)** chạy trực tiếp trên định dạng **bfloat16 (BF16)** nguyên bản: Không bị suy giảm độ chính xác do lượng tử hóa, tốc độ suy luận nhanh gấp 2-3 lần so với 4-bit.
-     + Kích hoạt **PyTorch SDPA Native FlashAttention** (`torch.backends.cuda.enable_flash_sdp(True)`), xử lý chuỗi attention cực nhanh và không tốn VRAM.
-     + Quản lý bộ nhớ an toàn cho **RAM tiêu chuẩn (~12GB)** với `low_cpu_mem_usage=True` và `torch.set_num_threads(2)` tránh tuyệt đối lỗi crash "Session crashed after using all available RAM".
-     + Giữ vững cơ chế **Compact Tool Schema** (cắt giảm 45% tokens prompt) và cơ chế **Auto-Resume** khi bị gián đoạn mạng.
-   - Xuất file kết quả hoàn chỉnh: `/content/drive/MyDrive/zaic-2026/lifemate/submission.jsonl`
+### Chi tiết các Notebooks Colab:
+1. **ASR Inference (Nhận dạng giọng nói):**
+   - **Bản Mới Nhất (Khuyến nghị):** [`02_asr_inference_v2_latest_turbo_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/02_asr_inference_v2_latest_turbo_colab.ipynb) sử dụng `whisper-large-v3-turbo` (~800M). Xuất kết quả ra: `/content/drive/MyDrive/zaic-2026/lifemate/asr_inference/asr_predictions_turbo.jsonl`.
+   - **Bản Baseline cũ:** [`02_asr_inference_v1_baseline_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/02_asr_inference_v1_baseline_colab.ipynb) sử dụng `whisper-small` (~240M).
+
+2. **Agent Inference (Trợ lý điều khiển công cụ):**
+   - **Bản Mới Nhất (Khuyến nghị):** [`04_agent_inference_v2_latest_react_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/04_agent_inference_v2_latest_react_colab.ipynb) chạy vòng lặp tương tác đa bước **ReAct Loop** trực tiếp với `ToolEnv` (Read-before-Write). Xuất kết quả nộp bài ra: `/content/drive/MyDrive/zaic-2026/lifemate/submissions/submission_react.jsonl`.
+   - **Bản Baseline cũ:** [`04_agent_inference_v1_baseline_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/04_agent_inference_v1_baseline_colab.ipynb) chạy single-shot (dẫn đến điểm 6.29).
 
 ---
 

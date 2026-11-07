@@ -24,7 +24,7 @@ Tất cả các file kết quả nhận dạng giọng nói được lưu trữ 
 | **Nguồn trọng số** | Pretrained gốc từ HuggingFace Hub |
 | **Tập dữ liệu đầu vào** | `public_test` (634 mẫu audio `.wav`) |
 | **Độ bao phủ** | 634 / 634 mẫu hoàn thành đầy đủ |
-| **Notebook thực thi** | [`LifeMate/notebooks/02_asr_inference_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/02_asr_inference_colab.ipynb) |
+| **Notebook thực thi** | [`LifeMate/notebooks/02_asr_inference_v1_baseline_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/02_asr_inference_v1_baseline_colab.ipynb) |
 | **Cấu hình phần cứng** | GPU Tesla T4 / L4 (Google Colab), FP16 Native |
 | **Siêu tham số suy luận**| `batch_size = 16`, `sampling_rate = 16000`, chuỗi audio mono |
 | **Submission kết nối** | Đã được sử dụng làm đầu vào trực tiếp cho Agent trong lần nộp **`SUB-001`** (Public Score: **6.29000**) |
@@ -65,7 +65,7 @@ Mỗi dòng trong file `asr_001_whisper_small_baseline.jsonl` có định dạng
 
 ## 4. Kế Hoạch Nâng Cấp ASR Tiếp Theo (`ASR-002`)
 
-1. **Huấn luyện Fine-tune trên tập Train (`01_asr_train.ipynb`):**
+1. **Huấn luyện Fine-tune trên tập Train (`01_asr_train_v1_kaggle.ipynb`):**
    - Tinh chỉnh trọng số Whisper trên 1.545 cặp `(audio, audio_text)` từ tập `train.jsonl` để mô hình học chính xác từ vựng và ngữ điệu của cuộc thi.
 2. **Benchmark mô hình lớn hơn:**
    - **`openai/whisper-large-v3-turbo`** (~800M tham số): Tốc độ tương đương `small` nhờ giảm số decoder layers nhưng độ chính xác và khả năng nhận diện tiếng Việt vượt trội.
