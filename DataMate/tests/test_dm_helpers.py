@@ -38,6 +38,7 @@ def test_parse_qty_and_summary_rows():
     assert parse_qty_scalar("1,5 kg") == 1.5
     assert is_summary_or_note_row([None, None, "10,104,800.0000", None, "Cộng ngày 08/07/2026"]) is True
     assert is_summary_or_note_row(["Tong cong", None, "1.032.648.800đ"]) is True
+    assert is_summary_or_note_row([None, None, None, "Tổng ngày 01/04", None, None, None, "5,606,000", None]) is True
     assert is_summary_or_note_row(["ORD000001", "01/01/2025", "Coca Cola 330ml", 2, 20000]) is False
 
 
