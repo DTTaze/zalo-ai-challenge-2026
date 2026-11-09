@@ -379,8 +379,29 @@ async def solve_question(
 
     final_record = sanitize_submission_record(qid, raw_final, question_text)
     elapsed = round(time.perf_counter() - t0, 3)
+    ans_obj = {k: v for k, v in final_record.items() if k != "id"}
+    code_blocks = [
+        f"[Step {s.get('turn', idx + 1)}]\n{s['code']}"
+        for idx, s in enumerate(trace_steps)
+        if s.get("code")
+    ]
+    out_blocks = [
+        f"[Step {s.get('turn', idx + 1)}]\n{(s.get('stdout') or '') + (s.get('stderr') or '')}".strip()
+        for idx, s in enumerate(trace_steps)
+        if s.get("stdout") or s.get("stderr")
+    ]
+    think_blocks = [
+        f"[Turn {s.get('turn', idx + 1)}] {s['thinking']}"
+        for idx, s in enumerate(trace_steps)
+        if s.get("thinking")
+    ]
     log_payload = {
         "id": qid,
+        "answer": ans_obj,
+        "elapsed_ms": int(round(elapsed * 1000)),
+        "thinking": "\n".join(think_blocks) if think_blocks else None,
+        "code": "\n\n".join(code_blocks) if code_blocks else "src.agents.agent::solve_question",
+        "output": "\n\n".join(out_blocks) if out_blocks else "",
         "business_id": biz_id,
         "as_of_date": as_of_date,
         "question": question_text,

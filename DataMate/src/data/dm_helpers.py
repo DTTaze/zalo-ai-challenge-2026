@@ -261,17 +261,41 @@ def to_date_str(series: Any, default_year: int | None = None) -> Any:
     return ts_s.dt.strftime("%Y-%m-%d").where(ts_s.notna(), None)
 
 
+_SUMMARY_PATTERNS = (
+    "cộng ngày", "cong ngay", "tổng ngày", "tong ngay",
+    "cộng tháng", "cong thang", "tổng tháng", "tong thang",
+    "cộng tuần", "cong tuan", "tổng tuần", "tong tuan",
+    "cộng năm", "cong nam", "tổng năm", "tong nam",
+    "tổng cộng", "tong cong", "tổng kỳ", "tong ky",
+    "tổng đơn", "tong don", "tổng chung", "tong chung",
+    "tổng tiền", "tong tien", "tổng giá trị", "tong gia tri",
+    "subtotal", "grand total", "total",
+    "ghi chú:", "lưu ý:",
+)
+_SUMMARY_STARTS = (
+    "tổng cộng", "tong cong", "cộng ngày", "cong ngay",
+    "tổng ngày", "tong ngay", "tổng tháng", "tong thang",
+    "tổng tuần", "tong tuan", "tổng kỳ", "tong ky",
+    "ghi chú:", "lưu ý:", "subtotal", "grand total",
+)
+_SUMMARY_EXACT = {
+    "tổng", "tong", "cộng", "cong", "total", "subtotal", "grand total", "tổng số", "tong so",
+}
+
+
 def is_summary_or_note_row(row_values: list[Any] | tuple[Any, ...]) -> bool:
-    """Detect interspersed report subtotal/footer/note rows like 'Cộng ngày ...', 'Tong cong', 'Ghi chú:'."""
+    """Detect interspersed report subtotal/footer/note rows like 'Cộng ngày ...', 'Tổng ngày ...', 'Tong cong'."""
     non_empty = [str(v).strip() for v in row_values if v is not None and not (isinstance(v, float) and math.isnan(v)) and str(v).strip()]
     if not non_empty:
         return True
     joined_lower = " | ".join(non_empty).lower()
-    if len(non_empty) <= 3:
-        for pat in ("cộng ngày", "tổng cộng", "tong cong", "tổng kỳ", "ghi chú:", "lưu ý:"):
+    if len(non_empty) <= 4:
+        for pat in _SUMMARY_PATTERNS:
             if pat in joined_lower:
                 return True
+        if any(cell.lower() in _SUMMARY_EXACT for cell in non_empty):
+            return True
     first = non_empty[0].lower()
-    if first.startswith(("tổng cộng", "tong cong", "cộng ngày", "ghi chú:")):
+    if any(first.startswith(prefix) for prefix in _SUMMARY_STARTS):
         return True
     return False

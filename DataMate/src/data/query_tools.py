@@ -6,6 +6,7 @@ The model selects table/column names and parameters. It never supplies SQL.
 from __future__ import annotations
 
 import math
+import re
 import unicodedata
 from datetime import date, datetime
 from typing import Any
@@ -24,7 +25,7 @@ class ToolPlanError(ValueError):
 
 
 _METRICS = {"count_rows", "count_distinct", "sum", "avg", "min", "max", "sum_product", "sum_difference"}
-_FILTERS = {"eq", "neq", "in", "contains", "not_contains", "gt", "gte", "lt", "lte", "is_null", "not_null"}
+_FILTERS = {"eq", "neq", "in", "contains", "not_contains", "gt", "gte", "lt", "lte", "is_null", "not_null", "shift"}
 
 
 def _require_column(df: pd.DataFrame, name: Any) -> str:
@@ -59,6 +60,243 @@ def _numeric(series: pd.Series, kind: str) -> pd.Series:
     return pd.to_numeric(series, errors="coerce")
 
 
+def _norm_ws_scalar(value: Any) -> str:
+    """Collapse internal whitespace and casefold while preserving Vietnamese diacritics."""
+    if pd.isna(value):
+        return ""
+    s = re.sub(r"\s+", " ", unicodedata.normalize("NFC", str(value)).strip())
+    return s.casefold()
+
+
+def _fold_text_scalar(value: Any) -> str:
+    """Collapse whitespace, casefold, and strip Vietnamese diacritics (Rulebook §3 & §8)."""
+    if pd.isna(value):
+        return ""
+    s = re.sub(r"\s+", " ", str(value).strip()).casefold()
+    decomposed = unicodedata.normalize("NFD", s)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").replace("đ", "d")
+
+
+def _norm_ws_series(series: pd.Series) -> pd.Series:
+    s_str = series.astype("string")
+    uniq = s_str.dropna().unique()
+    mapping = {val: _norm_ws_scalar(val) for val in uniq}
+    return s_str.map(mapping)
+
+
+def _fold_series(series: pd.Series) -> pd.Series:
+    s_str = series.astype("string")
+    uniq = s_str.dropna().unique()
+    mapping = {val: _fold_text_scalar(val) for val in uniq}
+    return s_str.map(mapping)
+
+
+def _pick_canonical_label(series: pd.Series) -> Any:
+    """Choose the best display spelling from a group of folded variants (Rulebook §3 & §8).
+
+    Prefers variants with Vietnamese diacritics, then highest frequency, then mixed case over ALL CAPS.
+    """
+    cleaned = series.dropna().map(lambda x: re.sub(r"\s+", " ", unicodedata.normalize("NFC", str(x)).strip()))
+    cleaned = cleaned[cleaned != ""]
+    if cleaned.empty:
+        return None
+    counts = cleaned.value_counts()
+
+    def _label_sort_key(item: tuple[str, int]) -> tuple[int, int, int, int, str]:
+        label, count = item
+        has_diacritics = 1 if _norm_ws_scalar(label) != _fold_text_scalar(label) else 0
+        not_all_caps = 1 if not label.isupper() else 0
+        upper_count = sum(1 for ch in label if ch.isupper())
+        return (-has_diacritics, -int(count), -not_all_caps, upper_count, label)
+
+    return min(counts.items(), key=_label_sort_key)[0]
+
+
+_SUBTOTAL_PREFIXES = (
+    "tổng ngày", "tong ngay", "cộng ngày", "cong ngay",
+    "tổng tháng", "tong thang", "cộng tháng", "cong thang",
+    "tổng tuần", "tong tuan", "cộng tuần", "cong tuan",
+    "tổng năm", "tong nam", "cộng năm", "cong nam",
+    "tổng cộng", "tong cong", "tổng kỳ", "tong ky",
+    "tổng đơn", "tong don", "tổng chung", "tong chung",
+    "tổng tiền", "tong tien", "tổng giá trị", "tong gia tri",
+    "subtotal", "grand total", "ghi chú:", "lưu ý:",
+)
+_SUBTOTAL_EXACT = {
+    "tổng", "tong", "cộng", "cong", "total", "subtotal", "grand total", "tổng số", "tong so",
+}
+_INTERNAL_META_COLS = {"__dm_row__", "__dm_table__", "__source_file__", "__sheet__", "__sheet_year__"}
+_QTY_COL_CANDIDATES = (
+    "so_luong", "số lượng", "số lượng sản phẩm", "số lượng hàng",
+    "so luong", "so luong san pham", "so luong hang", "sl", "sl bán", "sl ban",
+)
+_ORDER_ID_COL_CANDIDATES = (
+    "mã đơn hàng", "ma don hang", "mã hóa đơn", "ma hoa don",
+    "mã đơn", "ma don", "mã chứng từ", "ma chung tu",
+    "mã bill", "ma bill", "số hđ", "so hd", "order_id",
+)
+_STATUS_COL_CANDIDATES = (
+    "status", "trạng thái", "trạng thái đơn hàng", "trạng thái xử lý",
+    "tình trạng", "tình trạng đơn", "kết quả", "xử lý",
+)
+_TIME_COL_CANDIDATES = (
+    "giờ", "gio", "thời gian tạo", "thoi gian tao", "giờ tạo", "gio tao",
+    "giờ bán", "gio ban", "thời gian", "thoi gian", "ngày giờ", "ngay gio",
+)
+_WALKIN_CUSTOMER_FOLDED = {
+    "khach le", "kl", "vang lai", "le", "khach vang lai", "khach mua le", "walk-in", "walk in",
+}
+_SERVICE_FEE_FOLDED = {"phi phuc vu", "phiphucvu"}
+_CANCEL_PATTERNS = r"hủy|huỷ|cancel|không giao được|khong giao duoc"
+_RETURN_PATTERNS = r"trả|hoàn\s*(?:hàng|trả|tiền|đơn|lại)|đổi|return|refund"
+
+
+def _strip_subtotal_rows(frame: pd.DataFrame, group_key: str | None = None) -> pd.DataFrame:
+    """Immediately strip interspersed subtotal/summary/footer rows upon loading a table."""
+    if frame.empty:
+        return frame
+    data_cols = [c for c in frame.columns if c not in _INTERNAL_META_COLS]
+    if not data_cols:
+        return frame
+
+    # A row is a candidate for subtotal check if it has <= 4 non-null data cells OR its group_key is missing.
+    non_null_counts = frame[data_cols].notna().sum(axis=1)
+    candidate_mask = non_null_counts <= 4
+    if group_key and group_key in frame.columns:
+        gk_series = frame[group_key].astype(str).str.strip()
+        is_gk_missing = (
+            frame[group_key].isna()
+            | (gk_series == "")
+            | gk_series.str.lower().isin({"nan", "none", "<na>"})
+        )
+        candidate_mask = candidate_mask | is_gk_missing
+
+    if not candidate_mask.any():
+        return frame
+
+    sub_df = frame.loc[candidate_mask, data_cols]
+    is_sub = pd.Series(False, index=sub_df.index)
+    for col in data_cols:
+        s_str = sub_df[col].astype(str).str.strip().str.lower()
+        is_sub |= s_str.str.startswith(_SUBTOTAL_PREFIXES) | s_str.isin(_SUBTOTAL_EXACT)
+
+    if not is_sub.any():
+        return frame
+
+    drop_indices = is_sub[is_sub].index
+    return frame.drop(index=drop_indices).copy()
+
+
+def _filters_request_negative_qty(filters: Any, qty_col: str) -> bool:
+    if not isinstance(filters, list):
+        return False
+    for item in filters:
+        if isinstance(item, dict) and item.get("column") == qty_col and item.get("op") in {"lt", "lte"}:
+            try:
+                if float(item.get("value", 0)) <= 0:
+                    return True
+            except (TypeError, ValueError):
+                pass
+    return False
+
+
+def _global_negative_return_orders(
+    store: BusinessStore | None,
+    catalog: dict[str, dict[str, Any]] | None,
+    oid_col: str,
+    qty_col: str,
+) -> set[Any]:
+    """Find all order IDs across sibling/combined sheets that have negative quantity return rows."""
+    if store is None or not catalog:
+        return set()
+    cache_attr = "_dm_neg_orders_cache"
+    neg_cache: dict[tuple[str, str], set[Any]] = getattr(store, cache_attr, {})
+    cache_key = (oid_col, qty_col)
+    if cache_key in neg_cache:
+        return neg_cache[cache_key]
+
+    neg_oids: set[Any] = set()
+    # Prefer COMBINED tables first; if none match, check individual tables with both columns
+    combined_keys = [
+        k for k, v in catalog.items()
+        if k.startswith("COMBINED") and oid_col in v.get("columns", []) and qty_col in v.get("columns", [])
+    ]
+    target_keys = combined_keys or [
+        k for k, v in catalog.items()
+        if not k.startswith("COMBINED") and oid_col in v.get("columns", []) and qty_col in v.get("columns", [])
+    ]
+    if len(target_keys) > 1 or combined_keys:
+        for tkey in target_keys:
+            try:
+                tdf = store.read_table(tkey, catalog)
+                q_vals = _numeric(tdf[qty_col], "qty")
+                n_mask = (q_vals < 0).fillna(False)
+                if n_mask.any():
+                    s_oids = tdf.loc[n_mask, oid_col].dropna().astype(str).str.strip()
+                    neg_oids.update(s_oids[s_oids != ""].unique())
+            except Exception:
+                continue
+    neg_cache[cache_key] = neg_oids
+    setattr(store, cache_attr, neg_cache)
+    return neg_oids
+
+
+def _strip_negative_return_log_rows(
+    frame: pd.DataFrame,
+    group_key: str | None,
+    filters: Any = None,
+    store: BusinessStore | None = None,
+    catalog: dict[str, dict[str, Any]] | None = None,
+) -> pd.DataFrame:
+    """Handle negative-quantity return log lines (e.g. biz_105, biz_117) per Rulebook §1 & §8.
+
+    When returns are logged as separate rows with negative quantity under the same order ID:
+    1. Propagate return status to the order's positive sale rows (including cross-sheet returns).
+    2. Strip the negative-quantity return log rows so cross-month/later-day return events
+       are not miscounted as new order placements or summed into revenue/quantities.
+    """
+    if frame.empty:
+        return frame
+    oid_col = group_key if (group_key and group_key in frame.columns) else None
+    if not oid_col:
+        found_oid = [c for c in frame.columns if c.strip().lower() in _ORDER_ID_COL_CANDIDATES]
+        if found_oid:
+            oid_col = found_oid[0]
+    if not oid_col:
+        return frame
+
+    qty_cols = [c for c in frame.columns if c.strip().lower() in _QTY_COL_CANDIDATES]
+    if not qty_cols:
+        return frame
+    qty_col = qty_cols[0]
+    if _filters_request_negative_qty(filters, qty_col):
+        return frame
+
+    qty_vals = _numeric(frame[qty_col], "qty")
+    neg_mask = (qty_vals < 0).fillna(False)
+    local_neg_orders = set(frame.loc[neg_mask, oid_col].dropna().astype(str).str.strip().unique()) if neg_mask.any() else set()
+    global_neg_orders = _global_negative_return_orders(store, catalog, oid_col, qty_col)
+    neg_orders = local_neg_orders | global_neg_orders
+
+    if not neg_mask.any() and not neg_orders:
+        return frame
+
+    status_cols = [c for c in frame.columns if c.strip().lower() in _STATUS_COL_CANDIDATES]
+    if status_cols and neg_orders:
+        st_col = status_cols[0]
+        in_neg_order = frame[oid_col].astype(str).str.strip().isin(neg_orders)
+        st_lower = frame[st_col].astype(str).str.strip().str.casefold()
+        already_flagged = st_lower.str.contains(f"{_CANCEL_PATTERNS}|{_RETURN_PATTERNS}", regex=True, na=False)
+        needs_flag = in_neg_order & ~already_flagged
+        if needs_flag.any():
+            frame = frame.copy()
+            frame.loc[needs_flag, st_col] = "Trả hàng"
+
+    if neg_mask.any():
+        return frame.loc[~neg_mask].copy()
+    return frame
+
+
 def _load_tables(store: BusinessStore, args: dict[str, Any]) -> pd.DataFrame:
     catalog = store.catalog()
     names = args.get("tables")
@@ -82,6 +320,8 @@ def _load_tables(store: BusinessStore, args: dict[str, Any]) -> pd.DataFrame:
     parts: list[pd.DataFrame] = []
     for name in names:
         frame = store.read_table(name, catalog)
+        # Immediately remove subtotal/summary rows before any ffill or grouping
+        frame = _strip_subtotal_rows(frame, group_key=group_key)
         source_cols = [col for col in ("__source_file__", "__sheet__") if col in frame.columns]
         if group_key:
             _require_column(frame, group_key)
@@ -94,15 +334,23 @@ def _load_tables(store: BusinessStore, args: dict[str, Any]) -> pd.DataFrame:
             _require_column(frame, col)
             if col != group_key:
                 frame[col] = frame.groupby(source_cols + [group_key], sort=False, dropna=False)[col].ffill()
+        if not prep.get("keep_negative_return_rows"):
+            frame = _strip_negative_return_log_rows(
+                frame, group_key=group_key, filters=args.get("filters"), store=store, catalog=catalog
+            )
         frame["__dm_table__"] = name
         parts.append(frame)
     df = pd.concat(parts, ignore_index=True, sort=False)
 
     if prep.get("dedupe_exact"):
-        if not group_key:
+        eff_gk = group_key
+        if not eff_gk:
+            found_oid = [c for c in df.columns if c.strip().lower() in _ORDER_ID_COL_CANDIDATES]
+            if found_oid:
+                eff_gk = found_oid[0]
+        if not eff_gk:
             raise ToolPlanError("dedupe_exact requires a record/order key")
-        data_cols = [c for c in df.columns if c != "__dm_row__" and c != "__dm_table__"]
-        data_cols.append("__dm_table__")
+        data_cols = [c for c in df.columns if c not in _INTERNAL_META_COLS]
         df = df.drop_duplicates(subset=data_cols, keep="first")
 
     joins = args.get("join") or []
@@ -141,6 +389,86 @@ def _load_tables(store: BusinessStore, args: dict[str, Any]) -> pd.DataFrame:
     return df
 
 
+def _extract_hour_scalar(val: Any) -> float:
+    """Extract hour (0..23) from timestamp, time object, Excel time fraction, or time string."""
+    if pd.isna(val):
+        return float("nan")
+    if isinstance(val, (pd.Timestamp, datetime)):
+        return float(val.hour)
+    if hasattr(val, "hour"):
+        return float(val.hour)
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        fval = float(val)
+        if 0.0 <= fval < 1.0:
+            return float(int((fval * 24.0) + 1e-9) % 24)
+        if fval >= 20000:
+            frac = fval - math.floor(fval)
+            if frac > 1e-6:
+                return float(int((frac * 24.0) + 1e-9) % 24)
+            return float("nan")
+    s = str(val).strip()
+    if not s:
+        return float("nan")
+    m_time = re.search(r"(?:^|\s|T)(\d{1,2})\s*[:hH]\s*(\d{2})(?:\s*[:mM]\s*(\d{2}))?", s)
+    if m_time:
+        hr = int(m_time.group(1))
+        if 0 <= hr <= 23:
+            return float(hr)
+    dt = parse_datetime_scalar(s)
+    if pd.notna(dt):
+        return float(dt.hour)
+    return float("nan")
+
+
+def _extract_hour_series(series: pd.Series) -> pd.Series:
+    uniq = series.dropna().unique()
+    mapping = {val: _extract_hour_scalar(val) for val in uniq}
+    return pd.to_numeric(series.map(mapping), errors="coerce")
+
+
+def _resolve_shift_bounds(kind_or_spec: Any) -> tuple[int, int, str]:
+    """Return (from_hour_inclusive, to_hour_inclusive, canonical_kind) per Rulebook §2."""
+    if isinstance(kind_or_spec, dict):
+        if "from_hour" in kind_or_spec and "to_hour" in kind_or_spec:
+            fh = int(kind_or_spec["from_hour"])
+            th = int(kind_or_spec["to_hour"])
+            return fh, th, f"{fh:02d}-{th:02d}"
+        kind_raw = str(kind_or_spec.get("kind") or kind_or_spec.get("value") or "").strip()
+    else:
+        kind_raw = str(kind_or_spec or "").strip()
+    k_fold = _fold_text_scalar(kind_raw)
+    if k_fold in {"morning", "ca sang", "casang", "sang", "am"}:
+        return 6, 13, "morning"
+    if k_fold in {"afternoon", "ca chieu", "cachieu", "chieu", "pm", "evening"}:
+        return 14, 21, "afternoon"
+    raise ToolPlanError(f"Unsupported shift kind {kind_raw!r}; expected 'morning' (06:00-13:59) or 'afternoon' (14:00-21:59)")
+
+
+def _apply_shift(df: pd.DataFrame, shift: Any) -> tuple[pd.DataFrame, dict[str, Any]]:
+    if not shift:
+        return df, {}
+    if isinstance(shift, str):
+        shift = {"kind": shift}
+    if not isinstance(shift, dict):
+        raise ToolPlanError("shift must be an object or shift name ('morning'|'afternoon')")
+    col = shift.get("column")
+    if not col:
+        found_tc = [c for c in df.columns if c.strip().lower() in _TIME_COL_CANDIDATES]
+        if not found_tc:
+            raise ToolPlanError(f"shift.column is required; available columns: {list(df.columns)}")
+        col = found_tc[0]
+    else:
+        _require_column(df, col)
+    from_hr, to_hr, shift_name = _resolve_shift_bounds(shift)
+    hours = _extract_hour_series(df[col])
+    mask = (hours >= from_hr) & (hours <= to_hr)
+    ev = {
+        "shift": {"column": col, "kind": shift_name, "from_hour": from_hr, "to_hour": to_hr},
+        "rows_in_shift": int(mask.fillna(False).sum()),
+    }
+    return df.loc[mask.fillna(False)], ev
+
+
 def _apply_filters(df: pd.DataFrame, filters: Any) -> pd.DataFrame:
     if filters is None:
         return df
@@ -155,20 +483,25 @@ def _apply_filters(df: pd.DataFrame, filters: Any) -> pd.DataFrame:
             raise ToolPlanError(f"Unsupported filter operator {op!r}")
         s = df[col]
         value = item.get("value")
+        if op == "shift":
+            df, _ = _apply_shift(df, {"column": col, "kind": value})
+            continue
         if op in {"is_null", "not_null"}:
             mask = s.isna() if op == "is_null" else s.notna()
         elif op in {"eq", "neq", "in", "contains", "not_contains"}:
-            normalized = s.astype("string").str.strip().str.casefold()
+            use_exact_accents = bool(item.get("exact_accents", False))
+            norm_s = _norm_ws_series(s) if use_exact_accents else _fold_series(s)
+            norm_fn = _norm_ws_scalar if use_exact_accents else _fold_text_scalar
             if op == "in":
                 if not isinstance(value, list) or len(value) > 100:
                     raise ToolPlanError("in filter needs a list of at most 100 values")
-                mask = normalized.isin([str(x).strip().casefold() for x in value])
+                mask = norm_s.isin([norm_fn(x) for x in value])
             elif op in {"contains", "not_contains"}:
-                mask = normalized.str.contains(str(value).strip().casefold(), regex=False, na=False)
+                mask = norm_s.str.contains(norm_fn(value), regex=False, na=False)
                 if op == "not_contains":
                     mask = ~mask
             else:
-                mask = normalized == str(value).strip().casefold()
+                mask = norm_s == norm_fn(value)
                 if op == "neq":
                     mask = ~mask
         else:
@@ -182,39 +515,45 @@ def _apply_filters(df: pd.DataFrame, filters: Any) -> pd.DataFrame:
     return df
 
 
-def _apply_period(df: pd.DataFrame, period: Any) -> tuple[pd.DataFrame, dict[str, Any]]:
+def _apply_period(
+    df: pd.DataFrame,
+    period: Any,
+    full_df: pd.DataFrame | None = None,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
     if not period:
         return df, {}
     if not isinstance(period, dict):
         raise ToolPlanError("period must be an object")
-    col = _require_column(df, period.get("column"))
+    ref_df = full_df if (full_df is not None and not full_df.empty) else df
+    col = _require_column(ref_df, period.get("column"))
     window = resolve_period(period)
     start = pd.Timestamp(window["from"])
     end = pd.Timestamp(window["to"])
     if end < start:
         raise ToolPlanError("period.to precedes period.from")
     default_year = period.get("default_year")
-    if default_year is None and "__sheet_year__" in df.columns:
+    if default_year is None and "__sheet_year__" in ref_df.columns:
         parsed = [
             parse_datetime_scalar(value, default_year=int(year) if pd.notna(year) else None)
-            for value, year in zip(df[col], df["__sheet_year__"])
+            for value, year in zip(ref_df[col], ref_df["__sheet_year__"])
         ]
-        dates = pd.to_datetime(pd.Series(parsed, index=df.index), errors="coerce")
+        all_dates = pd.to_datetime(pd.Series(parsed, index=ref_df.index), errors="coerce")
     else:
-        dates = to_datetime(df[col], default_year=default_year)
-    valid = dates.dropna()
+        all_dates = to_datetime(ref_df[col], default_year=default_year)
+    valid = all_dates.dropna()
     if (valid.dt.year < 2000).any():
         raise ToolPlanError("Yearless dates need period.default_year or __sheet_year__ metadata")
     evidence = {
         "period": {"column": col, "from": start.date().isoformat(), "to": end.date().isoformat()},
         "data_date_min": valid.min().date().isoformat() if len(valid) else None,
         "data_date_max": valid.max().date().isoformat() if len(valid) else None,
-        "unparseable_dates": int(dates.isna().sum()),
+        "unparseable_dates": int(all_dates.isna().sum()),
     }
     if valid.empty:
         raise ToolPlanError("No parseable dates in selected date column")
     if valid.max() < start or valid.min() > end:
         evidence["outside_data_range"] = True
+    dates = all_dates.loc[df.index]
     mask = dates.dt.normalize().between(start.normalize(), end.normalize(), inclusive="both")
     return df.loc[mask.fillna(False)], evidence
 
@@ -256,13 +595,14 @@ def _aggregate(df: pd.DataFrame, metric: dict[str, Any]) -> Any:
 
 
 def _base_query(store: BusinessStore, args: dict[str, Any]) -> tuple[pd.DataFrame, dict[str, Any]]:
-    df = _load_tables(store, args)
-    initial_rows = len(df)
-    df = _apply_filters(df, args.get("filters"))
+    full_df = _load_tables(store, args)
+    initial_rows = len(full_df)
+    df = _apply_filters(full_df, args.get("filters"))
     filtered_rows = len(df)
-    df, date_evidence = _apply_period(df, args.get("period"))
+    df, date_evidence = _apply_period(df, args.get("period"), full_df=full_df)
+    df, shift_evidence = _apply_shift(df, args.get("shift"))
     evidence = {"source_tables": args["tables"], "loaded_rows": initial_rows, "rows_after_filters": filtered_rows,
-                "rows_in_period": len(df), **date_evidence}
+                "rows_in_period": len(df), **date_evidence, **shift_evidence}
     source_cols = [c for c in ("__dm_table__", "__dm_row__", "__source_file__", "__sheet__") if c in df.columns]
     evidence["sample_source_rows"] = [
         _plain(record) for record in df[source_cols].head(5).to_dict("records")
@@ -320,12 +660,29 @@ def execute_tool(store: BusinessStore, plan: dict[str, Any]) -> dict[str, Any]:
         records = df[cols].head(limit).where(pd.notna(df[cols].head(limit)), None).to_dict("records")
         return {"tool": tool, "value": _plain(records), "evidence": evidence}
     if tool == "aggregate":
-        df, evidence = _base_query(store, args)
-        if evidence.get("outside_data_range"):
-            return {"tool": tool, "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
         metric = args.get("metric")
         if not isinstance(metric, dict):
             raise ToolPlanError("aggregate.metric must be an object")
+        variants = args.get("variants")
+        if isinstance(variants, list) and 2 <= len(variants) <= 6:
+            parts = []
+            for var in variants:
+                if not isinstance(var, dict):
+                    raise ToolPlanError("Each variant in aggregate.variants must be an object")
+                merged = {**args, **var}
+                merged.pop("variants", None)
+                if "filters" in var:
+                    merged["filters"] = (args.get("filters") or []) + (var.get("filters") or [])
+                v_df, v_ev = _base_query(store, merged)
+                if v_ev.get("outside_data_range"):
+                    return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": v_ev}],
+                            "suggested_type": "unanswerable"}
+                parts.append({"value": _aggregate(v_df, var.get("metric") or metric), "evidence": v_ev})
+            return {"tool": tool, "value": [p["value"] for p in parts], "parts": parts}
+
+        df, evidence = _base_query(store, args)
+        if evidence.get("outside_data_range"):
+            return {"tool": tool, "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
         groups = args.get("group_by") or []
         if not isinstance(groups, list) or len(groups) > 2:
             raise ToolPlanError("group_by supports at most two columns")
@@ -333,6 +690,19 @@ def execute_tool(store: BusinessStore, plan: dict[str, Any]) -> dict[str, Any]:
             _require_column(df, col)
         if not groups:
             value = _aggregate(df, metric)
+        elif len(groups) == 1 and (
+            pd.api.types.is_string_dtype(df[groups[0]].dtype) or pd.api.types.is_object_dtype(df[groups[0]].dtype)
+        ):
+            gcol = groups[0]
+            sub_df = df.copy()
+            sub_df["__dm_fold_group__"] = _fold_series(sub_df[gcol])
+            rows = []
+            for fkey, part in sub_df.groupby("__dm_fold_group__", dropna=False, sort=False):
+                disp = _pick_canonical_label(part[gcol]) if pd.notna(fkey) and fkey != "" else None
+                rows.append({"group": {gcol: _plain(disp)}, "value": _aggregate(part, metric)})
+            rows.sort(key=lambda row: row["value"] if isinstance(row["value"], (int, float)) else str(row["value"]),
+                      reverse=args.get("sort", "desc") == "desc")
+            value = rows[: min(max(int(args.get("limit", 20)), 1), 100)]
         else:
             rows = []
             for key, part in df.groupby(groups, dropna=False, sort=False):
@@ -416,4 +786,616 @@ def execute_tool(store: BusinessStore, plan: dict[str, Any]) -> dict[str, Any]:
             else:
                 raise ToolPlanError("compare.mode must be difference or percent_change")
         return {"tool": tool, "value": value, "parts": results}
+    if tool == "rank":
+        return _rank(store, args)
+    if tool == "debt_flow":
+        return _debt_flow(store, args)
+    if tool == "revenue_clean":
+        return _revenue_clean(store, args)
     raise ToolPlanError(f"Unsupported tool {tool!r}")
+
+
+def _rank(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
+    df, evidence = _base_query(store, args)
+    if evidence.get("outside_data_range"):
+        return {"tool": "rank", "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
+    entity_col = _require_column(df, args.get("entity_col"))
+    entity_type = args.get("entity_type", "general")
+    metric = args.get("metric")
+    if not isinstance(metric, dict):
+        raise ToolPlanError("rank requires a metric object")
+
+    df = df[df[entity_col].notna() & (df[entity_col].astype(str).str.strip() != "")]
+    if not df.empty:
+        ent_folded = _fold_series(df[entity_col])
+        if entity_type == "customer":
+            df = df[~ent_folded.isin(_WALKIN_CUSTOMER_FOLDED)]
+        elif entity_type == "item":
+            df = df[~ent_folded.isin(_SERVICE_FEE_FOLDED)]
+
+    if df.empty:
+        out_fmt = args.get("output_format", "list")
+        cols = args.get("table_columns") or ["entity", "metric"]
+        return {"tool": "rank", "value": [] if out_fmt == "list" else {"columns": cols, "rows": []}, "evidence": evidence}
+
+    code_col = args.get("code_col")
+    rows = []
+    if code_col and code_col in df.columns:
+        sub_df = df[df[code_col].notna() & (df[code_col].astype(str).str.strip() != "")].copy()
+        sub_df["__dm_code_key__"] = sub_df[code_col].astype(str).str.strip()
+        for code_val, part in sub_df.groupby("__dm_code_key__", dropna=False, sort=False):
+            ent_val = _pick_canonical_label(part[entity_col])
+            val = _aggregate(part, metric)
+            rows.append({"entity": _plain(ent_val), "code": str(code_val), "value": val})
+    else:
+        sub_df = df.copy()
+        sub_df["__dm_fold_key__"] = _fold_series(sub_df[entity_col])
+        for fkey, part in sub_df.groupby("__dm_fold_key__", dropna=False, sort=False):
+            if pd.isna(fkey) or fkey == "":
+                continue
+            ent_val = _pick_canonical_label(part[entity_col])
+            val = _aggregate(part, metric)
+            tie_code = unicodedata.normalize("NFC", str(ent_val)).casefold()
+            rows.append({"entity": _plain(ent_val), "code": tie_code, "value": val})
+
+    desc = args.get("sort", "desc") == "desc"
+    def sort_key(row: dict[str, Any]) -> tuple[Any, str]:
+        val = row["value"]
+        metric_part = -val if desc and isinstance(val, (int, float)) else (val if not desc and isinstance(val, (int, float)) else 0)
+        return (metric_part, row["code"])
+
+    rows.sort(key=sort_key)
+    k = min(max(int(args.get("k", 5)), 1), 50)
+    top_rows = rows[:k]
+
+    output_format = args.get("output_format", "list")
+    if output_format == "table":
+        cols = args.get("table_columns") or ["entity", "metric"]
+        table_rows = [[r["entity"], r["value"]] for r in top_rows]
+        res_value = {"columns": cols, "rows": table_rows}
+    else:
+        res_value = [r["entity"] for r in top_rows]
+
+    return {"tool": "rank", "value": res_value, "evidence": evidence, "total_entities": len(rows)}
+
+
+_PAYMENT_METHOD_COL_CANDIDATES = (
+    "phương thức thanh toán", "phuong thuc thanh toan",
+    "phương thức tt", "phuong thuc tt",
+    "hình thức thanh toán", "hinh thuc thanh toan", "pttt",
+)
+_CHANNEL_COL_CANDIDATES = ("kênh bán", "kenh ban", "bán qua", "ban qua", "kênh", "kenh")
+_CUST_CODE_COL_CANDIDATES = ("mã kh", "ma kh", "số kh", "so kh", "mã khách hàng", "ma khach hang", "id kh")
+_CUST_NAME_COL_CANDIDATES = ("khách hàng", "khach hang", "tên khách hàng", "ten khach hang", "bên mua", "ben mua")
+
+
+def _debt_flow(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
+    catalog = store.catalog()
+    order_table = args.get("order_table")
+    payment_table = args.get("payment_table")
+    if not order_table or not payment_table:
+        raise ToolPlanError("debt_flow requires order_table and payment_table")
+
+    mode = args.get("mode", "both")
+    valid_modes = {"both", "debt_added", "repayment", "total_outstanding", "debtor_count", "outstanding_top_k"}
+    if mode not in valid_modes:
+        raise ToolPlanError(f"Unsupported debt_flow mode {mode!r}; expected one of {sorted(valid_modes)}")
+
+    df_orders = _strip_subtotal_rows(store.read_table(order_table, catalog), group_key=args.get("order_id_col"))
+    df_payments = _strip_subtotal_rows(store.read_table(payment_table, catalog), group_key=args.get("payment_order_id_col"))
+
+    order_id_col = _require_column(df_orders, args.get("order_id_col"))
+    payment_order_id_col = _require_column(df_payments, args.get("payment_order_id_col"))
+    order_date_col = _require_column(df_orders, args.get("order_date_col"))
+    payment_date_col = _require_column(df_payments, args.get("payment_date_col"))
+    order_total_col = _require_column(df_orders, args.get("order_total_col"))
+    payment_amount_col = _require_column(df_payments, args.get("payment_amount_col"))
+
+    status_col = args.get("status_col")
+    if not status_col:
+        found_st = [c for c in df_orders.columns if c.strip().lower() in _STATUS_COL_CANDIDATES]
+        if found_st:
+            status_col = found_st[0]
+    if status_col:
+        _require_column(df_orders, status_col)
+        st_fold = _fold_series(df_orders[status_col])
+        df_orders = df_orders[~st_fold.str.contains(r"huy|cancel|khong giao duoc", regex=True, na=False)]
+
+    method_col = args.get("payment_method_col")
+    if not method_col:
+        found_mc = [c for c in df_orders.columns if c.strip().lower() in _PAYMENT_METHOD_COL_CANDIDATES]
+        if found_mc:
+            method_col = found_mc[0]
+
+    decimals = int(args.get("round_decimals", 0))
+    df_orders = df_orders.copy()
+    df_payments = df_payments.copy()
+    df_orders["__dm_order_dt__"] = to_datetime(df_orders[order_date_col]).dt.normalize()
+    df_payments["__dm_pay_dt__"] = to_datetime(df_payments[payment_date_col]).dt.normalize()
+    df_orders["__dm_order_amount__"] = _numeric(df_orders[order_total_col], "money")
+    df_payments["__dm_pay_amount__"] = _numeric(df_payments[payment_amount_col], "money")
+
+    df_orders = df_orders.dropna(subset=[order_id_col, "__dm_order_dt__"])
+    df_payments = df_payments.dropna(subset=[payment_order_id_col, "__dm_pay_dt__"])
+
+    # Cumulative outstanding debt modes as of a cutoff date (Rulebook §4)
+    if mode in {"total_outstanding", "debtor_count", "outstanding_top_k"}:
+        cutoff_raw = args.get("cutoff_date")
+        period = args.get("period")
+        if cutoff_raw:
+            cutoff_dt = pd.Timestamp(parse_datetime_scalar(cutoff_raw)).normalize()
+        elif isinstance(period, dict):
+            window = resolve_period(period)
+            cutoff_dt = pd.Timestamp(window["to"]).normalize()
+        elif args.get("as_of_date"):
+            cutoff_dt = pd.Timestamp(args["as_of_date"]).normalize()
+        else:
+            raise ToolPlanError(f"debt_flow mode={mode!r} requires period, cutoff_date, or as_of_date")
+
+        # Exclude COD and marketplace orders for cumulative outstanding debt per Rulebook §4
+        if method_col and method_col in df_orders.columns:
+            m_fold = _fold_series(df_orders[method_col])
+            df_orders = df_orders[~m_fold.str.contains(r"\bcod\b|thu ho", regex=True, na=False)]
+
+        channel_col = args.get("channel_col")
+        if not channel_col:
+            found_ch = [c for c in df_orders.columns if c.strip().lower() in _CHANNEL_COL_CANDIDATES]
+            if found_ch:
+                channel_col = found_ch[0]
+        if channel_col and channel_col in df_orders.columns:
+            ch_fold = _fold_series(df_orders[channel_col])
+            df_orders = df_orders[~ch_fold.str.contains(r"san tmdt|shopee|lazada|tiktok|san", regex=True, na=False)]
+
+        elig_orders = df_orders[df_orders["__dm_order_dt__"] <= cutoff_dt].drop_duplicates(subset=[order_id_col], keep="first").copy()
+        elig_pay = df_payments[df_payments["__dm_pay_dt__"] <= cutoff_dt]
+        paid_by_oid = elig_pay.groupby(payment_order_id_col)["__dm_pay_amount__"].sum()
+        elig_orders["__dm_paid__"] = elig_orders[order_id_col].map(paid_by_oid).fillna(0.0)
+        elig_orders["__dm_outstanding__"] = elig_orders["__dm_order_amount__"] - elig_orders["__dm_paid__"]
+        pos_orders = elig_orders[elig_orders["__dm_outstanding__"] > 1e-6].copy()
+
+        total_out = round_half_up(float(pos_orders["__dm_outstanding__"].sum()) if len(pos_orders) else 0.0, decimals)
+        ev = {
+            "cutoff_date": cutoff_dt.date().isoformat(),
+            "considered_orders": len(elig_orders),
+            "positive_outstanding_orders": len(pos_orders),
+            "total_outstanding_vnd": total_out,
+        }
+        if mode == "total_outstanding":
+            return {"tool": "debt_flow", "value": total_out, "evidence": ev}
+
+        # Identify customer code and customer name columns
+        cust_col = args.get("customer_col")
+        code_col = args.get("customer_code_col")
+        if not code_col:
+            found_cc = [c for c in pos_orders.columns if c.strip().lower() in _CUST_CODE_COL_CANDIDATES]
+            if found_cc:
+                code_col = found_cc[0]
+        name_col = args.get("customer_name_col")
+        if not name_col:
+            found_nc = [c for c in pos_orders.columns if c.strip().lower() in _CUST_NAME_COL_CANDIDATES]
+            if found_nc:
+                name_col = found_nc[0]
+        if cust_col:
+            _require_column(pos_orders, cust_col)
+            if not code_col and cust_col.strip().lower() in _CUST_CODE_COL_CANDIDATES:
+                code_col = cust_col
+            elif not name_col:
+                name_col = cust_col
+        group_col = code_col or cust_col or name_col
+        if not group_col or group_col not in pos_orders.columns:
+            raise ToolPlanError("debt_flow debtor_count/outstanding_top_k requires customer_col")
+
+        # Filter out walk-in / uncoded customers per Rulebook §3 & §4
+        g_raw = pos_orders[group_col]
+        g_str = g_raw.astype(str).str.strip()
+        g_fold = _fold_series(g_raw)
+        valid_cust_mask = (
+            g_raw.notna()
+            & (g_str != "")
+            & ~g_str.str.lower().isin({"nan", "none", "<na>"})
+            & ~g_fold.isin(_WALKIN_CUSTOMER_FOLDED)
+        )
+        if name_col and name_col in pos_orders.columns and name_col != group_col:
+            valid_cust_mask = valid_cust_mask & ~_fold_series(pos_orders[name_col]).isin(_WALKIN_CUSTOMER_FOLDED)
+
+        named_orders = pos_orders[valid_cust_mask].copy()
+        if named_orders.empty:
+            if mode == "debtor_count":
+                return {"tool": "debt_flow", "value": 0, "evidence": ev}
+            cols = args.get("table_columns") or ["khach_hang", "so_tien_no"]
+            return {"tool": "debt_flow", "value": {"columns": cols, "rows": []}, "evidence": ev}
+
+        if code_col and group_col == code_col:
+            named_orders["__dm_cust_key__"] = named_orders[code_col].astype(str).str.strip()
+        else:
+            named_orders["__dm_cust_key__"] = _fold_series(named_orders[group_col])
+
+        cust_sums = named_orders.groupby("__dm_cust_key__", sort=False)["__dm_outstanding__"].sum()
+        cust_sums = cust_sums[cust_sums > 1e-6]
+        ev["distinct_debtors"] = int(len(cust_sums))
+
+        if mode == "debtor_count":
+            return {"tool": "debt_flow", "value": int(len(cust_sums)), "evidence": ev}
+
+        # Map customer codes to display names for outstanding_top_k
+        name_lookup_map: dict[str, str] = {}
+        cust_lookup = args.get("customer_lookup")
+        if isinstance(cust_lookup, dict) and cust_lookup.get("table"):
+            ldf = store.read_table(cust_lookup["table"], catalog)
+            lid = _require_column(ldf, cust_lookup.get("id_col"))
+            lname = _require_column(ldf, cust_lookup.get("name_col"))
+            for r_id, part_df in ldf.dropna(subset=[lid, lname]).groupby(lid, sort=False):
+                best = _pick_canonical_label(part_df[lname])
+                if best:
+                    name_lookup_map[str(r_id).strip()] = str(best)
+        elif code_col and group_col == code_col:
+            # Auto-detect dedicated customer master table in catalog if available
+            for tkey, tmeta in catalog.items():
+                if tkey.startswith("COMBINED") or tkey == order_table or tkey == payment_table:
+                    continue
+                tcols = tmeta.get("columns", [])
+                found_lid = [c for c in tcols if c.strip().lower() in _CUST_CODE_COL_CANDIDATES]
+                found_lname = [c for c in tcols if c.strip().lower() in _CUST_NAME_COL_CANDIDATES]
+                if found_lid and found_lname and len(tcols) <= 10:
+                    try:
+                        ldf = store.read_table(tkey, catalog)
+                        for r_id, part_df in ldf.dropna(subset=[found_lid[0], found_lname[0]]).groupby(found_lid[0], sort=False):
+                            best = _pick_canonical_label(part_df[found_lname[0]])
+                            if best:
+                                name_lookup_map[str(r_id).strip()] = str(best)
+                        break
+                    except Exception:
+                        pass
+
+        ranked_debtors = []
+        for ckey, amt in cust_sums.items():
+            part = named_orders[named_orders["__dm_cust_key__"] == ckey]
+            disp_name = name_lookup_map.get(str(ckey))
+            if not disp_name and name_col and name_col in part.columns:
+                disp_name = _pick_canonical_label(part[name_col])
+            if not disp_name:
+                disp_name = _pick_canonical_label(part[group_col])
+            tie_key = str(ckey) if (code_col and group_col == code_col) else unicodedata.normalize("NFC", str(disp_name)).casefold()
+            ranked_debtors.append({
+                "name": _plain(disp_name),
+                "code": tie_key,
+                "amount": round_half_up(float(amt), decimals),
+            })
+
+        ranked_debtors.sort(key=lambda r: (-r["amount"], r["code"]))
+        k = min(max(int(args.get("k", 3)), 1), 50)
+        top_k = ranked_debtors[:k]
+        out_fmt = args.get("output_format", "table")
+        if out_fmt == "list":
+            return {"tool": "debt_flow", "value": [r["name"] for r in top_k], "evidence": ev}
+        cols = args.get("table_columns") or ["khach_hang", "so_tien_no"]
+        return {
+            "tool": "debt_flow",
+            "value": {"columns": cols, "rows": [[r["name"], r["amount"]] for r in top_k]},
+            "evidence": ev,
+        }
+
+    # Period flow modes: both, debt_added, repayment
+    if method_col and method_col in df_orders.columns:
+        debt_vals = [_fold_text_scalar(x) for x in args.get("debt_method_values", ["ghi nợ", "ghi no", "debt", "nợ", "no", "công nợ", "cong no"])]
+        df_orders = df_orders[_fold_series(df_orders[method_col]).isin(debt_vals)]
+
+    customer_filter = args.get("customer_filter")
+    if customer_filter:
+        cust_filter_fold = _fold_text_scalar(customer_filter)
+        cust_col = args.get("customer_col")
+        cust_lookup = args.get("customer_lookup")
+        if cust_lookup and isinstance(cust_lookup, dict):
+            lookup_table = cust_lookup.get("table")
+            lookup_df = store.read_table(lookup_table, catalog)
+            id_col = _require_column(lookup_df, cust_lookup.get("id_col"))
+            name_col = _require_column(lookup_df, cust_lookup.get("name_col"))
+            l_fold = _fold_series(lookup_df[name_col])
+            matched_ids = lookup_df[l_fold == cust_filter_fold][id_col].unique()
+            if len(matched_ids) == 0:
+                matched_ids = lookup_df[l_fold.str.contains(cust_filter_fold, regex=False, na=False)][id_col].unique()
+            if cust_col:
+                _require_column(df_orders, cust_col)
+                df_orders = df_orders[df_orders[cust_col].isin(matched_ids)]
+        elif cust_col:
+            _require_column(df_orders, cust_col)
+            c_fold = _fold_series(df_orders[cust_col])
+            m_exact = c_fold == cust_filter_fold
+            if m_exact.any():
+                df_orders = df_orders[m_exact]
+            else:
+                df_orders = df_orders[c_fold.str.contains(cust_filter_fold, regex=False, na=False)]
+
+    period = args.get("period")
+    if not period or not isinstance(period, dict):
+        raise ToolPlanError("debt_flow requires a period object")
+    window = resolve_period(period)
+    start_dt = pd.Timestamp(window["from"]).normalize()
+    end_dt = pd.Timestamp(window["to"]).normalize()
+
+    df_orders = df_orders.drop_duplicates(subset=[order_id_col], keep="first")
+    in_period_orders = df_orders[(df_orders["__dm_order_dt__"] >= start_dt) & (df_orders["__dm_order_dt__"] <= end_dt)]
+    m_pay = df_payments.merge(
+        df_orders[[order_id_col, "__dm_order_dt__"]].drop_duplicates(subset=[order_id_col]),
+        left_on=payment_order_id_col,
+        right_on=order_id_col,
+        how="inner",
+    )
+
+    m_same_day = m_pay[(m_pay["__dm_pay_dt__"] == m_pay["__dm_order_dt__"]) & (m_pay[order_id_col].isin(in_period_orders[order_id_col]))]
+    same_day_paid = float(m_same_day["__dm_pay_amount__"].sum()) if len(m_same_day) else 0.0
+    total_order_amount = float(in_period_orders["__dm_order_amount__"].sum()) if len(in_period_orders) else 0.0
+    new_debt = max(0.0, total_order_amount - same_day_paid)
+
+    m_after_day = m_pay[
+        (m_pay["__dm_pay_dt__"] > m_pay["__dm_order_dt__"])
+        & (m_pay["__dm_pay_dt__"] >= start_dt)
+        & (m_pay["__dm_pay_dt__"] <= end_dt)
+    ]
+    repayment_paid = float(m_after_day["__dm_pay_amount__"].sum()) if len(m_after_day) else 0.0
+
+    rounded_new = round_half_up(new_debt, decimals)
+    rounded_repay = round_half_up(repayment_paid, decimals)
+
+    if mode == "debt_added":
+        val = rounded_new
+    elif mode == "repayment":
+        val = rounded_repay
+    else:
+        val = [rounded_new, rounded_repay]
+
+    return {
+        "tool": "debt_flow",
+        "value": val,
+        "evidence": {
+            "period": {"from": start_dt.date().isoformat(), "to": end_dt.date().isoformat()},
+            "in_period_debt_orders": len(in_period_orders),
+            "order_total_sum": total_order_amount,
+            "same_day_paid_sum": same_day_paid,
+            "new_debt_added": rounded_new,
+            "repayment_received": rounded_repay,
+        },
+    }
+
+
+_REVENUE_CLEAN_MODES = {
+    "revenue", "order_count", "avg_order_value", "cancel_rate",
+    "compare_percent", "compare_diff",
+    "peak_day", "lowest_day",
+    "count_days_gte", "count_days_gt", "count_days_lte", "count_days_lt",
+    "list",
+}
+
+
+def _revenue_clean(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
+    """Rulebook §1, §2, §5, §8 compliant revenue, order count, AOV, cancel rate, daily analysis, and period comparison."""
+    catalog = store.catalog()
+    order_id_col = args.get("order_id_col")
+    date_col = args.get("date_col")
+    status_col = args.get("status_col")
+    amount_col = args.get("amount_col")
+    mode = args.get("mode", "revenue")
+    if mode not in _REVENUE_CLEAN_MODES:
+        raise ToolPlanError(f"Unsupported revenue_clean mode {mode!r}")
+
+    prep = dict(args.get("prep") or {})
+    if order_id_col and not prep.get("ffill_group_by"):
+        prep["ffill_group_by"] = order_id_col
+    group_key = prep.get("ffill_group_by")
+    if group_key and not order_id_col:
+        order_id_col = group_key
+
+    ffill_cols = list(prep.get("ffill") or [])
+    shift_spec = args.get("shift")
+    shift_col = shift_spec.get("column") if isinstance(shift_spec, dict) else None
+    for col in (date_col, status_col, args.get("customer_col"), shift_col):
+        if isinstance(col, str) and col and col != group_key and col not in ffill_cols:
+            ffill_cols.append(col)
+    if group_key:
+        prep["ffill"] = ffill_cols
+        if "dedupe_exact" not in prep:
+            prep["dedupe_exact"] = args.get("dedupe_exact", True)
+
+    load_args = {**args, "prep": prep}
+    df_all = _load_tables(store, load_args)
+    initial_rows = len(df_all)
+
+    if order_id_col:
+        _require_column(df_all, order_id_col)
+    if not status_col:
+        found_st = [c for c in df_all.columns if c.strip().lower() in _STATUS_COL_CANDIDATES]
+        if found_st:
+            status_col = found_st[0]
+    elif status_col:
+        _require_column(df_all, status_col)
+
+    # Order-level cancellation and return identification (Rulebook §1: bỏ cả đơn)
+    is_cancelled = pd.Series(False, index=df_all.index)
+    is_returned = pd.Series(False, index=df_all.index)
+    if status_col and status_col in df_all.columns:
+        st_norm = df_all[status_col].astype(str).str.strip().str.casefold()
+        row_cancel = st_norm.str.contains(_CANCEL_PATTERNS, regex=True, na=False)
+        row_return = st_norm.str.contains(_RETURN_PATTERNS, regex=True, na=False)
+        if order_id_col:
+            cancel_oids = set(df_all.loc[row_cancel, order_id_col].dropna().unique())
+            return_oids = set(df_all.loc[row_return, order_id_col].dropna().unique())
+            is_cancelled = df_all[order_id_col].isin(cancel_oids)
+            is_returned = df_all[order_id_col].isin(return_oids)
+        else:
+            is_cancelled = row_cancel
+            is_returned = row_return
+
+    return_table = args.get("return_table")
+    if return_table and order_id_col:
+        ret_df = _strip_subtotal_rows(store.read_table(return_table, catalog))
+        ret_oid_col = _require_column(ret_df, args.get("return_order_id_col") or order_id_col)
+        ext_ret_oids = set(ret_df[ret_oid_col].dropna().unique())
+        is_returned = is_returned | df_all[order_id_col].isin(ext_ret_oids)
+
+    df_all = df_all.copy()
+    df_all["__dm_is_cancelled__"] = is_cancelled
+    df_all["__dm_is_returned__"] = is_returned
+
+    def _eval_slice(slice_args: dict[str, Any], slice_mode: str) -> tuple[Any, dict[str, Any]]:
+        sub = _apply_filters(df_all, slice_args.get("filters"))
+        rows_after_filters = len(sub)
+        period_spec = slice_args.get("period")
+        if period_spec and isinstance(period_spec, dict) and not period_spec.get("column") and date_col:
+            period_spec = {**period_spec, "column": date_col}
+        sub, date_ev = _apply_period(sub, period_spec, full_df=df_all)
+        sub, shift_ev = _apply_shift(sub, slice_args.get("shift"))
+        ev = {
+            "source_tables": args["tables"],
+            "loaded_rows": initial_rows,
+            "rows_after_filters": rows_after_filters,
+            "rows_in_period": len(sub),
+            **date_ev,
+            **shift_ev,
+        }
+        if ev.get("outside_data_range"):
+            return None, ev
+
+        if slice_mode == "cancel_rate":
+            if order_id_col:
+                denom = int(sub[order_id_col].nunique(dropna=True))
+                numer = int(sub.loc[sub["__dm_is_cancelled__"], order_id_col].nunique(dropna=True))
+            else:
+                denom = len(sub)
+                numer = int(sub["__dm_is_cancelled__"].sum())
+            if denom == 0:
+                raise ToolPlanError("No orders placed in period for cancel_rate")
+            ev["cancelled_orders"] = numer
+            ev["total_orders_placed"] = denom
+            return round_half_up(numer / denom * 100.0, 2), ev
+
+        valid = sub.loc[~sub["__dm_is_cancelled__"] & ~sub["__dm_is_returned__"]]
+        valid_orders = int(valid[order_id_col].nunique(dropna=True)) if order_id_col else len(valid)
+        ev["valid_orders"] = valid_orders
+        ev["valid_rows"] = len(valid)
+
+        if slice_mode == "order_count":
+            return valid_orders, ev
+
+        if slice_mode in {"peak_day", "lowest_day", "count_days_gte", "count_days_gt", "count_days_lte", "count_days_lt"}:
+            d_col = date_col or (period_spec.get("column") if isinstance(period_spec, dict) else None)
+            _require_column(valid, d_col)
+            default_year = period_spec.get("default_year") if isinstance(period_spec, dict) else None
+            if default_year is None and "__sheet_year__" in valid.columns:
+                parsed_d = [
+                    parse_datetime_scalar(v, default_year=int(y) if pd.notna(y) else None)
+                    for v, y in zip(valid[d_col], valid["__sheet_year__"])
+                ]
+                dt_series = pd.to_datetime(pd.Series(parsed_d, index=valid.index), errors="coerce")
+            else:
+                dt_series = to_datetime(valid[d_col], default_year=default_year)
+            day_strs = dt_series.dt.strftime("%Y-%m-%d")
+            daily_df = valid.copy()
+            daily_df["__dm_day__"] = day_strs
+            daily_df = daily_df.dropna(subset=["__dm_day__"])
+            if daily_df.empty:
+                if slice_mode in {"peak_day", "lowest_day"}:
+                    raise ToolPlanError("No valid dated rows for daily peak/lowest calculation")
+                return 0, ev
+
+            if amount_col and amount_col in daily_df.columns and slice_args.get("metric_mode") != "order_count":
+                daily_df["__dm_val__"] = _numeric(daily_df[amount_col], "money").fillna(0.0)
+                daily_totals = daily_df.groupby("__dm_day__")["__dm_val__"].sum()
+            elif order_id_col:
+                daily_totals = daily_df.groupby("__dm_day__")[order_id_col].nunique(dropna=True).astype(float)
+            else:
+                daily_totals = daily_df.groupby("__dm_day__").size().astype(float)
+
+            ev["days_with_valid_sales"] = int(len(daily_totals))
+            if slice_mode in {"peak_day", "lowest_day"}:
+                items = list(daily_totals.items())
+                if slice_mode == "peak_day":
+                    items.sort(key=lambda kv: (-float(kv[1]), str(kv[0])))
+                else:
+                    items.sort(key=lambda kv: (float(kv[1]), str(kv[0])))
+                best_day, best_val = items[0]
+                ev["best_day"] = str(best_day)
+                ev["best_day_value"] = _plain(round_half_up(float(best_val), 0))
+                ev["top_days"] = [[str(d), _plain(round_half_up(float(v), 0))] for d, v in items[:3]]
+                return str(best_day), ev
+
+            raw_thresh = slice_args.get("threshold") if slice_args.get("threshold") is not None else args.get("threshold")
+            if raw_thresh is None:
+                raise ToolPlanError(f"revenue_clean mode={slice_mode!r} requires a numeric threshold")
+            thresh = float(raw_thresh)
+            if slice_mode == "count_days_gte":
+                matched_days = daily_totals[daily_totals >= thresh]
+            elif slice_mode == "count_days_gt":
+                matched_days = daily_totals[daily_totals > thresh]
+            elif slice_mode == "count_days_lte":
+                matched_days = daily_totals[daily_totals <= thresh]
+            else:
+                matched_days = daily_totals[daily_totals < thresh]
+            ev["threshold"] = _plain(thresh)
+            ev["matched_days_count"] = int(len(matched_days))
+            return int(len(matched_days)), ev
+
+        req_amount_col = _require_column(valid, amount_col)
+        amounts = _numeric(valid[req_amount_col], "money").dropna()
+        rev_sum = float(amounts.sum()) if len(amounts) else 0.0
+        decimals = int(args.get("round_decimals", 0))
+
+        if slice_mode == "avg_order_value":
+            if valid_orders == 0:
+                raise ToolPlanError("No valid orders in period for avg_order_value")
+            return round_half_up(rev_sum / valid_orders, 0), ev
+
+        return round_half_up(rev_sum, decimals), ev
+
+    variants = args.get("variants")
+    if mode == "list":
+        if not isinstance(variants, list) or not 2 <= len(variants) <= 6 or not all(isinstance(v, dict) for v in variants):
+            raise ToolPlanError("revenue_clean mode='list' requires variants with 2 to 6 objects")
+        base_metric_mode = args.get("metric_mode", "revenue")
+        parts = []
+        for var in variants:
+            merged_filters = (args.get("filters") or []) + (var.get("filters") or [])
+            v_args = {**args, **var, "filters": merged_filters}
+            val, ev = _eval_slice(v_args, var.get("metric_mode") or base_metric_mode)
+            if ev.get("outside_data_range"):
+                return {
+                    "tool": "revenue_clean",
+                    "value": None,
+                    "parts": parts + [{"value": None, "evidence": ev}],
+                    "suggested_type": "unanswerable",
+                }
+            parts.append({"value": val, "evidence": ev})
+        return {"tool": "revenue_clean", "value": [p["value"] for p in parts], "parts": parts}
+
+    if variants is not None or mode in {"compare_percent", "compare_diff"}:
+        if not isinstance(variants, list) or len(variants) != 2 or not all(isinstance(v, dict) for v in variants):
+            raise ToolPlanError("revenue_clean comparison requires variants with exactly 2 objects")
+        base_metric_mode = args.get("metric_mode", "revenue")
+        parts = []
+        for var in variants:
+            merged_filters = (args.get("filters") or []) + (var.get("filters") or [])
+            v_args = {**args, **var, "filters": merged_filters}
+            val, ev = _eval_slice(v_args, var.get("metric_mode") or base_metric_mode)
+            if ev.get("outside_data_range"):
+                return {
+                    "tool": "revenue_clean",
+                    "value": None,
+                    "parts": parts + [{"value": None, "evidence": ev}],
+                    "suggested_type": "unanswerable",
+                }
+            parts.append({"value": val, "evidence": ev})
+        left, right = parts[0]["value"], parts[1]["value"]
+        cmp_mode = "percent_change" if mode == "compare_percent" else (
+            "difference" if mode == "compare_diff" else args.get("compare_mode", "percent_change")
+        )
+        if cmp_mode == "percent_change":
+            if right == 0:
+                raise ToolPlanError("Baseline revenue is zero")
+            out_val = round_half_up((left - right) / right * 100.0, 2)
+        else:
+            out_val = _plain(left - right)
+        return {"tool": "revenue_clean", "value": out_val, "parts": parts}
+
+    val, ev = _eval_slice(args, mode)
+    if ev.get("outside_data_range"):
+        return {"tool": "revenue_clean", "value": None, "evidence": ev, "suggested_type": "unanswerable"}
+    return {"tool": "revenue_clean", "value": val, "evidence": ev}
