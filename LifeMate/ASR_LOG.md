@@ -11,6 +11,7 @@ Tất cả các file kết quả nhận dạng giọng nói được lưu trữ 
 | Mã ID | File Lưu Trữ (Archive Path) | Mô hình ASR | Tập dữ liệu | Số mẫu | Dung lượng | Downstream Submission | Ngày tạo |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **`ASR-001`** | [`asr_001_whisper_small_baseline.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_001_whisper_small_baseline.jsonl) | `openai/whisper-small` (~240M) | `public_test` | 634 / 634 | ~935 KB | [`SUB-001`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#1-chi-tiết-lần-nộp-sub-001) (6.29000) | 07/11/2026 |
+| **`ASR-002`** | [`asr_002_whisper_large_v3_turbo.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_002_whisper_large_v3_turbo.jsonl) | `openai/whisper-large-v3-turbo` (~809M) | `public_test` | 634 / 634 | ~929 KB | [`SUB-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#5-chi-tiết-lần-nộp-sub-002-baseline-2-fix--react-zero-shot) (8.33000) | 07/11/2026 |
 
 ---
 
@@ -63,10 +64,27 @@ Mỗi dòng trong file `asr_001_whisper_small_baseline.jsonl` có định dạng
 
 ---
 
-## 4. Kế Hoạch Nâng Cấp ASR Tiếp Theo (`ASR-002`)
+## 4. Chi Tiết Lần Chạy `ASR-002` (Whisper Large-v3-Turbo Pretrained)
 
-1. **Huấn luyện Fine-tune trên tập Train (`01_asr_train_v1_kaggle.ipynb`):**
-   - Tinh chỉnh trọng số Whisper trên 1.545 cặp `(audio, audio_text)` từ tập `train.jsonl` để mô hình học chính xác từ vựng và ngữ điệu của cuộc thi.
-2. **Benchmark mô hình lớn hơn:**
-   - **`openai/whisper-large-v3-turbo`** (~800M tham số): Tốc độ tương đương `small` nhờ giảm số decoder layers nhưng độ chính xác và khả năng nhận diện tiếng Việt vượt trội.
-   - **`vinai/PhoWhisper-large`** (~1.5B) hoặc **`vinai/PhoWhisper-medium`** (~770M): Pre-train chuyên sâu cho ngữ âm Việt Nam.
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`ASR-002`** |
+| **File lưu trữ** | [`LifeMate/asr_predictions/asr_002_whisper_large_v3_turbo.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_002_whisper_large_v3_turbo.jsonl) |
+| **Mô hình ASR** | `openai/whisper-large-v3-turbo` (~809M parameters) |
+| **Nguồn trọng số** | Pretrained gốc từ HuggingFace Hub + `INITIAL_PROMPT` tĩnh |
+| **Tập dữ liệu đầu vào** | `public_test` (634 mẫu audio `.wav` chính + các lượt audio `user` trong `history`) |
+| **Độ bao phủ** | 634 / 634 mẫu hoàn thành đầy đủ |
+| **Notebook thực thi** | [`LifeMate/notebooks/02_asr_inference_v2_latest_turbo_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/02_asr_inference_v2_latest_turbo_colab.ipynb) |
+| **Submission kết nối** | Đã được sử dụng làm đầu vào cho Agent trong lần nộp **`SUB-002`** (Public Score: **8.33000**) |
+
+### Đánh giá chất lượng `ASR-002`:
+- **Cải thiện so với `ASR-001`:** Nhận dạng được đầy đủ cả các lượt audio `user` trong `history`, cải thiện đáng kể khả năng nhận diện số tiền, giờ giấc (`6h30`, `50.000`, `100.000`) và một số từ viết tắt (`SMS`, `SJC`, `RON95`).
+- **Hạn chế lớn phát hiện qua kiểm tra thực tế:**
+  1. **Vẫn sai âm vị nặng trên giọng địa phương/nhiễu (vì dùng Pretrained đa ngữ chưa Fine-tune tiếng Việt):**
+     - `public_0003`: *"Nếu máy mới thì rơi chạy vùn rào máy mùn 2 tiếng, nhắn SMS bao giờ mới cho hư nhé"* (thay vì *"Nếu mai mưa thì dời chạy bộ sáng mai muộn 2 tiếng, nhắn SMS báo giờ mới cho Hương nhé"*).
+     - `public_0004`: *"Đặt báo thức trực cho bái bá chàng giúp mình nhảy"* (thay vì *"Đặt báo thức trước giờ bay 3 tiếng giúp mình nhé"*).
+     - `public_0022`: *"thanh toán tiền truyền đỉnh sáng này bằng vân thà chuẩn bị nhé"* (thay vì *"thanh toán tiền truyền hình tháng này bằng ngân hàng giúp mình nhé"*).
+     - `public_0050`: *"Màu đơn giản thỏa xe mv, điện tử, đủ khom, đủ thị trạp bằng ví..."* (thay vì *"Hoá đơn điện thoại xem ví điện tử đủ không..."*).
+  2. **Ảo giác (Hallucination) và rò rỉ `INITIAL_PROMPT`:**
+     - Lặp từ vô hạn do `INITIAL_PROMPT` tĩnh (`public_0030` lặp *"nhắn tin"* 49 lần; `public_0297` lặp *"thay"* 45 lần).
+     - Ảo giác phụ đề YouTube trên đoạn âm thanh nhiễu/ngắn: 4 mẫu chính (`public_0039`, `public_0178`, `public_0373`, `public_0416`) và 13 lượt `history` xuất hiện câu *"Hãy subscribe cho kênh Ghiền Mì Gõ..."*.

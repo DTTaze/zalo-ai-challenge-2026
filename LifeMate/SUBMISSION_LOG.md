@@ -10,7 +10,8 @@ Tất cả các file kết quả nộp bài được lưu trữ tập trung tạ
 
 | Mã ID | File Lưu Trữ (Archive Path) | Mã UUID Hệ Thống | Public Score | ASR Input | Kỹ thuật & Mô hình chính | Thời gian nộp |
 | :---: | :--- | :--- | :---: | :---: | :--- | :---: |
-| **`SUB-001`** | [`sub_001_baseline_slm_score6.29000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_001_baseline_slm_score6.29000.jsonl) | `3b1912cb-02fc-4f50-a675-89cd5eaa51ee` | <span style="color: #2e7d32; font-weight: bold;">6.29000</span> | [`ASR-001`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#1-chi-tiết-lần-chạy-asr-001-baseline) | Whisper Small (ASR) + Qwen 2.5 3B (SLM) + Schema Trimming + `env.validate()` | 07/11/2026 13:46:26 |
+| **`SUB-001`** | [`sub_001_baseline_slm_score6.29000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_001_baseline_slm_score6.29000.jsonl) | `3b1912cb-02fc-4f50-a675-89cd5eaa51ee` | <span style="color: #2e7d32; font-weight: bold;">6.29000</span> | [`ASR-001`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#1-chi-tiết-lần-chạy-asr-001-baseline) | Whisper Small (ASR) + Qwen 2.5 3B (SLM Single-Shot) + Schema Trimming + `env.validate()` | 07/11/2026 13:46:26 |
+| **`SUB-002`** | [`sub_002_react_slm_score8.33000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_002_react_slm_score8.33000.jsonl) | `386d1584-f525-432d-afd6-f91fe1183a04` | <span style="color: #1565c0; font-weight: bold;">8.33000</span> | [`ASR-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#4-chi-tiết-lần-chạy-asr-002-whisper-large-v3-turbo-pretrained) | Whisper Large-v3-Turbo (ASR) + Qwen 2.5 3B (Zero-Shot Multi-Step ReAct) + Full Schema (`x-ref`/`x-one-of`) | 07/11/2026 20:52:43 |
 
 ---
 
@@ -129,12 +130,41 @@ Schema đã xác nhận bằng `python -m zaic_tools --validate`: **634 dòng, 0
 
 ---
 
-## 5. Kế Hoạch Tối Ưu Nâng Điểm (Next Steps, theo thứ tự ưu tiên)
+## 5. Chi Tiết Lần Nộp `SUB-002` (`baseline 2 fix` — ReAct Zero-Shot)
 
-| # | Hạng mục | Việc cần làm | Cách đo |
-| :---: | :--- | :--- | :--- |
-| 0 | **Local evaluator** | Chấm F1 + `state_hash` trên tập train giữ lại (holdout) bằng `ToolEnv("train", ...)` so với `label`. | Điểm local, không tốn lượt nộp |
-| 1 | **ASR** | Đo WER của Whisper-small trên train holdout; thử `whisper-large-v3-turbo`, `PhoWhisper-medium/large`; fine-tune trên `audio_text` của train. | WER / CER |
-| 2 | **ReAct đa bước** | Mỗi bước model sinh 1 call → `env.validate` → `env.call` → nạp kết quả vào hội thoại → lặp đến khi model báo xong. | Tỉ lệ read→write, điểm local |
-| 3 | **Sửa prompt** | Đưa `tool_calls` + `tool_results` của history vào prompt; giữ `x-ref`/`x-one-of`/`format`; thêm few-shot từ train; tăng `max_new_tokens`. | Điểm local |
-| 4 | **SFT LoRA** | Dựng chuỗi hội thoại ReAct từ `label.tool_calls` + `label.tool_results` của train để fine-tune; thử `Qwen3-4B-Instruct-2507`. | Điểm local trên holdout |
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`SUB-002`** |
+| **File lưu trữ** | [`LifeMate/submissions/sub_002_react_slm_score8.33000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_002_react_slm_score8.33000.jsonl) |
+| **Mã file ZAC UUID** | `386d1584-f525-432d-afd6-f91fe1183a04.jsonl` |
+| **Đầu vào ASR sử dụng** | [**`ASR-002`** (`asr_002_whisper_large_v3_turbo.jsonl`)](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#4-chi-tiết-lần-chạy-asr-002-whisper-large-v3-turbo-pretrained) |
+| **Notebook thực thi** | [`LifeMate/notebooks/04_agent_inference_v2_latest_react_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/04_agent_inference_v2_latest_react_colab.ipynb) |
+| **Thời gian nộp** | `07/11/2026 20:52:43` |
+| **Người thực hiện** | **Đặng Thành Tài** |
+| **Mô tả phương pháp** | **`baseline 2 fix` (SLM - Small Language Model)** |
+| **Public Score** | <span style="color: #1565c0; font-size: 1.25em; font-weight: bold;">8.33000</span> / 100.0 (+2.04000 so với `SUB-001`) |
+| **Tính hợp lệ** | **100% hợp lệ** (634 dòng, 2.187 tool calls, 0 lỗi schema) |
+
+### Phân tích định lượng `SUB-002` so với `SUB-001` và `TRAIN Gold`:
+
+| Dạng lời giải / Chỉ số | Gold Train (N=1545) | SUB-001 (N=634) | SUB-002 (N=634) |
+| :--- | :---: | :---: | :---: |
+| **`read → write`** | **47.7%** | 3.3% | **34.7% (220 mẫu)** |
+| **`write` ngay (không `read`)** | **23.0%** | 19.9% | **28.7% (182 mẫu)** |
+| **`sys.ask_missing_info`** | **14.0%** | 2.4% | **25.7% (163 mẫu)** |
+| **Chỉ `read`** | **8.0%** | 4.4% | **9.8% (62 mẫu)** |
+| **`[]` (rỗng)** | **7.2%** | 70.0% | **1.1% (7 mẫu)** |
+| **Trung bình call / mẫu** | **2.29** | 0.56 | **3.45** |
+| **Số mẫu chạm trần 6 bước (`len=6`)** | **0.6% (10 mẫu)** | 0.3% (2 mẫu) | **24.4% (155 mẫu)** |
+
+### Chẩn đoán nguyên nhân `SUB-002` chỉ tăng lên `8.33000` dù `read → write` đạt 34.7%:
+1. **Không dừng vòng lặp sau khi gọi `sys.ask_missing_info` (làm hỏng 148/163 mẫu):**
+   - Trong tập `train`, `sys.ask_missing_info` chỉ xuất hiện **đúng 1 lần ở cuối chuỗi** (`ask_multi = 0`, `ask_not_last = 0`).
+   - Trong `SUB-002`, sau khi gọi `sys.ask_missing_info`, vòng lặp vẫn nạp `Observation: {"ok": true, "waiting_for_user": true}` và thúc ép model *"Tiếp tục bước tiếp theo"*, khiến **56 mẫu** lặp lại `sys.ask_missing_info` nhiều lần liên tiếp và **92 mẫu** gọi tiếp các lệnh bịa đặt phía sau.
+2. **Gọi quá đà (Over-calling) và hiệu ứng "Ghi nhận vĩnh viễn" của `Session.call`:**
+   - Có tới **155/634 mẫu (24.4%)** chạy kịch trần 6 bước (`MAX_REACT_STEPS = 6`), và **59 mẫu (9.3%)** gọi lặp lại y hệt một lệnh nhiều lần (ví dụ `public_0040` gọi `banking.transfer` 5 lần liên tiếp).
+   - Có **110/634 mẫu (17.4%, 176 lệnh)** trả về `{"ok": true, "done": false}` (ID không tồn tại hoặc số dư không đủ). Do `env.validate()` chỉ kiểm tra kiểu dữ liệu JSON Schema chứ không kiểm tra sự tồn tại của ID, khi `env.call()` được gọi với ID bịa (`light_01`, `acc_02`, `contact_01`), lệnh lỗi đó **vẫn bị ghi vĩnh viễn vào `self.calls`**, làm hỏng `state_hash` (đặc biệt với `phone.call`, `sms.send`, `ewallet.transfer` vốn tự tạo bản ghi dù ID không tồn tại) hoặc kéo tụt Precision $P = \frac{M}{M+U}$.
+3. **Mất điểm gần như toàn bộ nhóm Out-of-Scope / Điều kiện phủ định (`[]` chỉ còn 1.1% so với ~7.2%):**
+   - Lời nhắc *"Hãy thực hiện bước đầu tiên:"* cộng với mô hình Zero-Shot chưa được huấn luyện khiến Agent cố tình tìm công cụ gần giống để gọi thay vì xuất `{"finish": true}` ngay từ bước 0.
+4. **Chưa nạp trọng số Fine-tune (chạy `Qwen2.5-3B-Instruct` Zero-Shot) và lỗi nhận dạng từ `ASR-002`:**
+   - Mô hình Zero-Shot chưa nắm quy tắc nghiệp vụ đặc thù của bộ dữ liệu ZAC (ví dụ: thanh toán hóa đơn phải qua `bill_payment.list_bills` → `bill_payment.pay` thay vì `banking.transfer`; đặt xe đi "khám răng chiều nay" phải đọc `calendar.list_events` để lấy địa điểm `location` làm `dropoff`).
