@@ -1,8 +1,0 @@
-{
-  "status": "stopped_by_user",
-  "requested_max_questions": 140,
-  "completed_questions": 136,
-  "completed_businesses": 17,
-  "reason": "User requested stop at question 140. At inspection no pilot runner or solver process was active; 136 finalized predictions existed. Do not launch additional work automatically.",
-  "gold_evaluation_completed": false
-}

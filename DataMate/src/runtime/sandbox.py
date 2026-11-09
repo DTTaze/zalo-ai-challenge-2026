@@ -61,6 +61,19 @@ CALENDAR_CSV = Path({calendar_csv_repr})
 CALENDAR_DF = pd.read_csv(CALENDAR_CSV) if CALENDAR_CSV.exists() else pd.DataFrame()
 DATE_CONTEXT = json.loads({date_ctx_json_repr})
 
+for _tbl_dict in (TABLES, COMBINED_TABLES):
+    if isinstance(_tbl_dict, dict):
+        for _df in _tbl_dict.values():
+            if isinstance(_df, pd.DataFrame):
+                for _c in _df.columns:
+                    _c_lower = str(_c).lower()
+                    if any(_k in _c_lower for _k in ("ngày", "time", "date", "thời gian", "ngay")):
+                        if _df[_c].dtype == object:
+                            try:
+                                _df[_c] = pd.to_datetime(_df[_c], format="mixed")
+                            except Exception:
+                                pass
+
 _FINAL_RESULT_PATH = Path({result_json_repr})
 _SESSION_STATE_PATH = Path({state_pkl_repr}) if {state_pkl_repr} else None
 

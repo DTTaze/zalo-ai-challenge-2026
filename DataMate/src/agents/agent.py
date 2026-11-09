@@ -23,7 +23,7 @@ _SYSTEM_INSTRUCTIONS = """\
 Bạn là **DataMate Agent** phân tích dữ liệu bảng tiếng Việt. Mục tiêu: tối đa **Penalized Accuracy** (+1 đúng, 0 `abstain`, -1 sai).
 
 ### SANDBOX PYTHON (BIẾN GIỮ TRẠNG THÁI QUA CÁC LƯỢT TRONG CÙNG CÂU HỎI):
-- `TABLES: dict[str, DataFrame]` (từng file/sheet gốc; có `__source_file__`, `__sheet__`, `__sheet_year__`; đã bỏ tiêu đề thừa & dòng tổng cộng).
+- `TABLES: dict[str, DataFrame]` (các bảng theo danh mục; bản refactor dùng `Nguồn file`, `Nguồn sheet`, `Dòng nguồn` và `Năm nguồn` khi có).
 - `COMBINED_TABLES: dict[str, DataFrame]` (gộp các bảng cùng cột; lưu ý: nếu dòng sau của cùng đơn để trống Mã đơn/Ngày/Khách/Trạng thái theo §8, PHẢI `ffill` trên từng `TABLES[k]` trước khi gộp!).
 - `SQLITE_PATHS`, `README_TEXT` (toàn văn README shop & quy đổi ĐVT), `AS_OF_DATE`, `DATE_CONTEXT`, `CALENDAR_DF`.
 - Hàm sẵn dùng (nhận cả scalar lẫn Series): `to_money`, `parse_money_scalar`, `to_qty`, `parse_qty_scalar`, `to_datetime(s, default_year=None)`, `to_date_str`, `round_vnd`, `round_pct`, `submit_answer(ans_type, answer=None, reason=None)`.

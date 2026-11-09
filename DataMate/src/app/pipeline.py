@@ -204,6 +204,11 @@ class BatchPipeline:
                 if config.llm_backend == "chatgpt_web":
                     print("[Pipeline] Checking ChatGPT Web page readiness (no probe message) ...", flush=True)
                     await llm_client.health_check()
+                elif config.llm_backend in {"local_vllm", "vllm"}:
+                    print(f"[Pipeline] Checking vLLM endpoint readiness at {config.vllm_base_url} ...", flush=True)
+                    is_ready = await llm_client.health_check()
+                    if not is_ready:
+                        logger.warning("vLLM endpoint at %s did not respond to /models health check; proceeding with calls.", config.vllm_base_url)
                 workers = [asyncio.create_task(worker(i)) for i in range(num_workers)]
                 await asyncio.gather(*workers)
         finally:

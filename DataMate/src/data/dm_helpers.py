@@ -18,6 +18,8 @@ _COMPOUND_TR_RE = re.compile(r"^([+-]?\d+)\s*tr(?:iệu|ieu)?\s*(\d+)$", re.IGNO
 _COMPOUND_K_RE = re.compile(r"^([+-]?\d+)\s*k\s*(\d+)$", re.IGNORECASE)
 _UNIT_TR_RE = re.compile(r"^([+-]?\d+(?:[.,]\d+)?)\s*(?:tr|triệu|trieu)$", re.IGNORECASE)
 _UNIT_K_RE = re.compile(r"^([+-]?\d+(?:[.,]\d+)?)\s*(?:k|nghìn|nghin|ngàn|ngan)$", re.IGNORECASE)
+_CURRENCY = r"(?:vnđ|vnd|đồng|dong|đ|₫)"
+_CURRENCY_RE = re.compile(rf"^{_CURRENCY}\s*|\s*{_CURRENCY}$", re.IGNORECASE)
 _DOT_THOUSANDS_RE = re.compile(r"^[+-]?\d{1,3}(?:\.\d{3})+$")
 _COMMA_THOUSANDS_RE = re.compile(r"^[+-]?\d{1,3}(?:,\d{3})+$")
 _LEADING_NUM_RE = re.compile(r"^\s*([+-]?\d+(?:[.,]\d+)?)")
@@ -64,13 +66,14 @@ def parse_money_scalar(val: Any) -> Any:
     if isinstance(val, Decimal):
         return float(val)
 
-    s = unicodedata.normalize("NFC", str(val)).strip()
-    if not s or s.lower() in ("nan", "none", "null", "-", "—"):
+    s = unicodedata.normalize("NFKC", str(val)).strip().replace("−", "-")
+    if not s or s.lower() in ("nan", "none", "null", "-", "—", "–"):
         return float("nan")
 
-    # Strip currency suffixes/prefixes
-    s = re.sub(r"(?i)\b(?:vnđ|vnd|đồng|dong)\b|[đ₫]", "", s).strip()
-    s_nospace = s.replace(" ", "")
+    s = _CURRENCY_RE.sub("", s).strip()
+    if s.startswith("(") and s.endswith(")"):
+        s = "-" + _CURRENCY_RE.sub("", s[1:-1].strip())
+    s_nospace = re.sub(r"\s+", "", s)
 
     # Compound: '5tr520' -> 5_520_000, '1tr5' -> 1_500_000
     m = _COMPOUND_TR_RE.match(s_nospace)

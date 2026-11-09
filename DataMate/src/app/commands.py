@@ -86,6 +86,8 @@ def with_predict_overrides(config: DataMateConfig, **values: Any) -> DataMateCon
     overrides = {key: value for key, value in values.items() if value is not None}
     if overrides.get("browser_profile_dir") is not None:
         overrides["browser_profile_dir"] = resolve_browser_profile(overrides["browser_profile_dir"])
+    if overrides.get("llm_backend") in {"local_vllm", "vllm"} and overrides.get("worker_cooldown_sec") is None:
+        overrides["worker_cooldown_sec"] = 2.0
     return dataclasses.replace(config, **overrides) if overrides else config
 
 

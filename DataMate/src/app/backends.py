@@ -69,4 +69,19 @@ class DefaultBackendFactory:
             return BackendRuntime(client, solve_question,
                                   concurrency or max(1, min(len(config.api_keys), 6)),
                                   f"Groq ({config.model})")
+        if config.llm_backend in {"local_vllm", "vllm"}:
+            from src.providers.local_vllm import LocalVLLMClient
+            from src.agents.tool_agent import solve_question_tool_first
+
+            client = LocalVLLMClient(
+                base_url=config.vllm_base_url,
+                model=config.vllm_model,
+                api_key=config.vllm_api_key,
+                request_timeout_sec=config.request_timeout_sec,
+            )
+            solver = solve_question_tool_first if config.agent_mode == "tools" else solve_question
+            workers = concurrency or 2
+            return BackendRuntime(
+                client, solver, workers, f"vLLM ({config.vllm_model}) at {config.vllm_base_url} / {config.agent_mode}"
+            )
         raise ValueError(f"Unsupported DATAMATE_LLM_BACKEND: {config.llm_backend!r}")

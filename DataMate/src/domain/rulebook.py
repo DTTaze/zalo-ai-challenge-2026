@@ -172,7 +172,7 @@ class ParsedRulebook:
         return selected
 
     def render_for_context(self, business_hint_text: str, question_text: str = "", max_chars: int = 7800) -> str:
-        """Render complete universal rules (§1-§3, §7-§10) + matched §6 industry + relevant §4/§5 without ever slicing §7-§10."""
+        """Render complete universal rules (§1-§3, §7-§10) + matched §6 industry + relevant §4/§5 within max_chars."""
         biz_low = business_hint_text.lower()
         q_low = question_text.lower()
         combined_low = f"{biz_low}\n{q_low}"
@@ -181,12 +181,20 @@ class ParsedRulebook:
         needs_sec4 = bool(_DEBT_RE.search(q_low))
         needs_sec5 = bool(_INV_RE.search(q_low))
 
-        def _assemble(include_s4: bool, include_s5: bool, fallback_all_ind: bool, prune_lines: bool) -> str:
+        def _assemble(
+            include_s4: bool,
+            include_s5: bool,
+            fallback_all_ind: bool,
+            prune_lines: bool,
+            allowed_sections: set[str] | None = None,
+        ) -> str:
             chunks: list[str] = [self.intro]
             for key in sorted(
                 (k for k in self.sections if k != "6_header"),
                 key=lambda x: int(x) if x.isdigit() else 999,
             ):
+                if allowed_sections is not None and key not in allowed_sections:
+                    continue
                 if key == "4" and not include_s4:
                     continue
                 if key == "5" and not include_s5:
@@ -212,7 +220,41 @@ class ParsedRulebook:
         if len(sec_pruned) <= max_chars:
             return sec_pruned
 
-        return _assemble(needs_sec4, needs_sec5, False, True)
+        c3 = _assemble(needs_sec4, needs_sec5, False, True)
+        if len(c3) <= max_chars or max_chars >= 7000:
+            return c3
+
+        # When prompt budget is tight (< 7000 chars): Section 9 (submission scoring descriptions) is dropped first.
+        allowed_without_9 = {"1", "2", "3", "4", "5", "7", "8", "10"}
+        c4 = _assemble(needs_sec4, needs_sec5, False, True, allowed_sections=allowed_without_9)
+        if len(c4) <= max_chars:
+            return c4
+
+        # Strict topical section selection
+        needs_sec1 = bool(re.search(r"doanh thu|đơn hàng|tiền|bán|huỷ|trả|chiết khấu|giảm giá|tổng tiền|giá trị", q_low))
+        needs_sec2 = bool(re.search(r"hôm|ngày|tháng|quý|năm|tuần|thời gian|lịch|tết", q_low))
+        needs_sec3 = bool(re.search(r"bán chạy|top|hạng|xếp hạng|nhiều\b.*?\bnhất|ít\b.*?\bnhất|cao\b.*?\bnhất|thấp\b.*?\bnhất|lớn\b.*?\bnhất|bé\b.*?\bnhất", q_low))
+
+        allowed_targeted = {"7"}
+        if needs_sec1:
+            allowed_targeted.add("1")
+        if needs_sec2:
+            allowed_targeted.add("2")
+        if needs_sec3:
+            allowed_targeted.add("3")
+        if needs_sec4:
+            allowed_targeted.add("4")
+        if needs_sec5:
+            allowed_targeted.add("5")
+        c5 = _assemble(needs_sec4, needs_sec5, False, True, allowed_sections=allowed_targeted)
+        if len(c5) <= max_chars:
+            return c5
+
+        # Guaranteed hard cut at paragraph boundary
+        truncated = c5[:max_chars]
+        if "\n\n" in truncated:
+            return truncated.rsplit("\n\n", 1)[0]
+        return truncated
 
 
 class CalendarResolver:

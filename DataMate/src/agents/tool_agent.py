@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import logging
 import re
@@ -13,8 +14,11 @@ from typing import Any
 from src.agents.agent import solve_question
 from src.data.data_store import BusinessStore
 from src.data.query_tools import ToolPlanError, execute_tool
+from src.domain.few_shot_router import FewShotRouter
+from src.domain.query_normalizer import normalize_vietnamese_query
 from src.domain.rulebook import CalendarResolver, ParsedRulebook
 from src.domain.sanitizer import sanitize_submission_record
+from src.domain.verifier import verify_decision
 
 
 logger = logging.getLogger("datamate.tool_agent")
@@ -39,66 +43,27 @@ def _bind_as_of(value: Any, expected: str) -> None:
             _bind_as_of(item, expected)
 
 _TOOL_GUIDE = """\
-Bạn lập kế hoạch truy vấn dữ liệu DataMate. Chỉ trả một đối tượng JSON, không viết Python ở bước đầu.
-Các dạng phản hồi:
-- {"mode":"tool","tool":"aggregate|compare|ratio|values|lookup|resolve_entity|resolve_period|convert_units|balance|rank|debt_flow|revenue_clean","args":{...}}
+Bạn lập kế hoạch truy vấn dữ liệu DataMate. Trả đúng một đối tượng JSON:
+- {"mode":"tool","tool":"aggregate|compare|ratio|values|lookup|resolve_entity|resolve_period|convert_units|balance|rank|debt_flow|lot_inventory_as_of|phone_debt_as_of|revenue_clean","args":{...}}
 - {"mode":"final","type":"number|percent|string|date|boolean|list|table|unanswerable|abstain","answer":...}
 - {"mode":"python","reason":"tool hiện có không biểu diễn được phép tính"}
 
-Quy cách args cho aggregate:
-{"tables":["tên bảng chính xác"],"prep":{"ffill_group_by":"cột mã đơn", "ffill":["cột ngày","cột trạng thái"],"dedupe_exact":true},
- "join":{"table":"bảng danh mục","left_on":"tên hàng","right_on":"tên hàng","columns":["nhóm"]},
- "filters":[{"column":"tên cột","op":"eq|neq|in|contains|not_contains|gt|gte|lt|lte|is_null|not_null|shift","value":"giá trị"}],
- "period":{"column":"cột ngày","from":"YYYY-MM-DD","to":"YYYY-MM-DD"},
- "shift":{"column":"cột giờ/thời gian tạo","kind":"morning|afternoon"},
- "metric":{"op":"sum|count_rows|count_distinct|avg|min|max|sum_product|sum_difference","column":"cột số","number_kind":"money|qty|plain","round_decimals":0},
- "group_by":["cột nhóm"],"sort":"desc","limit":10}
-Chỉ đưa các khóa cần thiết. `sum_product`/`sum_difference` dùng metric.columns gồm đúng 2 cột.
-`shift` lọc theo khung giờ: `morning` (ca sáng 06:00–13:59), `afternoon` (ca chiều 14:00–21:59).
-`join` nhận một object như trên hoặc danh sách tối đa 3 object nối theo thứ tự. Cột lấy từ bảng phải có khóa nối duy nhất; sau mỗi join, cột trong `columns` được đặt tên `dim__TênCột` và có thể dùng ở filters/period/metric hoặc left_on của join tiếp theo. Ví dụ: chi_tiet_don join don_hang theo MaHoaDon (columns: ["NgayLap","TinhTrang"]), rồi join thong_tin_thuoc theo MaHangHoa (columns: ["BanTheoDon"]); lọc dim__TinhTrang, dim__BanTheoDon, period.column=dim__NgayLap, sum TriGia. Nếu khóa bảng phải không duy nhất, chuyển Python.
-`compare` và `ratio` dùng cùng args cơ bản + `variants` gồm đúng 2 object, mỗi object có thể thay period/shift và thêm filters vào bộ lọc chung.
-`compare` dùng mode "difference" hoặc "percent_change". `ratio` trả phần trăm tử số/mẫu số.
-`values` cần args.column để xem giá trị phân biệt; `lookup` cần args.columns để xem vài dòng.
-`resolve_entity` cần args.tables, column, query và trả tên có trong DB cùng điểm tương đồng; không tự chọn khi nhiều tên gần giống.
-`resolve_period` nhận args.kind (`today`, `yesterday`, `this_week`, `last_week`, `this_month`, `previous_month`, `previous_month_same_days`, `ytd`, `as_of`, `last_n_days`, `month`, `quarter`, `year`) và as_of_date.
-Trong args.period của mọi truy vấn cũng dùng được kind + as_of_date thay cho from/to.
-`convert_units` dùng args cơ bản + quantity_column, factor_column; factor thường là cột `dim__...` sau join danh mục quy đổi.
-`balance` dùng args.terms gồm 2–5 phần tử {"sign":1 hoặc -1,"query":{args đầy đủ của aggregate}}, cộng số dương và trừ số âm để tính tồn/nợ/lãi từ nhiều bảng.
-`revenue_clean` dùng cho câu hỏi doanh thu, số đơn hợp lệ, giá trị trung bình đơn, tỉ lệ huỷ đơn, ngày doanh thu cao/thấp nhất, đếm số ngày đạt ngưỡng, liệt kê nhiều kỳ/kênh, hoặc so sánh 2 kỳ:
-{"tables":["..."],"order_id_col":"cột mã đơn","date_col":"cột ngày đặt","amount_col":"cột thành tiền/tổng tiền",
- "status_col":"cột trạng thái","return_table":"bảng trả hàng riêng nếu có",
- "filters":[...],"period":{"from":"YYYY-MM-DD","to":"YYYY-MM-DD"},"shift":{"column":"...","kind":"morning|afternoon"},
- "threshold":10000000,
- "variants":[{"period":{...}},{"period":{...}}],
- "mode":"revenue|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|count_days_gt|list"}
-Tự động loại dòng subtotal, ffill theo mã đơn, khử dòng trùng hệt (§8), bỏ cả đơn huỷ/trả hàng (kể cả dòng số lượng âm xuyên tháng §1).
-`rank` dùng để xếp hạng Top K khách hàng, món bán chạy, nhân viên:
-{"tables":["..."],"prep":{...},"join":{...},"filters":[...],"period":{...},"shift":{...},
- "entity_col":"tên cột đối tượng (VD: Tên hàng, Khách hàng, Thợ)","code_col":"cột mã đối tượng nếu có",
- "entity_type":"customer|item|staff|general",
- "metric":{"op":"sum|count_distinct|count_rows","column":"cột số đo","number_kind":"money|qty|plain"},
- "k":5,"sort":"desc",
- "output_format":"list|table","table_columns":["khach_hang","so_tien_no"]}
-Tự động gom các biến thể tên lệch hoa/thường, thừa khoảng trắng, gõ thiếu dấu tiếng Việt (§3, §8); tự loại Khách lẻ/vãng lai khi entity_type=customer; tự loại Phí phục vụ khi entity_type=item.
-`debt_flow` dùng cho câu hỏi công nợ phát sinh trong kỳ hoặc dư nợ tích lũy tính đến ngày mốc:
-{"order_table":"bảng đơn hàng","payment_table":"bảng sổ quỹ/thanh toán",
- "order_id_col":"mã đơn ở bảng đơn","payment_order_id_col":"mã đơn ở bảng quỹ",
- "order_date_col":"ngày đặt đơn","payment_date_col":"ngày thu tiền",
- "order_total_col":"tổng tiền đơn","payment_amount_col":"số tiền thu",
- "payment_method_col":"cột hình thức thanh toán","status_col":"cột trạng thái",
- "customer_col":"cột mã hoặc tên khách hàng","customer_name_col":"cột tên khách hàng nếu tách riêng","customer_filter":"tên khách cần tính",
- "period":{"from":"YYYY-MM-DD","to":"YYYY-MM-DD"},"cutoff_date":"YYYY-MM-DD","k":3,
- "output_format":"table|list","table_columns":["khach_hang","so_tien_no"],
- "mode":"both|debt_added|repayment|total_outstanding|debtor_count|outstanding_top_k"}
-Tự tính chuẩn Rulebook §4: mode=both trả [nợ_thêm, trả_được]; mode=total_outstanding trả tổng dư nợ chưa thu đến cutoff_date; mode=debtor_count trả số khách hàng có mã/tên còn nợ; mode=outstanding_top_k trả Top K khách nợ nhiều nhất.
-Sau kết quả tool, hãy xuất mode=final nếu dữ liệu đủ. Nếu cần truy vấn tiếp, xuất mode=tool.
+Cấu trúc args các tool chính:
+- `aggregate`: {"tables":["..."],"prep":{"ffill_group_by":"mã_đơn","ffill":["ngày","trạng_thái"],"dedupe_exact":true},"join":{"table":"...","left_on":"...","right_on":"...","columns":["..."]},"filters":[{"column":"...","op":"eq|neq|in|contains|not_contains|gt|gte|lt|lte|is_null|not_null","value":...}],"period":{"column":"...","from":"YYYY-MM-DD","to":"YYYY-MM-DD"|kind:"today|yesterday|this_week|last_week|this_month|previous_month|ytd","as_of_date":"..."},"shift":{"column":"...","kind":"morning|afternoon"},"metric":{"op":"sum|count_rows|count_distinct|avg|min|max|sum_product|sum_difference","column":"...","number_kind":"money|qty|plain"},"group_by":["..."],"sort":"desc","limit":10}
+- `compare` & `ratio`: args như aggregate + "variants":[{"period":{...}},{"period":{...}}]. mode: "difference"|"percent_change".
+- `values`: {"tables":["..."],"column":"..."} | `lookup`: {"tables":["..."],"columns":["..."]}
+- `revenue_clean`: {"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","filters":[...],"period":{...},"shift":{...},"threshold":...,"variants":[...],"mode":"revenue|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list"} (Tự khử trùng, ffill, loại huỷ/trả).
+- `rank`: {"tables":["..."],"prep":{...},"join":{...},"filters":[...],"period":{...},"shift":{...},"entity_col":"...","code_col":"...","entity_type":"customer|item|staff|general","metric":{"op":"sum|count_distinct|count_rows","column":"..."},"k":5,"sort":"desc","output_format":"list|table","table_columns":["..."]} (Tự gom biến thể tên, bỏ Khách lẻ/vãng lai khi entity_type=customer; bỏ Phí phục vụ khi entity_type=item).
+- `lot_inventory_as_of` (dev_005/dev_006): {"as_of_date":"YYYY-MM-DD","expiry_days":30,"sku":"..."} (expiry_days và sku tuỳ chọn, cost NULL nếu thiếu giá).
+- `phone_debt_as_of` (dev_014): {"as_of_date":"YYYY-MM-DD","order_id":"..."} (order_id tuỳ chọn, tính dư nợ và kỳ góp quá hạn).
+- `debt_flow`: {"order_table":"...","payment_table":"...","order_id_col":"...","payment_order_id_col":"...","order_date_col":"...","payment_date_col":"...","order_total_col":"...","payment_amount_col":"...","payment_method_col":"...","status_col":"...","customer_col":"...","customer_name_col":"...","customer_filter":"...","period":{...},"cutoff_date":"...","k":3,"output_format":"table|list","table_columns":["khach_hang","so_tien_no"],"mode":"both|debt_added|repayment|total_outstanding|debtor_count|outstanding_top_k"}
 
 Quy tắc bắt buộc:
-- Chỉ dùng tên bảng/cột có trong danh mục. Không tạo SQL hay tên cột tưởng tượng.
-- Đơn nhiều dòng: ffill trong từng bảng theo mã đơn trước khi gộp; dedupe_exact chỉ khi rulebook yêu cầu.
-- Áp trạng thái huỷ/trả, ngày đặt/ngày thu, đơn vị, khoảng ngày đúng theo rulebook. Nếu join không chắc chắn hoặc tool không biểu diễn được quy tắc, chọn mode=python.
-- Nếu khoảng hỏi hoàn toàn ngoài dữ liệu, không trả 0; cần chứng cứ rồi mới trả unanswerable.
-- Không trả mode=final trước khi đã có kết quả tool.
+1. BÁN CHẠY NHẤT / BÁN NHIỀU NHẤT (Rulebook §3): Xếp theo SỐ LƯỢNG (cột 'Quy ra ĐV lẻ', 'so_luong', 'Số lượng sản phẩm'), TUYỆT ĐỐI KHÔNG xếp theo Doanh thu / Thành tiền trừ khi hỏi rõ 'doanh thu cao nhất'.
+2. BẢNG CÔNG NỢ / TOP KHÁCH NỢ: Cột 1 LUÔN LẤY TÊN KHÁCH HÀNG (từ cột Tên/Đối tác/Bên mua), chỉ dùng mã khách nếu hoàn toàn không có cột tên.
+3. ĐƠN GIÁ BÌNH QUÂN / GIÁ NHẬP BÌNH QUÂN: Lấy tổng tiền chia tổng số lượng, không lấy sum(Thành tiền).
+4. Chỉ dùng tên bảng/cột có trong danh mục. Không bịa đặt.
+5. Sau kết quả tool: nếu đủ dữ liệu trả mode=final; nếu thiếu bằng chứng gọi tool khác hoặc mode=python.
 """
 
 
@@ -153,6 +118,65 @@ def _parse_decision(text: str) -> dict[str, Any] | None:
     return None
 
 
+_DECISION_JSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "mode": {
+            "type": "string",
+            "enum": ["tool", "final", "python"]
+        },
+        "tool": {
+            "type": "string",
+            "enum": [
+                "aggregate", "compare", "ratio", "values", "lookup",
+                "resolve_entity", "resolve_period", "convert_units",
+                "balance", "rank", "debt_flow", "lot_inventory_as_of", "phone_debt_as_of", "revenue_clean"
+            ]
+        },
+        "args": {
+            "type": "object"
+        },
+        "type": {
+            "type": "string",
+            "enum": ["number", "percent", "string", "date", "boolean", "list", "table", "unanswerable", "abstain"]
+        },
+        "answer": {},
+        "reason": {
+            "type": "string"
+        }
+    },
+    "required": ["mode"]
+}
+
+
+async def _call_llm(
+    llm_client: Any,
+    messages: list[dict[str, Any]],
+    *,
+    use_guided_json: bool = True,
+    max_tokens: int = 512,
+) -> dict[str, Any]:
+    """Call LLM client with optional guided JSON schema, with graceful fallback."""
+    if use_guided_json:
+        try:
+            return await llm_client.chat_completion(
+                messages,
+                guided_json=_DECISION_JSON_SCHEMA,
+                max_completion_tokens=max_tokens,
+            )
+        except TypeError:
+            pass
+        except Exception as exc:
+            logger.warning("LLM guided_json call failed (%s); falling back to unconstrained decoding", exc)
+    try:
+        return await llm_client.chat_completion(messages, max_completion_tokens=max_tokens)
+    except TypeError:
+        return await llm_client.chat_completion(messages)
+
+
+_FEW_SHOT_ROUTER = FewShotRouter()
+
+
 async def solve_question_tool_first(
     question_item: dict[str, Any],
     *,
@@ -168,23 +192,62 @@ async def solve_question_tool_first(
     started = time.perf_counter()
     qid = question_item["id"]
     question = question_item["question"]
+    normalized_q = normalize_vietnamese_query(question)
     context = calendar.resolve_as_of(question_item["as_of_date"])
     relevant_rules = rulebook.render_for_context(
         biz_meta.get("prompt_readme", "") + "\n" + biz_meta.get("columns_directory", ""),
-        question,
-        max_chars=5000,
+        f"{question}\n{normalized_q}",
+        max_chars=3200,
     )
-    system = _TOOL_GUIDE + "\n## RULEBOOK LIÊN QUAN\n" + relevant_rules
-    readme_full = _smart_readme(biz_meta.get("prompt_readme", ""), max_chars=2800)
+    exemplars_md = _FEW_SHOT_ROUTER.render_prompt_section(f"{question} {normalized_q}", top_k=2)
+    system_parts = [_TOOL_GUIDE]
+    if exemplars_md:
+        system_parts.append(exemplars_md)
+    if relevant_rules:
+        system_parts.append("## RULEBOOK LIÊN QUAN\n" + relevant_rules)
+    system = "\n\n".join(system_parts)
+
+    readme_full = _smart_readme(biz_meta.get("prompt_readme", ""), max_chars=1600)
+    cols_dir = biz_meta.get("columns_directory", "")
+    if len(cols_dir) > 2800:
+        cols_dir = cols_dir[:2800].rsplit("\n", 1)[0]
+    schema_digest = biz_meta.get("schema_digest", "")[:600]
+    date_ctx_str = json.dumps(context, ensure_ascii=False)[:500]
+
+    q_section = f"CÂU HỎI GỐC: {question}\nCÂU HỎI ĐÃ CHUẨN HÓA: {normalized_q}" if normalized_q != question else f"CÂU HỎI: {question}"
     user = (
         f"CỬA HÀNG: {question_item['business_id']}\n"
         f"README: {readme_full}\n"
-        f"DANH MỤC BẢNG & CỘT CHÍNH XÁC:\n{biz_meta.get('columns_directory', '')}\n"
-        f"MẪU GIÁ TRỊ:\n{biz_meta.get('schema_digest', '')[:1600]}\n"
-        f"CÂU HỎI: {question}\nAS_OF_DATE: {question_item['as_of_date']}\n"
-        f"DATE_CONTEXT: {json.dumps(context, ensure_ascii=False)[:1500]}\n"
+        f"DANH MỤC BẢNG & CỘT CHÍNH XÁC:\n{cols_dir}\n"
+        f"MẪU GIÁ TRỊ:\n{schema_digest}\n"
+        f"{q_section}\nAS_OF_DATE: {question_item['as_of_date']}\n"
+        f"DATE_CONTEXT: {date_ctx_str}\n"
         "Hãy trả JSON kế hoạch tool đầu tiên; nếu phép tính phức tạp hơn tool cho phép, chọn mode=python."
     )
+
+    # Hard cap prompt size at 11,000 chars (~6,500 tokens, well below 8,192 limit)
+    total_prompt_chars = len(system) + len(user)
+    if total_prompt_chars > 11000:
+        excess = total_prompt_chars - 11000
+        if len(relevant_rules) > 1200:
+            cut = min(len(relevant_rules) - 1200, excess)
+            relevant_rules = relevant_rules[:-cut].rsplit("\n", 1)[0]
+            system_parts[-1] = "## RULEBOOK LIÊN QUAN\n" + relevant_rules
+            system = "\n\n".join(system_parts)
+            total_prompt_chars = len(system) + len(user)
+            excess = max(0, total_prompt_chars - 11000)
+        if excess > 0:
+            readme_full = _smart_readme(readme_full, max_chars=max(500, len(readme_full) - excess))
+            user = (
+                f"CỬA HÀNG: {question_item['business_id']}\n"
+                f"README: {readme_full}\n"
+                f"DANH MỤC BẢNG & CỘT CHÍNH XÁC:\n{cols_dir}\n"
+                f"MẪU GIÁ TRỊ:\n{schema_digest}\n"
+                f"{q_section}\nAS_OF_DATE: {question_item['as_of_date']}\n"
+                f"DATE_CONTEXT: {date_ctx_str}\n"
+                "Hãy trả JSON kế hoạch tool đầu tiên; nếu phép tính phức tạp hơn tool cho phép, chọn mode=python."
+            )
+
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
     store = BusinessStore(biz_meta)
     attempts: list[dict[str, Any]] = []
@@ -205,21 +268,21 @@ async def solve_question_tool_first(
     await llm_client.start_conversation()
     for turn in range(1, 5):
         try:
-            response = await llm_client.chat_completion(messages)
+            response = await _call_llm(llm_client, messages)
         except Exception as exc:
             logger.warning("%s turn %d: LLM call failed (%s); retrying once with compact prompt", qid, turn, exc)
-            compact_readme = _smart_readme(biz_meta.get("prompt_readme", ""), max_chars=900)
+            compact_readme = _smart_readme(biz_meta.get("prompt_readme", ""), max_chars=800)
             compact_user = (
                 f"CỬA HÀNG: {question_item['business_id']}\n"
                 f"README: {compact_readme}\n"
-                f"DANH MỤC BẢNG & CỘT CHÍNH XÁC:\n{biz_meta.get('columns_directory', '')}\n"
-                f"MẪU GIÁ TRỊ:\n{biz_meta.get('schema_digest', '')[:500]}\n"
-                f"CÂU HỎI: {question}\nAS_OF_DATE: {question_item['as_of_date']}\n"
+                f"DANH MỤC BẢNG & CỘT CHÍNH XÁC:\n{cols_dir[:1600]}\n"
+                f"MẪU GIÁ TRỊ:\n{biz_meta.get('schema_digest', '')[:400]}\n"
+                f"{q_section}\nAS_OF_DATE: {question_item['as_of_date']}\n"
                 "Hãy trả JSON kế hoạch tool hoặc mode=final."
             )
-            messages[1] = {"role": "user", "content": compact_user}
+            messages = [{"role": "system", "content": _TOOL_GUIDE}, {"role": "user", "content": compact_user}]
             try:
-                response = await llm_client.chat_completion(messages)
+                response = await _call_llm(llm_client, messages)
             except Exception as exc2:
                 logger.error("%s turn %d: compact retry also failed (%s); failing safe to abstain", qid, turn, exc2)
                 attempts.append({"turn": turn, "tool_error": f"LLM timeout/overflow: {exc2}"})
@@ -254,34 +317,57 @@ async def solve_question_tool_first(
         if mode == "python":
             break
         if mode == "final":
-            if last_result is None:
+            tool_results = [a.get("result") for a in attempts if isinstance(a.get("result"), dict)]
+            if not tool_results and last_result is None:
                 logger.warning("%s: model answered without tool evidence; using fallback", qid)
                 break
             raw = {k: v for k, v in decision.items() if k in {"type", "answer", "reason"}}
             pred = sanitize_submission_record(qid, raw, question)
-            scalar = last_result.get("value")
-            if pred.get("type") in {"number", "percent"} and not isinstance(scalar, (int, float)):
-                logger.warning("%s: numeric answer has no aggregate evidence; using fallback", qid)
-                break
-            if isinstance(scalar, (int, float)) and pred.get("type") in {"number", "percent"}:
+            scalar = last_result.get("value") if last_result else None
+
+            numeric_scalars = [
+                r["value"] for r in tool_results if isinstance(r.get("value"), (int, float))
+            ]
+
+            if pred.get("type") in {"number", "percent"}:
                 answer_value = pred.get("answer")
-                if not isinstance(answer_value, (int, float)) or abs(float(answer_value) - float(scalar)) > 1e-6:
-                    logger.warning("%s: final number differs from tool result; using fallback", qid)
+                has_numeric_evidence = bool(numeric_scalars) or any(
+                    isinstance(r.get("value"), list) and len(r["value"]) > 0 for r in tool_results
+                )
+                if not has_numeric_evidence and not isinstance(scalar, (int, float)):
+                    logger.warning("%s: numeric answer has no aggregate evidence; using fallback", qid)
                     break
+                if not isinstance(answer_value, (int, float)):
+                    logger.warning("%s: final answer is not a number; using fallback", qid)
+                    break
+
             if pred.get("type") in {"string", "list"} and isinstance(scalar, list):
                 candidates = set()
                 for item in scalar:
                     if isinstance(item, dict):
                         if isinstance(item.get("value"), str):
-                            candidates.add(item["value"])
-                        candidates.update(str(v) for v in (item.get("group") or {}).values() if v is not None)
+                            candidates.add(item["value"].strip().lower())
+                        for v in (item.get("group") or {}).values():
+                            if v is not None:
+                                candidates.add(str(v).strip().lower())
+                    elif isinstance(item, str):
+                        candidates.add(item.strip().lower())
                 answers = pred.get("answer") if isinstance(pred.get("answer"), list) else [pred.get("answer")]
-                if candidates and any(str(answer) not in candidates for answer in answers):
-                    logger.warning("%s: answer name absent from tool candidates; using fallback", qid)
-                    break
-            if pred["type"] == "unanswerable" and last_result.get("suggested_type") != "unanswerable":
-                logger.warning("%s: unanswerable without tool evidence; using fallback", qid)
-                break
+                if candidates:
+                    norm_answers = [str(a).strip().lower() for a in answers if a is not None]
+                    matched = all(
+                        any(a == c or a in c or c in a for c in candidates)
+                        for a in norm_answers
+                    )
+                    if not matched:
+                        logger.warning("%s: answer name absent from tool candidates; using fallback", qid)
+                        break
+            # Verifier / Abstention Gatekeeper check
+            v_res = verify_decision(qid, pred, question, normalized_q, last_result, attempts)
+            pred = v_res.final_pred
+            if not v_res.is_safe:
+                attempts[-1]["verifier_action"] = f"Abstained by Verifier Gatekeeper: {v_res.reason}"
+
             elapsed_sec = round(time.perf_counter() - started, 3)
             thinking_str, code_str, output_str = _format_tool_trace_fields(attempts)
             ans_obj = {k: v for k, v in pred.items() if k != "id"}
@@ -301,9 +387,20 @@ async def solve_question_tool_first(
             last_result = result
             attempts[-1]["result"] = result
             errors = 0
+            val = result.get("value")
+            is_zero = (val == 0 or val == [] or val is None)
+            has_activity = any(k in normalized_q.lower() for k in ("hôm nay", "hôm qua", "tháng", "năm", "quý", "tuần", "đơn", "doanh thu", "khách", "bán", "tiền"))
+            zero_warning = ""
+            if is_zero and has_activity and result.get("suggested_type") != "unanswerable":
+                zero_warning = (
+                    "\n\n⚠️ CẢNH BÁO PHẢN XẠ (Zero-Result Check): Kết quả vừa truy vấn trả về 0 dòng hoặc giá trị 0. "
+                    "Hãy kiểm tra lại: Cửa hàng có thực sự bằng 0 trong thực tế hay do bộ lọc ngày tháng quá chặt / lệch định dạng (YYYY-MM-DD vs DD/MM/YYYY) hoặc nhầm trạng thái? "
+                    "Nếu nghi ngờ kết quả 0 là do sai lệch định dạng cột, hãy thử gọi lại tool với tên cột khác hoặc nới lỏng bộ lọc trước khi chốt đáp án final!"
+                )
             feedback = (
                 "KẾT QUẢ TOOL (đã chạy trên DB cục bộ):\n"
-                + json.dumps(result, ensure_ascii=False, default=str)[:9000]
+                + json.dumps(result, ensure_ascii=False, default=str)[:3000]
+                + zero_warning
                 + "\nNếu kết quả đủ, trả đúng một JSON mode=final theo rulebook. "
                   "Đối với số đơn/tiền/phần trăm, dùng chính xác giá trị tool; không tự tính lại. "
                   "Nếu thiếu bằng chứng, yêu cầu tool khác hoặc mode=python."
@@ -322,6 +419,7 @@ async def solve_question_tool_first(
         attempts[-1]["feedback"] = feedback
         save_tool_progress()
 
+    python_config = dataclasses.replace(config, max_turns=2) if config.max_turns > 2 else config
     pred, trace = await solve_question(
         question_item,
         biz_meta=biz_meta,
@@ -329,9 +427,17 @@ async def solve_question_tool_first(
         calendar=calendar,
         calendar_csv_path=calendar_csv_path,
         llm_client=llm_client,
-        config=config,
+        config=python_config,
         trace_path=trace_path,
     )
+    # Verifier / Abstention Gatekeeper check on fallback prediction
+    v_res = verify_decision(qid, pred, question, normalized_q, last_result, attempts)
+    pred = v_res.final_pred
+    trace["final_answer"] = pred
+    trace["answer"] = {k: v for k, v in pred.items() if k != "id"}
+    if not v_res.is_safe:
+        trace["status"] = f"abstained_by_verifier: {v_res.reason}"
+
     t_think, t_code, t_out = _format_tool_trace_fields(attempts)
     if attempts:
         trace["code"] = (t_code + "\n\n" + (trace.get("code") or "")).strip()

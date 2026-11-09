@@ -1,0 +1,2802 @@
+{
+  "dev_001": {
+    "Danh_sách_hàng_hóa": {
+      "row_count": 60,
+      "columns": [
+        "Vị_trí",
+        "Mã_hàng_hóa",
+        "Định_mức_tồn_tối_đa",
+        "Được_bán_trực_tiếp",
+        "Ghi_chú",
+        "Thuộc_tính",
+        "Tên_hàng_hóa",
+        "Mã_barcode",
+        "Mô_tả_sản_phẩm",
+        "Mã_HH_Liên_quan",
+        "Bảo_hành",
+        "Nhóm_hàng_hóa",
+        "Đơn_vị_tính",
+        "Trọng_lượng",
+        "Định_mức_tồn_tối_thiểu",
+        "Mẫu_ghi_chú",
+        "Giá_bán",
+        "Hình_ảnh",
+        "Giá_vốn",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "So_chi_tiet_ban_hang": {
+      "row_count": 90297,
+      "columns": [
+        "Ngày",
+        "Mã_đơn_hàng",
+        "Tên_hàng_hóa",
+        "Đơn_vị_tính",
+        "Số_lượng",
+        "Đơn_giá",
+        "Thành_tiền",
+        "Trạng_thái",
+        "Số_lượng_quy_đổi",
+        "Khách_hàng",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_002": {
+    "BanHang_T10_2025": {
+      "row_count": 5273,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T11_2025": {
+      "row_count": 5009,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T12_2025": {
+      "row_count": 5150,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T1_2025": {
+      "row_count": 4889,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T1_2026": {
+      "row_count": 5053,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T2_2025": {
+      "row_count": 4561,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T2_2026": {
+      "row_count": 3615,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T3_2025": {
+      "row_count": 5617,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T3_2026": {
+      "row_count": 4974,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T4_2025": {
+      "row_count": 5335,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T4_2026": {
+      "row_count": 4767,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T5_2025": {
+      "row_count": 5599,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T5_2026": {
+      "row_count": 3857,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T6_2025": {
+      "row_count": 5167,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T7_2025": {
+      "row_count": 5277,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T8_2025": {
+      "row_count": 5404,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_T9_2025": {
+      "row_count": 5019,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "DanhSachQuyDoi": {
+      "row_count": 2,
+      "columns": [
+        "Tên_sản_phẩm",
+        "Đơn_vị_quy_đổi",
+        "Tỉ_lệ_quy_đổi",
+        "Đơn_vị_cơ_bản",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_003": {
+    "BanHang_PhieuThu": {
+      "row_count": 62580,
+      "columns": [
+        "PTTT",
+        "Mã_thanh_toán",
+        "Ngày_TT",
+        "Ma_don",
+        "Tiền_thu",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "BanHang_TongHop_2025__BanHang": {
+      "row_count": 56061,
+      "columns": [
+        "Đơn_số",
+        "Phí_ship",
+        "Công_nợ",
+        "Tiền_hàng_trước_giảm",
+        "Nguồn",
+        "Tiền_giảm",
+        "Tổng_thanh_toán",
+        "Mã_NV_bán",
+        "Da_tra",
+        "Ngày_HĐ",
+        "Trạng_thái_giao",
+        "Giờ_tạo_đơn",
+        "Khách_hàng_tên",
+        "Mã_khách",
+        "Hình_thức_thanh_toán",
+        "SĐT",
+        "Dòng",
+        "ĐV",
+        "Hàng_hóa",
+        "Giảm_đ",
+        "Thành_tiền_đ",
+        "Giá_1_đv",
+        "Barcode",
+        "SL_ĐV_cơ_bản",
+        "Giá_vốn_lúc_bán",
+        "S_L",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_TongHop_2025__BanHang_HangHoa": {
+      "row_count": 50,
+      "columns": [
+        "Thuộc_tính",
+        "Trọng_lượng",
+        "Nhóm_hàng",
+        "Giá_lẻ",
+        "Mã_H_hóa",
+        "Được_bán_trực_tiếp",
+        "Giá_vốn_hiện_tại",
+        "Hình_ảnh_url1,url2",
+        "DVT",
+        "Bảo_hành",
+        "Mô_tả_sản_phẩm",
+        "Loại_hàng_hóa",
+        "Tồn_lớn_nhất",
+        "Định_mức_tồn_tối_thiểu",
+        "Vị_trí_kệ",
+        "Mã_barcode",
+        "Mẫu_ghi_chú",
+        "Tên_hàng_hóa",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_TongHop_2025__BanHang_KhachHang": {
+      "row_count": 220,
+      "columns": [
+        "Người_tạo",
+        "Email",
+        "SĐT",
+        "Địa_chỉ",
+        "Khách_hàng_mua",
+        "Đối_tượng_KH",
+        "Ghi_chú",
+        "Mã_KH_mua",
+        "MST",
+        "Kiểu_khách",
+        "Tổng_điểm",
+        "CCCD",
+        "Điểm_hiện_tại",
+        "Sinh_nhật",
+        "Trạng_thái",
+        "Công_ty",
+        "Tra_cứu_thông_tin_bổ_sung",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_TongHop_2025__BanHang_DonViQuyDoi": {
+      "row_count": 2,
+      "columns": [
+        "Giá_bán_theo_đơn_vị_quy_đổi",
+        "Mã_vạch",
+        "Bằng",
+        "Quy_cách",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_TongHop_2025__BanHang_LichSuGia": {
+      "row_count": 79,
+      "columns": [
+        "Giá_cũ",
+        "Item",
+        "Mã_H_hóa",
+        "Ngày_áp_dụng",
+        "Giá_mới",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_TongHop_2026": {
+      "row_count": 46143,
+      "columns": [
+        "Đơn_số",
+        "Phí_ship",
+        "Công_nợ",
+        "Tiền_hàng_trước_giảm",
+        "Nguồn",
+        "Tiền_giảm",
+        "Tổng_thanh_toán",
+        "Mã_NV_bán",
+        "Da_tra",
+        "Ngày_HĐ",
+        "Trạng_thái_giao",
+        "Giờ_tạo_đơn",
+        "Khách_hàng_tên",
+        "Mã_khách",
+        "Hình_thức_thanh_toán",
+        "SĐT",
+        "Dòng",
+        "ĐV",
+        "Hàng_hóa",
+        "Giảm_đ",
+        "Thành_tiền_đ",
+        "Giá_1_đv",
+        "Barcode",
+        "SL_ĐV_cơ_bản",
+        "Giá_vốn_lúc_bán",
+        "S_L",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BaoCaoCa": {
+      "row_count": 1078,
+      "columns": [
+        "Ngày",
+        "Ca",
+        "Mã_NV",
+        "Tiền_mặt_thu",
+        "Tiền_mặt_hoàn_khách",
+        "Tiền_mặt_ròng_của_ca",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoTay_ChiPhi": {
+      "row_count": 77,
+      "columns": [
+        "Ngày_mua",
+        "Lưu_ý",
+        "Tiền_chi",
+        "Nhóm",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoTay_NhapHang": {
+      "row_count": 1484,
+      "columns": [
+        "Số_phiếu",
+        "Product",
+        "Nhà_cung_cấp",
+        "Thành_tiền",
+        "Lưu_ý",
+        "Giá_nhập",
+        "SL_nhập",
+        "ĐVT_nhập",
+        "Ngày_nhập",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "ton_kho": {
+      "row_count": 50,
+      "columns": [
+        "Ton_kho",
+        "ma_sp",
+        "ten_hang",
+        "ĐVT",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_004": {
+    "BangGia": {
+      "row_count": 96,
+      "columns": [
+        "Giá_cũ",
+        "Ngày_áp_dụng",
+        "Giá_mới",
+        "Diễn_giải",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "DanhMuc": {
+      "row_count": 14,
+      "columns": [
+        "Hàng",
+        "Hệ_số",
+        "ĐV_gốc",
+        "Loại_ĐV",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoBanHang__T01_2025": {
+      "row_count": 1743,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T02_2025": {
+      "row_count": 1631,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T03_2025": {
+      "row_count": 2088,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T04_2025": {
+      "row_count": 2075,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T05_2025": {
+      "row_count": 2166,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T06_2025": {
+      "row_count": 1836,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T07_2025": {
+      "row_count": 2075,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T08_2025": {
+      "row_count": 2037,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T09_2025": {
+      "row_count": 1976,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T10_2025": {
+      "row_count": 1950,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T11_2025": {
+      "row_count": 1868,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T12_2025": {
+      "row_count": 2203,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T01_2026": {
+      "row_count": 1960,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T02_2026": {
+      "row_count": 1271,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T03_2026": {
+      "row_count": 1877,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T04_2026": {
+      "row_count": 2011,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T05_2026": {
+      "row_count": 1970,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T06_2026": {
+      "row_count": 693,
+      "columns": [
+        "Khách_hàng_tên",
+        "Giờ",
+        "Thời_gian",
+        "Ma_don",
+        "SL_bán",
+        "dvt",
+        "Hàng_bán",
+        "Trạng_thái_xử_lý",
+        "Giá_1_đv",
+        "Amount",
+        "Tổng_phiếu",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoGiaoHang": {
+      "row_count": 28398,
+      "columns": [
+        "Số_lượng_giao",
+        "Biển_số_xe",
+        "Lượt_giao",
+        "Số_đơn",
+        "Thời_gian_giao",
+        "Hàng_hóa",
+        "Lái_xe",
+        "ĐV_gốc",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoHanNo": {
+      "row_count": 2568,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Kỳ_hạn",
+        "Ngày_phải_trả",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoNhapHang": {
+      "row_count": 1070,
+      "columns": [
+        "Product",
+        "ĐVT",
+        "Số_phiếu",
+        "Ghi_chú",
+        "Nhà_cung_cấp",
+        "Thành_tiền",
+        "Giá_nhập",
+        "Ngày_nhập",
+        "SL_nhập",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "TonKho": {
+      "row_count": 57,
+      "columns": [
+        "Tồn_cuối",
+        "ĐV_gốc",
+        "Tên_sản_phẩm",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_005": {
+    "BanHang_Thang01_2025": {
+      "row_count": 4955,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang01_2026": {
+      "row_count": 4990,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang02_2025": {
+      "row_count": 4310,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang02_2026": {
+      "row_count": 4339,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang03_2025": {
+      "row_count": 4544,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang03_2026": {
+      "row_count": 4740,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang04_2025": {
+      "row_count": 4443,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang04_2026": {
+      "row_count": 4664,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang05_2025": {
+      "row_count": 4841,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang05_2026": {
+      "row_count": 1673,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang06_2025": {
+      "row_count": 4550,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang07_2025": {
+      "row_count": 4846,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang08_2025": {
+      "row_count": 4599,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang09_2025": {
+      "row_count": 4453,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang10_2025": {
+      "row_count": 4693,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang11_2025": {
+      "row_count": 4548,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_Thang12_2025": {
+      "row_count": 4782,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Ngày_đặt_hàng",
+        "Trạng_thái_đơn_hàng",
+        "Tên_khách_hàng",
+        "Tên_sản_phẩm",
+        "Số_lượng_sản_phẩm",
+        "Giá_sản_phẩm",
+        "Tổng_tiền",
+        "Đơn_vị_tính",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "DanhSachQuyDoi": {
+      "row_count": 83,
+      "columns": [
+        "Tên_sản_phẩm",
+        "Đơn_vị_quy_đổi",
+        "Tỉ_lệ_quy_đổi",
+        "Đơn_vị_cơ_bản",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "DanhSachSanPham": {
+      "row_count": 80,
+      "columns": [
+        "Định_mức_tồn_tối_thiểu",
+        "Mã_SKU",
+        "Được_bán_trực_tiếp",
+        "Ghi_chú",
+        "Mẫu_ghi_chú",
+        "Bảo_hành",
+        "Tên_sản_phẩm",
+        "Mã_HH_Liên_quan",
+        "Mô_tả_chi_tiết",
+        "Thương_hiệu",
+        "Tồn_lớn_nhất",
+        "Đơn_vị",
+        "Thuộc_tính",
+        "Mã_vạch_EAN",
+        "Loại_sản_phẩm",
+        "Trọng_lượng",
+        "Vị_trí",
+        "Loại_hàng_hóa",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "DanhSachThuoc": {
+      "row_count": 80,
+      "columns": [
+        "Mã_SKU",
+        "Hoạt_chất",
+        "Thuốc_kê_đơn",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "DonHang_Lo": {
+      "row_count": 77653,
+      "columns": [
+        "Mã_đơn_hàng",
+        "Mã_lô",
+        "Số_lượng",
+        "Số_lượng_trả",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "DonNhapHang": {
+      "row_count": 492,
+      "columns": [
+        "Mã_đơn_nhập",
+        "Ngày_nhập",
+        "Mã_nhà_cung_cấp",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "DonNhapHang_ChiTiet": {
+      "row_count": 3312,
+      "columns": [
+        "Mã_đơn_nhập",
+        "Mã_SKU",
+        "Mã_lô",
+        "Hạn_sử_dụng",
+        "Số_lượng_nhập",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_006": {
+    "chi_nhanh": {
+      "row_count": 1,
+      "columns": [
+        "IDCuaHang",
+        "MaChiNhanh",
+        "TenGoi",
+        "DiaChiLienHe",
+        "NgayKhaiTruong"
+      ]
+    },
+    "nhan_vien": {
+      "row_count": 3,
+      "columns": [
+        "IDCuaHang",
+        "MaNhanVien",
+        "TenGoi",
+        "MaChiNhanh",
+        "ChucVu",
+        "NgayNhanViec",
+        "NgayThoiViec"
+      ]
+    },
+    "khach_hang": {
+      "row_count": 320,
+      "columns": [
+        "IDCuaHang",
+        "MaKhachHang",
+        "TenGoi",
+        "trang_thai_kh",
+        "tong_diem",
+        "diem_hien_tai",
+        "loai_hinh_kh",
+        "cccd",
+        "SoDienThoai",
+        "email",
+        "ghi_chu_kh",
+        "NamNu",
+        "LoaiKhachHang",
+        "cong_ty",
+        "TaoLuc",
+        "ma_so_thue",
+        "DiaChiLienHe",
+        "nguoi_tao"
+      ]
+    },
+    "nha_cung_cap": {
+      "row_count": 5,
+      "columns": [
+        "email",
+        "IDCuaHang",
+        "nhom_ncc",
+        "MaNhaCungCap",
+        "ma_so_thue",
+        "nguoi_tao",
+        "trang_thai_ncc",
+        "TenGoi",
+        "SoDienThoai",
+        "DiaChiLienHe"
+      ]
+    },
+    "san_pham": {
+      "row_count": 80,
+      "columns": [
+        "mo_ta",
+        "ghi_chu_hh",
+        "IDCuaHang",
+        "MaHangHoa",
+        "ma_hh_lien_quan",
+        "thuoc_tinh",
+        "ban_truc_tiep",
+        "mau_ghi_chu",
+        "vi_tri",
+        "trong_luong",
+        "ton_nho_nhat",
+        "TenGoi",
+        "ma_vach_ean",
+        "DanhMuc",
+        "DonViCoSo",
+        "GiaBanLe",
+        "hinh_anh",
+        "GiaVonHang",
+        "ton_lon_nhat",
+        "TyLeThue",
+        "bao_hanh",
+        "thuong_hieu",
+        "loai_hang_hoa",
+        "ConKinhDoanh",
+        "TaoLuc"
+      ]
+    },
+    "don_vi_sp": {
+      "row_count": 83,
+      "columns": [
+        "IDCuaHang",
+        "MaHangHoa",
+        "DonViTinh",
+        "HeSoQuyDoi",
+        "GiaDonVi"
+      ]
+    },
+    "phieu_nhap": {
+      "row_count": 494,
+      "columns": [
+        "IDCuaHang",
+        "MaPhieuNhap",
+        "MaNhaCungCap",
+        "MaChiNhanh",
+        "NgayNhapKho",
+        "TinhTrang",
+        "TongGiaTriNhap",
+        "DienGiai"
+      ]
+    },
+    "chi_tiet_nhap": {
+      "row_count": 3234,
+      "columns": [
+        "IDCuaHang",
+        "MaPhieuNhap",
+        "SoThuTu",
+        "MaHangHoa",
+        "DonViTinh",
+        "SL",
+        "DonGiaNhap",
+        "MaLo",
+        "HanSuDung"
+      ]
+    },
+    "don_hang": {
+      "row_count": 37833,
+      "columns": [
+        "IDCuaHang",
+        "MaHoaDon",
+        "MaChiNhanh",
+        "MaKhachHang",
+        "MaNhanVien",
+        "MaCaLam",
+        "KenhBanHang",
+        "ThoiGianLap",
+        "NgayLap",
+        "TinhTrang",
+        "TongTienHang",
+        "ChietKhau",
+        "PhiVanChuyen",
+        "ThueGTGT",
+        "TongThanhToan",
+        "KhachDaTra",
+        "ConPhaiThu",
+        "PhuongThucTT",
+        "SoHoaDonDienTu",
+        "TinhTrangHDDT",
+        "MaKhuyenMai",
+        "DienGiai"
+      ]
+    },
+    "chi_tiet_don": {
+      "row_count": 72411,
+      "columns": [
+        "IDCuaHang",
+        "MaHoaDon",
+        "SoThuTu",
+        "MaHangHoa",
+        "DonViTinh",
+        "SL",
+        "SLQuyDoi",
+        "GiaDonVi",
+        "ChietKhau",
+        "TriGia",
+        "GiaVonLucBan"
+      ]
+    },
+    "thanh_toan": {
+      "row_count": 37939,
+      "columns": [
+        "IDCuaHang",
+        "MaPhieuThu",
+        "MaHoaDon",
+        "NgayGioThu",
+        "SoTienThu",
+        "PhuongThuc",
+        "DienGiai"
+      ]
+    },
+    "tra_hang": {
+      "row_count": 352,
+      "columns": [
+        "IDCuaHang",
+        "MaPhieuTra",
+        "MaHoaDon",
+        "NgayGioTra",
+        "NguyenNhan",
+        "TienHoanTra",
+        "CachHoanTien"
+      ]
+    },
+    "the_kho": {
+      "row_count": 73901,
+      "columns": [
+        "IDCuaHang",
+        "MaGiaoDichKho",
+        "MaHangHoa",
+        "MaChiNhanh",
+        "NgayGioPhatSinh",
+        "LoaiGiaoDich",
+        "SLQuyDoi",
+        "KieuChungTu",
+        "MaChungTu",
+        "TonCuoi"
+      ]
+    },
+    "lich_su_gia": {
+      "row_count": 120,
+      "columns": [
+        "IDCuaHang",
+        "MaHangHoa",
+        "NgayApDung",
+        "GiaBanLe"
+      ]
+    },
+    "lo_hang": {
+      "row_count": 3234,
+      "columns": [
+        "IDCuaHang",
+        "MaHangHoa",
+        "MaLo",
+        "MaPhieuNhap",
+        "HanSuDung",
+        "SLNhapQuyDoi",
+        "DonGiaNhap"
+      ]
+    },
+    "chi_tiet_don_lo": {
+      "row_count": 72710,
+      "columns": [
+        "IDCuaHang",
+        "MaHoaDon",
+        "SoThuTu",
+        "MaLo",
+        "SLQuyDoi",
+        "SLTraQuyDoi"
+      ]
+    },
+    "thong_tin_thuoc": {
+      "row_count": 80,
+      "columns": [
+        "IDCuaHang",
+        "MaHangHoa",
+        "ThanhPhanChinh",
+        "BanTheoDon"
+      ]
+    }
+  },
+  "dev_007": {
+    "chi_tiet_hoa_don": {
+      "row_count": 120451,
+      "columns": [
+        "Bàn",
+        "Thành_tiền",
+        "Nhóm_khách_hàng",
+        "Mặt_hàng",
+        "Khu_vực",
+        "Nguồn",
+        "Nội_dung",
+        "Giờ_bán",
+        "Giới_tính",
+        "No",
+        "Ngày_giao_dịch",
+        "Tiến_độ",
+        "Trạng_thái_HĐĐT",
+        "Mã_vạch",
+        "Khách_trả",
+        "Họ_tên_khách",
+        "Mã_khách_mua",
+        "Còn_nợ",
+        "Tiền_giảm",
+        "Mã_bill",
+        "Số_khách",
+        "Sluong",
+        "Nhân_viên_bán",
+        "Phone",
+        "Tổng_tiền_hàng",
+        "Giảm_giá_HĐ",
+        "Addr",
+        "Phân_loại",
+        "Số_lượng_lẻ",
+        "Đơn_giá_đ",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "chi_tiet_nhap_hang": {
+      "row_count": 1731,
+      "columns": [
+        "Mã_NCC",
+        "Tổng_tiền_phiếu",
+        "SL_nhập",
+        "Hàng_hóa",
+        "STT",
+        "ĐVT_nhập",
+        "Mã_hàng_bán",
+        "Giá_nhập",
+        "Note",
+        "Ngày_nhập",
+        "Thành_tiền",
+        "Mã_phiếu_nhập",
+        "Trạng_thái_phiếu",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "danh_muc_hang": {
+      "row_count": 61,
+      "columns": [
+        "Tra_cứu_thông_tin_bổ_sung",
+        "Đang_kinh_doanh",
+        "ĐVT",
+        "Giá_vốn",
+        "Hàng_bán",
+        "Nhóm",
+        "Giá",
+        "Tồn_cuối",
+        "Mã_SKU",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_008": {
+    "ChiTietHoaDon_1": {
+      "row_count": 99607,
+      "columns": [
+        "Bill",
+        "Trạng_thái_HĐĐT",
+        "Mã_người_mua",
+        "Bàn",
+        "Đơn_vị_tính",
+        "Phi_ship",
+        "Thành_tiền",
+        "Giảm_đ",
+        "Giờ_bán",
+        "Tổng_tiền_hàng",
+        "Addr",
+        "Giới_tính",
+        "Giảm_giá_HĐ",
+        "Nhóm_hàng",
+        "Khách",
+        "Số_dòng",
+        "Tên_hàng",
+        "Nhóm_khách_hàng",
+        "Số_ĐT",
+        "SL_lẻ",
+        "TT_đơn",
+        "SLg",
+        "Note",
+        "Ngày_xuất",
+        "Nhân_viên_bán",
+        "Tong_tien",
+        "Kênh_bán",
+        "Đơn_giá_đ",
+        "Ma_hang",
+        "Thanh_toán_bằng",
+        "Số_khách",
+        "Khu_vực",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "ChiTietHoaDon_2": {
+      "row_count": 53132,
+      "columns": [
+        "Bill",
+        "Trạng_thái_HĐĐT",
+        "Mã_người_mua",
+        "Bàn",
+        "Đơn_vị_tính",
+        "Phi_ship",
+        "Thành_tiền",
+        "Giảm_đ",
+        "Giờ_bán",
+        "Tổng_tiền_hàng",
+        "Addr",
+        "Giới_tính",
+        "Giảm_giá_HĐ",
+        "Nhóm_hàng",
+        "Khách",
+        "Số_dòng",
+        "Tên_hàng",
+        "Nhóm_khách_hàng",
+        "Số_ĐT",
+        "SL_lẻ",
+        "TT_đơn",
+        "SLg",
+        "Note",
+        "Ngày_xuất",
+        "Nhân_viên_bán",
+        "Tong_tien",
+        "Kênh_bán",
+        "Đơn_giá_đ",
+        "Ma_hang",
+        "Thanh_toán_bằng",
+        "Số_khách",
+        "Khu_vực",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "ChiTietNhapHang": {
+      "row_count": 1836,
+      "columns": [
+        "Giá_nhập",
+        "Mã_NCC",
+        "Trạng_thái_phiếu",
+        "Ngày_nhập",
+        "STT",
+        "Mã_phiếu_nhập",
+        "Tổng_tiền_phiếu",
+        "Lưu_ý",
+        "Tên_mặt_hàng",
+        "Mã_vạch",
+        "Thành_tiền",
+        "SL_nhập",
+        "ĐVT_nhập",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "DanhMucHang": {
+      "row_count": 61,
+      "columns": [
+        "Hàng",
+        "Đang_kinh_doanh",
+        "Mã_sản_phẩm_bán",
+        "DVT",
+        "Tồn_thực",
+        "Loại_hàng",
+        "Giá_vốn",
+        "Giá_hiện_tại",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_009": {
+    "danh_sach_hoa_don": {
+      "row_count": 23338,
+      "columns": [
+        "Ngày_tháng",
+        "Trạng_thái_đơn",
+        "TongTien",
+        "Mã_hóa_đơn",
+        "Nợ",
+        "Đã_thu",
+        "Đối_tác",
+        "Giá_trị_hàng",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_010": {
+    "chi_tiet_don": {
+      "row_count": 45251,
+      "columns": [
+        "Mã_bill",
+        "Cộng",
+        "CK",
+        "SoLuong",
+        "Mã_H_hóa",
+        "SL_quy_đổi",
+        "No",
+        "Đơn_giá_đ",
+        "dvt",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "don_hang": {
+      "row_count": 25702,
+      "columns": [
+        "Kênh_đặt",
+        "Thành_tiền",
+        "Số_CT",
+        "Con_no",
+        "Date",
+        "Phương_thức_TT",
+        "Tiền_giảm",
+        "Phí_vận_chuyển",
+        "Khách_trả",
+        "Mã_thẻ",
+        "Xử_lý",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "khach_hang": {
+      "row_count": 260,
+      "columns": [
+        "Người_tạo",
+        "Ghi_chú_KH",
+        "Khách_lẻ_sỉ",
+        "Loại_khách",
+        "Mã_số_thuế",
+        "Loại_hình_khách",
+        "Mã_khách",
+        "Email",
+        "Tổng_điểm",
+        "Trạng_thái",
+        "Số_CMND_CCCD",
+        "Phone",
+        "Công_ty",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "san_pham": {
+      "row_count": 60,
+      "columns": [
+        "Mô_tả_chi_tiết",
+        "Mẫu_ghi_chú",
+        "Loại_hàng_hóa",
+        "Thương_hiệu",
+        "Đơn_vị_tính",
+        "Ghi_chú",
+        "Bảo_hành",
+        "Nhóm_hàng",
+        "Mã_vạch_EAN",
+        "Hình_ảnh_url1,url2",
+        "ten_hang",
+        "Thuộc_tính",
+        "Trọng_lượng",
+        "Giá_bán",
+        "Mã_vạch",
+        "Được_bán_trực_tiếp",
+        "Mã_HH_Liên_quan",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "thanh_toan": {
+      "row_count": 26246,
+      "columns": [
+        "Loại_TT",
+        "Ngay_thu",
+        "So_tien",
+        "Mã_đơn",
+        "Mã_TT",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_011": {
+    "SoBanHang__Ghi_tắt": {
+      "row_count": 59,
+      "columns": [
+        "Ghi_tắt",
+        "Tên_hàng",
+        "Loại",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoBanHang__Sổ_bán_hàng": {
+      "row_count": 6043,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Thu_máy_cũ",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_012": {
+    "DanhSachTho": {
+      "row_count": 4,
+      "columns": [
+        "Họ_tên",
+        "Ngày_vào_làm",
+        "Hoa_hồng",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoSuaXe__T7_2025": {
+      "row_count": 401,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T8_2025": {
+      "row_count": 450,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T9_2025": {
+      "row_count": 386,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T10_2025": {
+      "row_count": 443,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T11_2025": {
+      "row_count": 435,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T12_2025": {
+      "row_count": 397,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T1_2026": {
+      "row_count": 421,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T2_2026": {
+      "row_count": 470,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T3_2026": {
+      "row_count": 458,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T4_2026": {
+      "row_count": 402,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T5_2026": {
+      "row_count": 454,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T6_2026": {
+      "row_count": 447,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T7_2026": {
+      "row_count": 439,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoSuaXe__T8_2026": {
+      "row_count": 457,
+      "columns": [
+        "Ngày",
+        "Xe",
+        "Làm_gì",
+        "Thợ",
+        "Tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    }
+  },
+  "dev_013": {
+    "BanHang_2025__T05_2025": {
+      "row_count": 2209,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2025__T06_2025": {
+      "row_count": 2212,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2025__T07_2025": {
+      "row_count": 2347,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2025__T08_2025": {
+      "row_count": 2282,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2025__T09_2025": {
+      "row_count": 2069,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2025__T10_2025": {
+      "row_count": 2432,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2025__T11_2025": {
+      "row_count": 2218,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2025__T12_2025": {
+      "row_count": 2270,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2026__T01_2026": {
+      "row_count": 2255,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2026__T02_2026": {
+      "row_count": 2595,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2026__T03_2026": {
+      "row_count": 2341,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2026__T04_2026": {
+      "row_count": 2228,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2026__T05_2026": {
+      "row_count": 2447,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "BanHang_2026__T06_2026": {
+      "row_count": 2248,
+      "columns": [
+        "ĐG",
+        "TT",
+        "SL",
+        "ĐVT",
+        "Tên_hàng",
+        "HĐ",
+        "Ngày",
+        "Khách",
+        "Kênh",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "QuanLy__DanhMuc": {
+      "row_count": 77,
+      "columns": [
+        "Tên_hàng",
+        "Tên_gọi_khác",
+        "Nhóm",
+        "Hãng",
+        "Số_Size",
+        "ĐVT",
+        "Quy_đổi",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "QuanLy__KhachHang": {
+      "row_count": 420,
+      "columns": [
+        "Tên_KH",
+        "SĐT",
+        "Tên_bé",
+        "Ngày_đăng_ký",
+        "Điểm_hiện_có",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "QuanLy__NhapHang": {
+      "row_count": 1503,
+      "columns": [
+        "Ngày",
+        "Số_phiếu",
+        "Nhà_cung_cấp",
+        "Hàng",
+        "SL",
+        "ĐVT",
+        "Đơn_giá",
+        "Thành_tiền",
+        "Ghi_chú",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "QuanLy__KhuyenMai": {
+      "row_count": 10,
+      "columns": [
+        "Chương_trình",
+        "Hàng_áp_dụng",
+        "Từ_ngày",
+        "Đến_ngày",
+        "source_file",
+        "sheet"
+      ]
+    }
+  },
+  "dev_014": {
+    "SoBanHang__Ghi_tắt": {
+      "row_count": 59,
+      "columns": [
+        "Ghi_tắt",
+        "Tên_hàng",
+        "Loại",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoBanHang__T7_2025": {
+      "row_count": 634,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T8_2025": {
+      "row_count": 715,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T9_2025": {
+      "row_count": 622,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T10_2025": {
+      "row_count": 626,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T11_2025": {
+      "row_count": 689,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T12_2025": {
+      "row_count": 680,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T1_2026": {
+      "row_count": 714,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T2_2026": {
+      "row_count": 842,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T3_2026": {
+      "row_count": 633,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T4_2026": {
+      "row_count": 637,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T5_2026": {
+      "row_count": 734,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T6_2026": {
+      "row_count": 649,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T7_2026": {
+      "row_count": 733,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T8_2026": {
+      "row_count": 681,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoBanHang__T9_2026": {
+      "row_count": 693,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "Hàng",
+        "IMEI",
+        "SL",
+        "Giá",
+        "Thành_tiền",
+        "Bớt",
+        "Khách_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet",
+        "sheet_year"
+      ]
+    },
+    "SoNo__Sổ_nợ": {
+      "row_count": 337,
+      "columns": [
+        "Ngày",
+        "Khách",
+        "SĐT",
+        "Nợ",
+        "Đã_trả",
+        "Ngày_trả",
+        "Ghi_chú",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoNo__Trả_góp": {
+      "row_count": 1155,
+      "columns": [
+        "Ngày",
+        "STT",
+        "Khách",
+        "SĐT",
+        "Máy",
+        "Giá",
+        "Trả_trước",
+        "Số_kỳ",
+        "Góp_tháng",
+        "Hạn_góp_ngày",
+        "Ngày_góp",
+        "Đã_góp",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "SoNo__Bảo_hành": {
+      "row_count": 192,
+      "columns": [
+        "Ngày_nhận",
+        "Khách",
+        "SĐT",
+        "Máy",
+        "IMEI",
+        "Ngày_mua",
+        "Lỗi",
+        "Xử_lý",
+        "source_file",
+        "sheet"
+      ]
+    },
+    "ThuMayCu": {
+      "row_count": 300,
+      "columns": [
+        "Ngày",
+        "Khách",
+        "SĐT",
+        "Máy_thu",
+        "Tình_trạng",
+        "IMEI",
+        "Giá_thu",
+        "Trừ_vào_STT_sổ_bán",
+        "source_file",
+        "sheet"
+      ]
+    }
+  }
+}

@@ -108,6 +108,11 @@ DataMate/.chatgpt_profile/
 .chatgpt_edge_profile/
 DataMate/.cache/
 *.duckdb
+*.sqlite
+*.sqlite3
+*.db
+DataMate/databases/
+DataMate/*.zip
 
 # ==========================================
 # IDEs & Code Editors

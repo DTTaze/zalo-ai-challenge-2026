@@ -24,6 +24,10 @@ def test_parse_vietnamese_money_notations():
     assert parse_money_scalar("1,01tr") == 1010000.0
     assert parse_money_scalar("5tr520") == 5520000.0
     assert parse_money_scalar("1tr5") == 1500000.0
+    assert parse_money_scalar("(1.250.000 đ)") == -1250000.0
+    assert parse_money_scalar("VND 1\u202f234\u202f567") == 1234567.0
+    assert parse_money_scalar("−7.000₫") == -7000.0
+    assert parse_money_scalar("1.234.567,89 VND") == 1234567.89
 
 
 def test_parse_vietnamese_dates_and_excel_serials():

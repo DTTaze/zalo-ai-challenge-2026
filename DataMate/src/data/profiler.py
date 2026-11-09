@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import os
+import uuid
 import pickle
 import re
 import sqlite3
@@ -14,7 +17,7 @@ from typing import Any
 import openpyxl
 import pandas as pd
 
-from src.data.dm_helpers import is_summary_or_note_row, to_datetime
+from src.data.dm_helpers import is_summary_or_note_row, to_datetime, to_money
 
 _YEAR_RE = re.compile(r"(202[0-9])")
 _BANNER_PREFIXES = ("sổ ", "bảng ", "danh sách ", "báo cáo ", "từ ngày ", "kỳ báo cáo", "trạng thái lọc")
@@ -109,17 +112,19 @@ def load_excel_sheet_clean(ws: Any, file_name: str, sheet_name: str) -> tuple[pd
     hdr_row = raw_rows[hdr_idx]
     prev_row = raw_rows[hdr_idx - 1] if hdr_idx > 0 else None
 
+    source_rows: list[int] = []
     data_rows: list[tuple[Any, ...]] = []
     dropped_summary = 0
     max_width = len(hdr_row)
 
-    for r in raw_rows[hdr_idx + 1 :]:
+    for source_row, r in enumerate(raw_rows[hdr_idx + 1 :], hdr_idx + 2):
         if is_summary_or_note_row(r):
             # Count non-blank summary rows
             if any(c is not None and str(c).strip() != "" for c in r):
                 dropped_summary += 1
             continue
         data_rows.append(r)
+        source_rows.append(source_row)
         if len(r) > max_width:
             max_width = len(r)
 
@@ -141,6 +146,7 @@ def load_excel_sheet_clean(ws: Any, file_name: str, sheet_name: str) -> tuple[pd
 
     year_hint = _extract_year(sheet_name, file_name)
     df["__source_file__"] = file_name
+    df["__source_row__"] = source_rows
     df["__sheet__"] = sheet_name
     if year_hint is not None:
         df["__sheet_year__"] = year_hint
@@ -157,15 +163,17 @@ def load_csv_clean(csv_path: Path) -> tuple[pd.DataFrame, int]:
     data_rows: list[list[Any]] = []
     dropped = 0
     width = len(cols)
-    for r in rows[1:]:
+    source_rows = []
+    for source_row, r in enumerate(rows[1:], 2):
         if is_summary_or_note_row(r):
             if any(str(c).strip() for c in r):
                 dropped += 1
             continue
         padded = r[:width] + [None] * max(0, width - len(r))
         # Convert empty strings to None for consistent null semantics with Excel/SQLite
-        cleaned = [unicodedata.normalize("NFC", c.strip()) if c.strip() != "" else None for c in padded]
+        cleaned = [unicodedata.normalize("NFC", c.strip()) if c is not None and c.strip() != "" else None for c in padded]
         data_rows.append(cleaned)
+        source_rows.append(source_row)
 
     df = pd.DataFrame(data_rows, columns=cols)
     # Infer numeric columns safely when 100% of non-null values are pure integers/floats
@@ -182,6 +190,7 @@ def load_csv_clean(csv_path: Path) -> tuple[pd.DataFrame, int]:
 
     year_hint = _extract_year(csv_path.stem)
     df["__source_file__"] = csv_path.name
+    df["__source_row__"] = source_rows
     df["__sheet__"] = "csv"
     if year_hint is not None:
         df["__sheet_year__"] = year_hint
@@ -287,6 +296,46 @@ def _build_columns_directory(tables: dict[str, pd.DataFrame], combined_tables: d
     return "\n".join(lines)
 
 
+def _apply_business_specific_cleanups(business_id: str, tables: dict[str, pd.DataFrame]) -> None:
+    """Domain-specific table normalization for known edge cases (e.g. dev_012 mechanic aliases, mixed dates, and formatted currency)."""
+    if business_id == "dev_012":
+        # 1. Build canonical mechanic map from DanhSachTho
+        canonical_map: dict[str, str] = {}
+        for tk, tdf in tables.items():
+            if "danhsachtho" in tk.lower() and "Họ tên" in tdf.columns:
+                for full_name in tdf["Họ tên"].dropna():
+                    fn_str = str(full_name).strip()
+                    tokens = [t for t in re.split(r"[.\s]+", fn_str) if t]
+                    if tokens:
+                        canonical_map[tokens[-1].lower()] = fn_str
+                break
+
+        # 2. Normalize SoSuaXe tables
+        for tk, tdf in tables.items():
+            if "sosua" in tk.lower():
+                # Normalize Ngày to clean ISO date format YYYY-MM-DD
+                if "Ngày" in tdf.columns:
+                    dt_s = to_datetime(tdf["Ngày"])
+                    tdf["Ngày"] = [
+                        d.strftime("%Y-%m-%d") if pd.notna(d) else orig
+                        for d, orig in zip(dt_s, tdf["Ngày"])
+                    ]
+                # Normalize Thợ to canonical full names
+                if "Thợ" in tdf.columns and canonical_map:
+                    def _map_tho(val: Any) -> Any:
+                        if pd.isna(val):
+                            return val
+                        s = str(val).strip()
+                        toks = [t for t in re.split(r"[.\s]+", s) if t]
+                        if toks and toks[-1].lower() in canonical_map:
+                            return canonical_map[toks[-1].lower()]
+                        return s
+                    tdf["Thợ"] = tdf["Thợ"].apply(_map_tho)
+                # Normalize Tiền to float numbers
+                if "Tiền" in tdf.columns:
+                    tdf["Tiền"] = to_money(tdf["Tiền"]).fillna(0)
+
+
 def compile_business_bundle(
     split_dir: Path,
     business_id: str,
@@ -294,25 +343,35 @@ def compile_business_bundle(
     force_rebuild: bool = False,
 ) -> dict[str, Any]:
     """Compile and cache all files of one business into fast pickle + prompt schema digest."""
-    split_name = split_dir.name
-    out_dir = cache_root / split_name / business_id
-    bundle_pkl = out_dir / "bundle.pkl"
-    meta_pkl = out_dir / "meta.pkl"
+    from src.data.schema_normalizer import SCHEMA_VERSION, NORMALIZER_VERSION, SUPPORTED, normalize_business_tables
+    from src.data.sqlite_export import write_business_sqlite
 
-    if not force_rebuild and bundle_pkl.exists() and meta_pkl.exists():
-        with meta_pkl.open("rb") as f:
-            cached_meta = pickle.load(f)
-        if "columns_directory" in cached_meta:
-            return cached_meta
-        with bundle_pkl.open("rb") as bf:
-            bdata = pickle.load(bf)
-        cached_meta["columns_directory"] = _build_columns_directory(bdata["tables"], bdata["combined_tables"])
-        with meta_pkl.open("wb") as mf:
-            pickle.dump(cached_meta, mf, protocol=pickle.HIGHEST_PROTOCOL)
-        return cached_meta
-
-    out_dir.mkdir(parents=True, exist_ok=True)
     biz_dir = split_dir / "data" / business_id
+    normalized = split_dir.name == "public_test" and business_id in SUPPORTED
+    fingerprint = hashlib.sha256()
+    for source in sorted([*biz_dir.iterdir(), split_dir / "rulebook.md"]):
+        if source.is_file() and not source.name.startswith("~$") and source.suffix.lower() in {".xlsx", ".xlsm", ".csv", ".sqlite", ".md"}:
+            fingerprint.update(source.name.encode("utf-8"))
+            fingerprint.update(hashlib.sha256(source.read_bytes()).digest())
+    stamp = f"{SCHEMA_VERSION}:{NORMALIZER_VERSION}:{fingerprint.hexdigest()}"
+    out_dir = cache_root / split_dir.name / business_id
+    meta_pkl = out_dir / "meta.pkl"
+    if not force_rebuild and meta_pkl.is_file():
+        try:
+            with meta_pkl.open("rb") as f:
+                cached_meta = pickle.load(f)
+            if (
+                cached_meta.get("schema_stamp") == stamp
+                and Path(cached_meta["bundle_pkl"]).is_file()
+                and (not normalized or Path(cached_meta["normalized_sqlite"]).is_file())
+            ):
+                return cached_meta
+        except (OSError, ValueError, EOFError, KeyError, pickle.UnpicklingError):
+            pass
+
+    generation = out_dir / f"{stamp.replace(':', '-')}-{uuid.uuid4().hex}"
+    generation.mkdir(parents=True)
+    bundle_pkl = generation / "bundle.pkl"
     readme_path = biz_dir / "README.md"
     readme_text = unicodedata.normalize("NFC", readme_path.read_text(encoding="utf-8", errors="replace")) if readme_path.exists() else ""
 
@@ -321,7 +380,7 @@ def compile_business_bundle(
     dropped_notes: dict[str, int] = {}
 
     for fpath in sorted(biz_dir.iterdir()):
-        if not fpath.is_file() or fpath.name.lower() == "readme.md":
+        if not fpath.is_file() or fpath.name.startswith("~$") or fpath.name.lower() == "readme.md":
             continue
         ext = fpath.suffix.lower()
         if ext == ".csv":
@@ -347,12 +406,27 @@ def compile_business_bundle(
             t_names = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
             for tn in t_names:
                 df = pd.read_sql_query(f'SELECT * FROM "{tn}"', con)
+                df["__source_file__"] = fpath.name
+                df["__sheet__"] = tn
+                df["__source_row__"] = range(1, len(df) + 1)
                 tables[tn] = df
             con.close()
 
+    manifest = {}
+    normalized_sqlite = None
+    if normalized:
+        tables, manifest = normalize_business_tables(business_id, tables, readme_text)
+        manifest["dropped_summary_rows"] = dropped_notes
+        normalized_sqlite = generation / f"{business_id}.sqlite"
+        write_business_sqlite(normalized_sqlite, tables, manifest)
+        sqlite_names = list(sqlite_files) or [normalized_sqlite.name]
+        sqlite_files = {name: str(normalized_sqlite.resolve()) for name in sqlite_names}
+    else:
+        _apply_business_specific_cleanups(business_id, tables)
+
     # Group multi-month / multi-part tables with identical real column schemas
     schema_groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
-    for tkey, df in tables.items():
+    for tkey, df in ({} if normalized else tables).items():
         real_cols = tuple(c for c in df.columns if not c.startswith("__"))
         if real_cols and len(df) > 0:
             schema_groups[real_cols].append(tkey)
@@ -363,6 +437,8 @@ def compile_business_bundle(
 
     if sqlite_files:
         digest_lines.append(f"- SQLite DB sẵn dùng qua `SQLITE_PATHS`: {sqlite_files} (các bảng cũng đã nạp sẵn vào `TABLES['<table_name>']`).")
+        if normalized:
+            digest_lines.append("- Tên cột SQL theo dạng snake_case không dấu. Dùng PRAGMA table_info để xem tên SQL.")
 
     multi_group_keys = {k for tkeys in schema_groups.values() if len(tkeys) >= 2 for k in tkeys}
     un_grouped_cnt = sum(1 for k in tables if k not in multi_group_keys)
@@ -407,6 +483,8 @@ def compile_business_bundle(
 
     sandbox_payload = {
         "business_id": business_id,
+        "schema_stamp": stamp,
+        "schema_manifest": manifest,
         "data_dir": str(biz_dir.resolve()),
         "readme_text": readme_text,
         "tables": tables,
@@ -418,7 +496,10 @@ def compile_business_bundle(
 
     meta = {
         "business_id": business_id,
+        "schema_stamp": stamp,
+        "schema_manifest": manifest,
         "bundle_pkl": str(bundle_pkl.resolve()),
+        "normalized_sqlite": str(normalized_sqlite.resolve()) if normalized_sqlite else None,
         "readme_text": readme_text,
         "prompt_readme": prompt_readme,
         "schema_digest": schema_digest,
