@@ -684,7 +684,7 @@ print(f"PyTorch: {torch.__version__} | GPU: {gpu_name} ({total_vram:.2f} GiB) | 
     SUBMISSION_DRIVE.parent.mkdir(parents=True, exist_ok=True)
     
     MAX_REACT_STEPS = 6      # Tối đa 6 bước tương tác cho mỗi mẫu
-    MAX_NEW_TOKENS = 128     # Đủ cho 1 lệnh gọi JSON đơn lẻ
+    MAX_NEW_TOKENS = 256     # Đủ cho 1 lệnh gọi JSON đơn lẻ kèm arguments
     TORCH_DTYPE = torch.bfloat16 if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else torch.float16
 
 cfg = Config()
@@ -806,14 +806,17 @@ def sanitize_arguments(arguments: dict) -> dict:
 
 def parse_step_output(text: str) -> dict:
     text = text.strip()
-    match = re.search(r"\\{.*?\\}", text, re.DOTALL)
-    if match:
-        try:
-            parsed = json.loads(match.group(0))
-            if isinstance(parsed, dict):
-                return parsed
-        except Exception:
-            pass
+    decoder = json.JSONDecoder()
+    for idx, ch in enumerate(text):
+        if ch in ("{", "["):
+            try:
+                parsed, _ = decoder.raw_decode(text[idx:])
+                if isinstance(parsed, list):
+                    return parsed[0] if (parsed and isinstance(parsed[0], dict)) else {"finish": True}
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception:
+                continue
     if "finish" in text.lower():
         return {"finish": True}
     return {"finish": True}
@@ -882,11 +885,11 @@ print("Prompt ReAct & Bộ phân tích JSON đã sẵn sàng.")
         
         del inputs, outputs
         
-        # Nếu model quyết định kết thúc
-        if parsed.get("finish") is True or "tool" not in parsed:
+        tool_name = parsed.get("tool") or parsed.get("name") or ""
+        # Nếu model quyết định kết thúc hoặc không có tên tool hợp lệ
+        if parsed.get("finish") is True or not tool_name:
             break
             
-        tool_name = parsed.get("tool", "")
         tool_args = sanitize_arguments(parsed.get("arguments", {}))
         
         # Tiền kiểm tra Schema Zero-Cost
@@ -1094,7 +1097,7 @@ print(f"GPU: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'C
     SUBMISSION_FILE = Path("/kaggle/working/submission_react.jsonl")
     
     MAX_REACT_STEPS = 6
-    MAX_NEW_TOKENS = 128
+    MAX_NEW_TOKENS = 256
     TORCH_DTYPE = torch.float16
 
 cfg = Config()
@@ -1138,12 +1141,20 @@ def sanitize_arguments(arguments: dict) -> dict:
     return cleaned
 
 def parse_step_output(text: str) -> dict:
-    match = re.search(r"\\{.*?\\}", text.strip(), re.DOTALL)
-    if match:
-        try:
-            parsed = json.loads(match.group(0))
-            if isinstance(parsed, dict): return parsed
-        except Exception: pass
+    text = text.strip()
+    decoder = json.JSONDecoder()
+    for idx, ch in enumerate(text):
+        if ch in ("{", "["):
+            try:
+                parsed, _ = decoder.raw_decode(text[idx:])
+                if isinstance(parsed, list):
+                    return parsed[0] if (parsed and isinstance(parsed[0], dict)) else {"finish": True}
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception:
+                continue
+    if "finish" in text.lower():
+        return {"finish": True}
     return {"finish": True}
 
 print("Bộ xử lý ReAct sẵn sàng.")
@@ -1201,10 +1212,10 @@ print("Bộ xử lý ReAct sẵn sàng.")
         
         del inputs, outputs
         
-        if parsed.get("finish") is True or "tool" not in parsed:
+        t_name = parsed.get("tool") or parsed.get("name") or ""
+        if parsed.get("finish") is True or not t_name:
             break
             
-        t_name = parsed.get("tool", "")
         t_args = sanitize_arguments(parsed.get("arguments", {}))
         
         val = env.validate(t_name, t_args)
