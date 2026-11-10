@@ -12,6 +12,7 @@ import pandas as pd
 from src.data.dm_helpers import parse_datetime_scalar, to_money, to_qty
 from src.data.money_columns import normalize_money_columns
 from src.data.order_status import order_status
+from src.data.payment_method import payment_method
 from src.data.schema_columns import project_columns, prune_empty_columns
 
 SCHEMA_VERSION = 7
@@ -122,25 +123,6 @@ def group_rows(frame: pd.DataFrame, anchor: pd.Series, attributes: str) -> pd.Da
         if col:
             result[col] = frame[col].groupby(group).ffill().where(group.ne(0), frame[col])
     return result
-
-
-def payment_method(value: Any) -> str | None:
-    s = folded(value)
-    if not s:
-        return None
-    if "cod" in s:
-        return "COD"
-    if re.search(r"ghi no|debt|credit|tra gop|mua chiu|^no$", s):
-        return "Ghi nợ"
-    if re.search(r"chuyen khoan|transfer|^ck$", s):
-        return "Chuyển khoản"
-    if re.search(r"tien mat|cash|^tm$", s):
-        return "Tiền mặt"
-    if re.search(r"ewallet|vi dien tu|momo|zalopay", s):
-        return "Ví điện tử"
-    if re.search(r"card|^the$", s):
-        return "Thẻ"
-    return None
 
 
 def annotate_orders(frame: pd.DataFrame, order: str, status: str, *, returned: set[str] | None = None) -> None:

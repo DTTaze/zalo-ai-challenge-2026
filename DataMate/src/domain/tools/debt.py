@@ -10,6 +10,7 @@ import pandas as pd
 from src.data.data_store import BusinessStore
 from src.data.dm_helpers import parse_datetime_scalar, to_datetime
 from src.data.order_status import order_status
+from src.data.payment_method import payment_method
 from src.domain.period_tools import resolve_period
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
@@ -200,8 +201,7 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
 
         # Exclude COD and marketplace orders for cumulative outstanding debt per Rulebook §4
         if method_col and method_col in df_orders.columns:
-            m_fold = _fold_series(df_orders[method_col])
-            df_orders = df_orders[~m_fold.str.contains(r"\bcod\b|thu ho", regex=True, na=False)]
+            df_orders = df_orders[df_orders[method_col].map(payment_method).ne("COD")]
 
         channel_col = args.get("channel_col")
         if not channel_col:
@@ -386,10 +386,6 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         }
 
     # Period flow modes: both, debt_added, repayment
-    if method_col and method_col in df_orders.columns:
-        debt_vals = [_fold_text_scalar(x) for x in args.get("debt_method_values", ["ghi nợ", "ghi no", "debt", "nợ", "no", "công nợ", "cong no"])]
-        df_orders = df_orders[_fold_series(df_orders[method_col]).isin(debt_vals)]
-
     customer_filter = args.get("customer_filter")
     if customer_filter:
         cust_filter_fold = _fold_text_scalar(customer_filter)
@@ -416,12 +412,34 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             else:
                 df_orders = df_orders[c_fold.str.contains(cust_filter_fold, regex=False, na=False)]
 
+    unresolved_methods = df_orders.iloc[0:0]
+    if method_col and method_col in df_orders.columns:
+        if "debt_method_values" in args:
+            debt_vals = [_fold_text_scalar(x) for x in args["debt_method_values"]]
+            df_orders = df_orders[_fold_series(df_orders[method_col]).isin(debt_vals)]
+        else:
+            classified_methods = df_orders[method_col].map(payment_method)
+            unresolved_methods = df_orders.loc[classified_methods.isna()]
+            df_orders = df_orders.loc[classified_methods.eq("Ghi nợ")]
+
     period = args.get("period")
     if not period or not isinstance(period, dict):
         raise ToolPlanError("debt_flow requires a period object")
     window = resolve_period(period)
     start_dt = pd.Timestamp(window["from"]).normalize()
     end_dt = pd.Timestamp(window["to"]).normalize()
+
+    if not unresolved_methods.empty:
+        paying_ids = set(df_payments.loc[
+            df_payments["__dm_pay_dt__"].between(start_dt, end_dt), payment_order_id_col
+        ])
+        relevant_unknown = unresolved_methods.loc[
+            unresolved_methods["__dm_order_dt__"].between(start_dt, end_dt)
+            | unresolved_methods[order_id_col].isin(paying_ids)
+        ]
+        unresolved = unanswerable_rows(relevant_unknown, "unresolved_payment_method")
+        if unresolved:
+            return unresolved
 
     undated_orders = df_orders[df_orders["__dm_order_dt__"].isna()]
     if mode == "repayment":
