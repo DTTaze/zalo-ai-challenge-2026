@@ -16,8 +16,9 @@ if str(ROOT_DIR) not in sys.path:
 import openpyxl
 import pandas as pd
 
-from src.data.dm_helpers import to_datetime, to_money, to_date_str
-from src.data.profiler import _apply_business_specific_cleanups, load_csv_clean, load_excel_sheet_clean
+from src.data.dm_helpers import to_datetime
+from src.data.ingestion.sqlite_reader import load_sqlite_tables
+from src.data.profiler import _normalize_workshop_tables, load_csv_clean, load_excel_sheet_clean
 
 
 def sanitize_table_name(name: str) -> str:
@@ -77,15 +78,10 @@ def export_all(data_dir: Path | None = None, out_dir: Path | None = None):
                     tables[tkey] = df
                 wb.close()
             elif ext == ".sqlite":
-                con = sqlite3.connect(fpath)
-                t_names = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
-                for tn in t_names:
-                    df = pd.read_sql_query(f'SELECT * FROM "{tn}"', con)
+                for tn, df in load_sqlite_tables(fpath):
                     tables[tn] = df
-                con.close()
 
-        # Apply specific cleanups (like dev_012 mechanic aliases & dates)
-        _apply_business_specific_cleanups(biz_id, tables)
+        _normalize_workshop_tables(tables)
 
         # Export each table
         for tkey, df in tables.items():

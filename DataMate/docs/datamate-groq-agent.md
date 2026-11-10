@@ -1,6 +1,6 @@
 # DataMate Agent — Implementation Notes
 
-> The original Groq implementation remains available with `--backend groq`. The default local workflow now uses ChatGPT Web through a visible Playwright Chromium session (`DATAMATE_LLM_BACKEND=chatgpt_web`). A Plus web session is not usable from a headless competition container; that deployment needs an allowed API backend.
+> Historical implementation notes. The current architecture and validation status are in [pipeline_architecture.md](pipeline_architecture.md) and [datamate-code-refactor-plan.md](datamate-code-refactor-plan.md). `--backend groq --agent-mode code` selects the original Python agent; `--agent-mode tools` selects the tool-first agent. The default local workflow uses ChatGPT Web through a visible Playwright Chromium session (`DATAMATE_LLM_BACKEND=chatgpt_web`). A Plus web session is not usable from a headless competition container; that deployment needs an allowed offline backend.
 
 ## Overview
 Build a high-accuracy **DataMate Tabular QA Agent** for **Zalo AI Challenge 2026**. The default local workflow uses ChatGPT Web via a signed-in browser session; Groq API multi-key routing remains an optional backend. The system reads messy Vietnamese business spreadsheets/databases (`.csv`, `.xlsx`, `.sqlite`), `<split>/rulebook.md`, and `<split>/calendar.csv`, executes multi-step Python verification in a UTF-8 sandbox, optimizes directly for **Penalized Accuracy ($\text{PA}$: $+1$ correct, $0$ abstain, $-1$ wrong)**, writes per-question execution traces (`logs/<id>.json`), and produces `submission.jsonl`.

@@ -1,0 +1,50 @@
+"""Tool decision prompt and guided JSON contract generated from the tool registry."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from src.domain.tools.registry import TOOL_REGISTRY, tool_names
+
+
+def build_tool_guide() -> str:
+    names = "|".join(tool_names())
+    lines = [
+        "Bạn lập kế hoạch truy vấn dữ liệu DataMate. Trả đúng một đối tượng JSON:",
+        f'- {{"mode":"tool","tool":"{names}","args":{{...}}}}',
+        '- {"mode":"final","type":"number|percent|string|date|boolean|list|table|unanswerable|abstain","answer":...}',
+        '- {"mode":"python","reason":"tool hiện có không biểu diễn được phép tính"}',
+        "",
+        "Cấu trúc args các tool chính:",
+    ]
+    for spec in TOOL_REGISTRY.values():
+        example = f" {spec.example}" if spec.example else ""
+        lines.append(f"- `{spec.name}`: {spec.description}{example}")
+    lines.extend((
+        "",
+        "Quy tắc bắt buộc:",
+        "1. BÁN CHẠY NHẤT / BÁN NHIỀU NHẤT (Rulebook §3): Xếp theo SỐ LƯỢNG (cột 'Quy ra ĐV lẻ', 'so_luong', 'Số lượng sản phẩm'), TUYỆT ĐỐI KHÔNG xếp theo Doanh thu / Thành tiền trừ khi hỏi rõ 'doanh thu cao nhất'.",
+        "2. BẢNG CÔNG NỢ / TOP KHÁCH NỢ: Cột 1 LUÔN LẤY TÊN KHÁCH HÀNG (từ cột Tên/Đối tác/Bên mua), chỉ dùng mã khách nếu hoàn toàn không có cột tên.",
+        "3. ĐƠN GIÁ BÌNH QUÂN / GIÁ NHẬP BÌNH QUÂN: Lấy tổng tiền chia tổng số lượng, không lấy sum(Thành tiền).",
+        "4. Chỉ dùng tên bảng/cột có trong danh mục. Không bịa đặt.",
+        "5. Sau kết quả tool: nếu đủ dữ liệu trả mode=final; nếu thiếu bằng chứng gọi tool khác hoặc mode=python.",
+    ))
+    return "\n".join(lines)
+
+
+def decision_json_schema() -> dict[str, Any]:
+    """Guided decoding contract; per-tool args remain validated by handlers."""
+    return {
+        "type": "object",
+        "properties": {
+            "mode": {"type": "string", "enum": ["tool", "final", "python"]},
+            "tool": {"type": "string", "enum": tool_names()},
+            "args": {"type": "object"},
+            "type": {"type": "string", "enum": [
+                "number", "percent", "string", "date", "boolean", "list", "table", "unanswerable", "abstain",
+            ]},
+            "answer": {},
+            "reason": {"type": "string"},
+        },
+        "required": ["mode"],
+    }

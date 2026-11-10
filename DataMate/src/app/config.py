@@ -54,6 +54,9 @@ class DataMateConfig:
     temperature: float = 0.0
     seed: int = 42
     max_turns: int = 5
+    max_question_steps: int = 6
+    max_model_calls: int = 8
+    question_timeout_sec: float = 900.0
     sandbox_timeout_sec: int = 60
     request_timeout_sec: float = 90.0
     worker_cooldown_sec: float = 90.0
@@ -88,6 +91,9 @@ class DataMateConfig:
             temperature=float(_get("DATAMATE_TEMPERATURE", "0.0")),
             seed=int(_get("DATAMATE_SEED", "42")),
             max_turns=int(_get("DATAMATE_MAX_TURNS", "5")),
+            max_question_steps=int(_get("DATAMATE_MAX_QUESTION_STEPS", "6")),
+            max_model_calls=int(_get("DATAMATE_MAX_MODEL_CALLS", "8")),
+            question_timeout_sec=float(_get("DATAMATE_QUESTION_TIMEOUT", "900")),
             sandbox_timeout_sec=int(_get("DATAMATE_SANDBOX_TIMEOUT", "60")),
             request_timeout_sec=float(_get("DATAMATE_REQUEST_TIMEOUT", "180.0")),
             worker_cooldown_sec=float(_get("DATAMATE_WORKER_COOLDOWN_SEC", default_cooldown)),

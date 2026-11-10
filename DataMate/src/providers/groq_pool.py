@@ -92,6 +92,8 @@ class GroqAllKeysExhaustedError(RuntimeError):
 class GroqKeyPool:
     """Thread/coroutine-safe pool that rotates across GROQ_API_KEY entries intelligently."""
 
+    supports_guided_json = False
+
     def __init__(
         self,
         api_keys: list[str],

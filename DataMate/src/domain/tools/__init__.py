@@ -1,0 +1,1 @@
+"""Validated query tool handlers."""
