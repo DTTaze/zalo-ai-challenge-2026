@@ -1,6 +1,8 @@
 import json
 
-from src.data.dataset import DatasetSplit, RunSelection, pending_questions, select_stratified_questions
+import pytest
+
+from src.data.dataset import DatasetSplit, RunSelection, load_question_ids, pending_questions, select_stratified_questions
 
 
 def test_dataset_load_filter_and_pending(tmp_path):
@@ -22,6 +24,9 @@ def test_dataset_load_filter_and_pending(tmp_path):
     )
 
     dataset = DatasetSplit.load(tmp_path)
+    input_only = DatasetSplit.load(tmp_path, load_references=False)
+    assert input_only.references == {}
+    assert input_only.load_reference_map()["q1"]["answer"] == 1
     selected = dataset.select(RunSelection(business_id="a", question_ids={"q1", "q3"}))
     assert [question["id"] for question in selected] == ["q1", "q3"]
     pending = pending_questions(
@@ -30,6 +35,21 @@ def test_dataset_load_filter_and_pending(tmp_path):
         retry_abstain=True,
     )
     assert [question["id"] for question in pending] == ["q3"]
+    with pytest.raises(ValueError, match="Unknown question IDs"):
+        dataset.select(RunSelection(question_ids={"missing"}))
+
+
+def test_load_question_ids_supports_txt_json_and_jsonl(tmp_path):
+    path = tmp_path / "ids.txt"
+    path.write_text("q1\nq2\n", encoding="utf-8")
+    assert load_question_ids(path) == {"q1", "q2"}
+    path.write_text('[{"id":"q1"},{"id":"q2"}]', encoding="utf-8")
+    assert load_question_ids(path) == {"q1", "q2"}
+    path.write_text('{"id":"q1"}\n{"id":"q2"}\n', encoding="utf-8")
+    assert load_question_ids(path) == {"q1", "q2"}
+    path.write_text("q1\nq1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate"):
+        load_question_ids(path)
 
 
 def test_stratified_selection_is_stable_and_covers_types():

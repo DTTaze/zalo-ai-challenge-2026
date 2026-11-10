@@ -11,7 +11,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from src.app.backends import BackendFactory, DefaultBackendFactory
+from src.agents.question_budget import BudgetedClient, QuestionBudget, QuestionBudgetExceeded
+from src.app.backends import BackendFactory, CountingClient, DefaultBackendFactory
 from src.app.checkpoints import JsonlCheckpointStore
 from src.app.config import DataMateConfig
 from src.providers.chatgpt_web import ChatGPTWebBlockedError, ChatGPTWebUnavailableError
@@ -54,8 +55,10 @@ class BatchPipeline:
         fill_missing_abstain: bool = False,
     ) -> dict[str, Any]:
         """Execute DataMate agent across a split with checkpoint resume and per-question trace logs."""
+        if config.max_question_steps < 1 or config.max_model_calls < 1 or config.question_timeout_sec <= 0:
+            raise ValueError("Question budget limits must be positive")
         t_start = time.perf_counter()
-        dataset = DatasetSplit.load(split_dir)
+        dataset = DatasetSplit.load(split_dir, load_references=stratified)
         target_questions = dataset.select(RunSelection(
             limit=limit,
             stratified=stratified,
@@ -63,7 +66,6 @@ class BatchPipeline:
             question_ids=question_ids,
             seed=config.seed,
         ))
-        refs_by_id = dataset.references
 
         checkpoint = self.checkpoint_factory(output_jsonl, logs_dir)
         existing_preds = checkpoint.load(resume=resume)
@@ -103,6 +105,7 @@ class BatchPipeline:
         canary_ready = asyncio.Event()
         provider_error: Exception | None = None
         transient_retries: dict[str, int] = defaultdict(int)
+        question_budgets: dict[str, QuestionBudget] = {}
 
         print(
             f"[Pipeline] Target={len(target_questions)} | Already cached={len(target_questions) - total_pending} | "
@@ -130,13 +133,20 @@ class BatchPipeline:
                     return
 
                 try:
+                    budget = question_budgets.get(q_item["id"])
+                    if budget is None:
+                        budget = QuestionBudget(
+                            config.max_question_steps, config.max_model_calls, config.question_timeout_sec,
+                        )
+                        question_budgets[q_item["id"]] = budget
+                    counted_client = CountingClient(llm_client)
                     pred, trace_log = await runtime.solver(
                         q_item,
                         biz_meta=biz_metas[q_item["business_id"]],
                         rulebook=rulebook,
                         calendar=calendar,
                         calendar_csv_path=str(dataset.calendar_path.resolve()),
-                        llm_client=llm_client,
+                        llm_client=BudgetedClient(counted_client, budget),
                         config=config,
                         trace_path=logs_dir / f"{q_item['id']}.json",
                     )
@@ -145,6 +155,15 @@ class BatchPipeline:
                     stop_event.set()
                     queue.task_done()
                     return
+                except QuestionBudgetExceeded as exc:
+                    logger.info("Question %s exhausted its budget: %s", q_item["id"], exc)
+                    pred = {"id": q_item["id"], "type": "abstain"}
+                    trace_log = {
+                        "id": q_item["id"], "final_answer": pred,
+                        "elapsed_time": budget.summary()["elapsed_sec"],
+                        "status": "abstained_on_budget", "error": str(exc),
+                        "execution_trace": [],
+                    }
                 except Exception as exc:
                     if config.llm_backend == "chatgpt_web":
                         partial = checkpoint.read_trace(q_item["id"])
@@ -177,6 +196,9 @@ class BatchPipeline:
                         "execution_trace": [],
                     }
 
+                trace_log["model_calls"] = budget.model_calls
+                trace_log["question_budget"] = budget.summary()
+
                 async with write_lock:
                     existing_preds[q_item["id"]] = pred
                     completed_now += 1
@@ -184,7 +206,6 @@ class BatchPipeline:
 
                     print(format_prediction_progress(
                         completed_now, total_pending, q_item, pred, trace_log,
-                        refs_by_id.get(q_item["id"]),
                     ), flush=True)
                     if config.llm_backend == "chatgpt_web" and worker_id == 0 and not canary_ready.is_set():
                         print("[Pipeline] Canary dataset question succeeded; releasing remaining workers.", flush=True)
@@ -235,6 +256,7 @@ class BatchPipeline:
             "key_stats": key_stats,
         }
 
+        refs_by_id = dataset.references or dataset.load_reference_map()
         if refs_by_id:
             target_refs = [refs_by_id[q["id"]] for q in target_questions if q["id"] in refs_by_id]
             eval_summary = evaluation_summary(existing_preds, target_refs)

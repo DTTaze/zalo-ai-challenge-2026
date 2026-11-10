@@ -121,14 +121,38 @@ TABLE_NAMES = {
     ("dev_014", "TraGop"): {"Giá": "gia_mua", "Góp/tháng": "tien_gop_hang_thang"},
 }
 
+BUSINESSES_WITH_CUSTOMER_CODES = frozenset({"dev_003", "dev_006", "dev_007", "dev_008", "dev_010"})
 
-def sqlite_column_map(business: str, table: str, columns: Iterable[str]) -> dict[str, str]:
+
+def sqlite_column_map(
+    business: str, table: str, columns: Iterable[str], *, primary_key: str | None = None,
+) -> dict[str, str]:
+    columns = tuple(columns)
     overrides = TABLE_NAMES.get((business, table), {})
+    normalized_customer = {"Định danh khách", "Tên khách chuẩn"}.issubset(columns)
+    coded_customer = business in BUSINESSES_WITH_CUSTOMER_CODES
     mapping = {}
     used = {}
     for column in columns:
         snake = _snake(column)
         name = overrides.get(column, ALIASES.get(snake, snake))
+        if column == "Mã dòng chuẩn" and primary_key and column != primary_key:
+            continue
+        if normalized_customer:
+            if column == "Tên khách chuẩn":
+                name = "ten_khach_hang"
+            elif column == "Định danh khách":
+                if not coded_customer:
+                    continue
+                name = "ma_khach_hang"
+            elif column == "Là khách lẻ" or name == "ten_khach_hang":
+                continue
+        if column == "Khóa đơn":
+            name = "id_don_hang"
+        elif column == "Trạng thái chuẩn":
+            name = "trang_thai_don_hang"
+        elif name == "trang_thai_don_hang" and "Trạng thái chuẩn" in columns:
+            name = "trang_thai_don_hang_nguon"
         if not name or name[0].isdigit():
             raise ValueError(f"Invalid SQLite column name: {business}/{table}/{column}")
         if name in used:

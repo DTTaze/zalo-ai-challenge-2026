@@ -19,6 +19,11 @@ from src.data.schema_normalizer import SALES, SUPPORTED
 from src.data.sqlite_columns import sqlite_column_map
 
 _TRACE_COLUMNS = {"Mã dòng chuẩn", "Nguồn file", "Nguồn sheet", "Dòng nguồn", "Năm nguồn"}
+_CUSTOMER_CATALOG_NAMES = {
+    "dev_003": ("KhachHang", "Khách hàng mua"),
+    "dev_006": ("khach_hang", "TenGoi"),
+    "dev_010": ("khach_hang", "Khách lẻ/sỉ"),
+}
 _ORDER_REFERENCES = {
     ("dev_003", "PhieuThu"): "Ma don",
     ("dev_004", "SoGiaoHang"): "Số đơn",
@@ -111,6 +116,14 @@ def build_business_mapping(
     source_ids = {key: f"s{i:03}" for i, key in enumerate(sources, 1)}
     sales = SALES.get(business.removeprefix("dev_"))
     orders_table, order_header = (sales[1], sales[2]) if sales else ("don_hang", "MaHoaDon" if business == "dev_006" else "Số CT")
+    customer_catalog_refs = []
+    if business in _CUSTOMER_CATALOG_NAMES:
+        catalog, heading = _CUSTOMER_CATALOG_NAMES[business]
+        customer_catalog_refs = [
+            {"source": source_ids[key], **sources[key]["headers"][heading]}
+            for key in sorted(_row_sources(tables[catalog]))
+            if heading in sources[key]["headers"]
+        ]
     out = {
         "database": db_path.name,
         "sources": {source_ids[key]: {k: v for k, v in value.items() if k != "headers"} for key, value in sources.items()},
@@ -127,21 +140,31 @@ def build_business_mapping(
             raise ValueError(f"{business}: SQLite tables differ from the normalized bundle")
         for table in sorted(tables):
             frame = tables[table]
-            names = sqlite_column_map(business, table, frame.columns)
+            names = sqlite_column_map(business, table, frame.columns, primary_key=table_manifest[table]["primary_key"])
             physical = [row[1] for row in con.execute(f"PRAGMA table_info({_quote(prefix + table)})")]
             if physical != list(names.values()):
                 raise ValueError(f"{business}/{table}: SQLite columns differ from the normalized bundle")
             aliases = defaultdict(list)
+            lineage = {item["column"]: item for item in table_manifest[table].get("column_mapping", [])}
             for original, logical in table_manifest[table].get("column_aliases", {}).items():
                 if not original.startswith("__"):
                     aliases[logical].append(original)
+            source_table = orders_table if table == "DonHang_Chuan" and orders_table in tables else table
+            if source_table != table:
+                aliases["Định danh khách"].extend(
+                    original for original, logical in table_manifest[source_table].get("column_aliases", {}).items()
+                    if logical == "Định danh khách" and not original.startswith("__")
+                )
+            if "Tên khách chuẩn" in names:
+                aliases["Tên khách chuẩn"].extend(
+                    column for column in tables[source_table]
+                    if sqlite_column_map(business, source_table, [column]).get(column) == "ten_khach_hang"
+                )
             if table in {orders_table, "DonHang_Chuan"}:
                 aliases["Khóa đơn"].append(order_header)
             if (business, table) in _ORDER_REFERENCES:
                 aliases["Khóa đơn"].append(_ORDER_REFERENCES[business, table])
-            row_sources = _row_sources(frame)
-            if table == "DonHang_Chuan" and orders_table in tables:
-                row_sources = _row_sources(tables[orders_table])
+            row_sources = _row_sources(tables[source_table])
             unknown = row_sources - sources.keys()
             if unknown:
                 raise ValueError(f"{business}/{table}: unknown source sheets {unknown!r}")
@@ -154,9 +177,12 @@ def build_business_mapping(
                         header for header in (logical, *aliases[logical]) if header in source["headers"]
                     }
                     refs.extend({"source": source_ids[key], **source["headers"][header]} for header in sorted(matched))
+                if logical == "Tên khách chuẩn":
+                    refs.extend(ref for ref in customer_catalog_refs if ref not in refs)
                 columns[sql] = {
                     "logical_name": logical,
                     "origin": "source" if refs else "generated" if logical in _TRACE_COLUMNS else "derived",
+                    "transform": lineage.get(logical, {}).get("transform", "unknown"),
                     "headers": refs,
                 }
             out["tables"][table] = {
@@ -181,12 +207,12 @@ def write_mapping(path: Path, businesses: dict[str, Any]) -> int:
                 for sql_column, entry in table["columns"].items():
                     common = (business, name, sql_column, entry["logical_name"], entry["origin"])
                     if not entry["headers"]:
-                        rows.append((*common, None, None, None, None, None, None, None))
+                        rows.append((*common, None, None, None, None, None, None, None, entry["transform"]))
                     for ref in entry["headers"]:
                         source = info["sources"][ref["source"]]
                         rows.append((
                             *common, source["format"], f"{business}/{source['file']}", source.get("sheet"),
-                            source.get("table"), ref["name"], ref.get("row"), ref["column"],
+                            source.get("table"), ref["name"], ref.get("row"), ref["column"], entry["transform"],
                         ))
         con.execute("DROP TABLE IF EXISTS column_mapping")
         con.execute(
@@ -202,10 +228,11 @@ def write_mapping(path: Path, businesses: dict[str, Any]) -> int:
                 source_table TEXT,
                 source_header TEXT,
                 header_row INTEGER,
-                header_column INTEGER
+                header_column INTEGER,
+                transform TEXT NOT NULL
             )"""
         )
-        con.executemany("INSERT INTO column_mapping VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+        con.executemany("INSERT INTO column_mapping VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
         con.execute("CREATE INDEX idx_column_mapping_lookup ON column_mapping (table_name, sql_column)")
     return len(rows)
 
@@ -220,7 +247,10 @@ def main() -> None:
     database = args.databases / "public_test_all.sqlite"
     mappings = {}
     for business in sorted(SUPPORTED):
-        meta = compile_business_bundle(args.split, business, args.cache)
+        meta = compile_business_bundle(
+            args.split, business, args.cache,
+            normalization_mode="legacy_public_export",
+        )
         with Path(meta["bundle_pkl"]).open("rb") as stream:
             bundle = pickle.load(stream)
         mappings[business] = build_business_mapping(

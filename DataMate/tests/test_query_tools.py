@@ -60,6 +60,40 @@ def test_sales_total_uses_sheet_year_and_deduplicates_within_order(store):
     assert result["value"] == 150
     assert result["evidence"]["rows_in_period"] == 2
     assert result["evidence"]["data_date_min"] == "2026-06-01"
+    assert result["evidence"]["joins"][0]["unmatched_non_null_rows"] == 0
+    assert result["evidence"]["joins"][0]["matched_non_null_rows"] == result["evidence"]["loaded_rows"]
+
+
+def test_join_does_not_match_null_keys_and_rejects_ambiguous_names(tmp_path):
+    sales = pd.DataFrame({"Mã": [None, "A", "B"], "Tiền": [100, 200, 300]})
+    products = pd.DataFrame({"Mã": [None, "A"], "Nhóm": ["unknown", "known"]})
+    bundle = tmp_path / "join_bundle.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales, "products": products}, "combined_tables": {}}, stream)
+    local = BusinessStore({"bundle_pkl": str(bundle)})
+    args = {
+        "tables": ["sales"],
+        "join": {"table": "products", "left_on": "Mã", "right_on": "Mã", "columns": ["Nhóm"]},
+        "columns": ["Mã", "dim__Nhóm"],
+    }
+
+    result = execute_tool(local, {"tool": "lookup", "args": args})
+
+    assert result["value"] == [
+        {"Mã": None, "dim__Nhóm": None},
+        {"Mã": "A", "dim__Nhóm": "known"},
+        {"Mã": "B", "dim__Nhóm": None},
+    ]
+    assert result["evidence"]["joins"][0]["matched_non_null_rows"] == 1
+    assert result["evidence"]["joins"][0]["unmatched_non_null_rows"] == 1
+
+    products = pd.DataFrame({"Mã": ["A", "A"], "Nhóm": ["x", "y"]})
+    ambiguous_bundle = tmp_path / "ambiguous_bundle.pkl"
+    with ambiguous_bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales, "products": products}, "combined_tables": {}}, stream)
+    ambiguous = BusinessStore({"bundle_pkl": str(ambiguous_bundle)})
+    with pytest.raises(ToolPlanError, match="not unique"):
+        execute_tool(ambiguous, {"tool": "lookup", "args": args})
 
 
 def test_compare_ratio_and_outside_range(store):

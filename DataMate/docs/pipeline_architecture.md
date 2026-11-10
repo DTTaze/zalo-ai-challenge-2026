@@ -1,0 +1,45 @@
+# DataMate pipeline architecture
+
+This document describes the current implementation. The target changes and remaining acceptance work are tracked in [datamate-code-refactor-plan.md](datamate-code-refactor-plan.md).
+
+## Data flow
+
+```mermaid
+flowchart LR
+    A[Split questions, rulebook, calendar, shop files] --> B[DatasetSplit and BatchPipeline]
+    B --> C[compile_business_bundle]
+    C --> D[CSV, Excel, SQLite readers]
+    D --> E[Common normalizer]
+    E --> F[Bundle, manifest, cache]
+    F --> G[BusinessStore and DuckDB]
+    G --> H[Tool registry and query engine]
+    B --> I[Tool agent or Python agent]
+    H --> I
+    I --> J[Verifier and submission sanitizer]
+    J --> K[JSONL checkpoint and trace]
+```
+
+`src/app/pipeline.py` selects pending questions, compiles the required shops, creates a provider and solver through `DefaultBackendFactory`, runs workers, and appends predictions to the checkpoint. The selected `business_id` locates a shop directory and cache entry; it must not decide a business rule. Normal inference loads questions without `answers.jsonl`; references are read for scoring after workers finish. The explicit `--stratified` benchmark selection uses reference answer types before inference, without passing answers to the solver.
+
+## Loading and normalization
+
+`src/data/ingestion/` reads CSV, Excel, and SQLite. CSV and Excel readers retain source file, sheet, source row, original header position, and reasons for removed rows. The SQLite reader retains text identifiers and quotes table names when querying. `src/data/profiler.py` remains the compatible compiler entry point and reexports the CSV/Excel reader functions used by existing scripts.
+
+Inference uses `common_normalizer.py` for every split. It records typed money columns, conservatively parsed quantities with source evidence, semantic alias candidates, table profiles, row and column lineage, and relationship candidates. The explicit `normalization_mode="legacy_public_export"` keeps `schema_normalizer.py` available to regenerate the previously released public SQLite files; the export script is its caller. Each compile produces a pickle bundle and `meta.pkl`. Generic business transforms still need to replace the derived fields that exist only in the legacy public export.
+
+The cache stamp includes schema and normalizer versions plus content digests for source files, rulebook, and calendar. A cache hit requires a matching stamp and the expected bundle files. `BusinessStore` materializes the bundle into DuckDB using a temporary file and atomic replacement, then exposes a catalog of physical columns, aliases, profiles, and candidate relationships. A candidate relationship is evidence for review; query joins still require a unique lookup key.
+
+## Answering a question
+
+The tool agent uses `src/domain/tools/registry.py` for names, descriptions, top level argument schemas, and handlers. The same registry generates the model facing guide and guided JSON tool enum through `src/agents/prompts/tool_decision.py`; `python -m scripts.generate_tools_reference` generates [tools_reference.md](tools_reference.md). `src/domain/tools/query_engine.py` loads tables and applies joins, filters, periods, metrics, and provenance. Handler modules cover discovery, inspection, calculation, ranking, time, debt, and revenue. `src/data/query_tools.py` preserves the old `execute_tool` and helper imports as a compatibility facade.
+
+When a tool cannot represent the calculation, the tool agent calls the Python agent in `src/agents/agent.py`. Its code runs through `src/runtime/sandbox.py`. Both paths use `QuestionBudget` for one shared step, `chat_completion` call, and elapsed time limit. The pipeline reuses that budget across its transient retries. Provider internal HTTP retries are bounded by elapsed time but are not individually counted as `chat_completion` calls. `src/domain/verifier.py` checks the result, and `src/domain/sanitizer.py` enforces the submission record shape. Exhausting the budget yields `abstain`; the trace includes budget usage and call count.
+
+`src/app/checkpoints.py` writes predictions and traces so a run can resume. Evaluation references are used by the post-run summary when present, and are not passed to the agent's shop bundle or prompts. For an offline competition run, configure a local model backend; ChatGPT Web and Groq are development backends.
+
+## Current validation and remaining work
+
+- `python -m pytest -q` checks readers, normalization, tool queries, provider adapters, pipeline resume, budget behavior, and output contracts. Targeted tests live in `tests/test_profiler_ingestion.py`, `tests/test_query_tools.py`, `tests/test_question_budget.py`, and `tests/test_pipeline.py`.
+- `python -m scripts.generate_tools_reference --check` verifies that the tool reference matches the registry.
+- `python -m scripts.benchmark.audit_ingestion --output benchmarks/ingestion_audit.json` cold compiles all 30 train and 14 public shops in a temporary cache, checks row accounting and public normalization audit, confirms warm cache reuse, and builds each query catalog. The latest report has 44/44 shops passing, zero unaccounted source rows, and zero unresolved public normalization rows. Its timing totals cover compile and cache lookup separately; catalog build time is recorded per shop.
+- The code refactor still requires generic business transforms and more source based checks for the common pipeline. Penalized Accuracy and Docker offline validation are deferred to the later benchmark and release stage.

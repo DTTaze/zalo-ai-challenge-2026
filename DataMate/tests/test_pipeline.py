@@ -16,6 +16,9 @@ from src.app.pipeline import BatchPipeline
 class FakeClient:
     closed = False
 
+    async def chat_completion(self, messages, **kwargs):
+        return {"content": "ok"}
+
     async def health_check(self):
         pass
 
@@ -142,6 +145,17 @@ def test_backend_rejects_invalid_workers_before_starting_browser():
         DefaultBackendFactory().create(DataMateConfig(), 0)
 
 
+def test_groq_backend_honors_agent_mode():
+    from src.agents.agent import solve_question
+    from src.agents.tool_agent import solve_question_tool_first
+
+    base = replace(DataMateConfig(), llm_backend="groq", api_keys=["dummy"])
+    tools_runtime = DefaultBackendFactory().create(replace(base, agent_mode="tools"), 1)
+    code_runtime = DefaultBackendFactory().create(replace(base, agent_mode="code"), 1)
+    assert tools_runtime.solver is solve_question_tool_first
+    assert code_runtime.solver is solve_question
+
+
 def test_predict_overrides_are_reusable_without_argparse(tmp_path):
     original = DataMateConfig()
     updated = with_predict_overrides(
@@ -155,3 +169,97 @@ def test_predict_overrides_are_reusable_without_argparse(tmp_path):
     assert updated.llm_backend == "groq"
     assert updated.model == "small-model"
     assert updated.browser_profile_dir == tmp_path / "profile"
+
+
+@pytest.mark.asyncio
+async def test_pipeline_records_model_calls_per_question(dataset):
+    split, output, logs = dataset
+
+    async def solve(question, *, llm_client, **kwargs):
+        await llm_client.chat_completion([{"role": "user", "content": "first"}])
+        await llm_client.chat_completion([{"role": "user", "content": "second"}])
+        return {"id": question["id"], "type": "number", "answer": 2}, {"id": question["id"]}
+
+    await BatchPipeline(FakeFactory(solve)).run(
+        split, output, logs, replace(DataMateConfig(), llm_backend="groq"),
+        question_ids={"q0"}, resume=False,
+    )
+
+    assert json.loads((logs / "q0.json").read_text(encoding="utf-8"))["model_calls"] == 2
+
+
+@pytest.mark.asyncio
+async def test_transient_retry_shares_question_model_budget(dataset, monkeypatch):
+    split, output, logs = dataset
+    monkeypatch.setattr("src.app.pipeline.random.uniform", lambda *args: 0)
+    attempts = 0
+
+    async def solve(question, *, llm_client, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        await llm_client.chat_completion([{"role": "user", "content": "calculate"}])
+        if attempts == 1:
+            raise TimeoutError("transient provider timeout")
+        return {"id": question["id"], "type": "number", "answer": 2}, {"id": question["id"]}
+
+    await BatchPipeline(FakeFactory(solve)).run(
+        split, output, logs,
+        replace(DataMateConfig(), worker_cooldown_sec=0, max_model_calls=2),
+        question_ids={"q0"}, resume=False,
+    )
+
+    trace = json.loads((logs / "q0.json").read_text(encoding="utf-8"))
+    assert attempts == 2
+    assert trace["model_calls"] == 2
+    assert trace["question_budget"]["model_calls"] == 2
+
+
+@pytest.mark.asyncio
+async def test_budget_exhaustion_abstains_without_stopping_batch(dataset):
+    split, output, logs = dataset
+
+    async def solve(question, *, llm_client, **kwargs):
+        await llm_client.chat_completion([{"role": "user", "content": "first"}])
+        await llm_client.chat_completion([{"role": "user", "content": "second"}])
+        return {"id": question["id"], "type": "number", "answer": 2}, {}
+
+    await BatchPipeline(FakeFactory(solve)).run(
+        split, output, logs, replace(DataMateConfig(), max_model_calls=1),
+        question_ids={"q0"}, resume=False,
+    )
+
+    assert json.loads(output.read_text(encoding="utf-8"))["type"] == "abstain"
+    trace = json.loads((logs / "q0.json").read_text(encoding="utf-8"))
+    assert trace["status"] == "abstained_on_budget"
+    assert trace["model_calls"] == 1
+
+
+@pytest.mark.asyncio
+async def test_inference_does_not_read_reference_answers(dataset, monkeypatch, capsys):
+    split, output, logs = dataset
+    (split / "answers.jsonl").write_text(
+        json.dumps({"id": "q0", "type": "number", "answer": 2}), encoding="utf-8",
+    )
+    import src.data.dataset as dataset_module
+
+    original_loader = dataset_module.load_jsonl_map
+    reference_reads = 0
+
+    def tracked_loader(path):
+        nonlocal reference_reads
+        reference_reads += 1
+        return original_loader(path)
+
+    monkeypatch.setattr(dataset_module, "load_jsonl_map", tracked_loader)
+
+    async def solve(question, **kwargs):
+        assert reference_reads == 0
+        return {"id": question["id"], "type": "number", "answer": 2}, {"id": question["id"]}
+
+    await BatchPipeline(FakeFactory(solve)).run(
+        split, output, logs, replace(DataMateConfig(), llm_backend="groq"),
+        question_ids={"q0"}, resume=False,
+    )
+
+    assert reference_reads == 1
+    assert "ref=" not in capsys.readouterr().out.split("=== EVALUATION SUMMARY")[0]
