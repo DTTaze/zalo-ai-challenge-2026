@@ -25,10 +25,10 @@ def _publish(temporary: Path, target: Path, attempts: int = 10) -> None:
             time.sleep(0.5)
 
 
-def _export_combined(output: Path) -> None:
+def _export_combined(output: Path, individual: Path) -> None:
     target = output / "public_test_all.sqlite"
     temporary = output / f".public_test_all.{uuid4().hex}.sqlite"
-    sources = {business: output / f"{business}.sqlite" for business in sorted(SUPPORTED)}
+    sources = {business: individual / f"{business}.sqlite" for business in sorted(SUPPORTED)}
     try:
         total = write_combined_sqlite(temporary, sources)
     except BaseException:
@@ -53,13 +53,19 @@ def main() -> None:
     if args.combined_only and args.rebuild:
         parser.error("--combined-only cannot be used with --rebuild")
     args.output.mkdir(parents=True, exist_ok=True)
+    individual = args.output / "public_test"
+    if not individual.is_dir():
+        individual = args.output
     if args.combined_only:
-        _export_combined(args.output)
+        _export_combined(args.output, individual)
         return
     for business in args.business or sorted(SUPPORTED):
-        meta = compile_business_bundle(args.split, business, args.cache, args.rebuild)
-        target = args.output / f"{business}.sqlite"
-        temporary = args.output / f".{business}.{uuid4().hex}.sqlite"
+        meta = compile_business_bundle(
+            args.split, business, args.cache, args.rebuild,
+            normalization_mode="legacy_public_export",
+        )
+        target = individual / f"{business}.sqlite"
+        temporary = individual / f".{business}.{uuid4().hex}.sqlite"
         try:
             shutil.copyfile(meta["normalized_sqlite"], temporary)
             _publish(temporary, target)
@@ -67,7 +73,7 @@ def main() -> None:
             temporary.unlink(missing_ok=True)
         print(f"{business}: {len(meta['table_keys'])} tables", flush=True)
     if not args.business:
-        _export_combined(args.output)
+        _export_combined(args.output, individual)
 
 
 if __name__ == "__main__":

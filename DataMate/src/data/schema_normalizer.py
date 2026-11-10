@@ -13,8 +13,8 @@ from src.data.dm_helpers import parse_datetime_scalar, to_money, to_qty
 from src.data.money_columns import normalize_money_columns
 from src.data.schema_columns import project_columns, prune_empty_columns
 
-SCHEMA_VERSION = 6
-NORMALIZER_VERSION = 5
+SCHEMA_VERSION = 7
+NORMALIZER_VERSION = 14
 SUPPORTED = {f"dev_{i:03}" for i in range(1, 15)}
 PROVENANCE = ("Nguồn file", "Nguồn sheet", "Dòng nguồn")
 
@@ -125,13 +125,17 @@ def group_rows(frame: pd.DataFrame, anchor: pd.Series, attributes: str) -> pd.Da
 
 def order_status(value: Any) -> str | None:
     s = folded(value)
+    if not s:
+        return None
     if re.search(r"\b(?:huy|cancel|void)|khong giao duoc", s):
         return "huỷ"
-    if re.search(r"tra (?:hang|lai|may)|^khach tra$|returned|return|doi tra|hoan (?:hang|tra)|hang tra ve", s):
+    if re.search(r"tra (?:hang|lai|may)|^khach tra$|khach mang tra|returned|return|doi tra|hoan (?:hang|tra)|hang tra ve", s):
         return "trả hàng"
-    if re.search(r"dang giao|dang xu ly|shipping|delivering|in.transit|chua giao", s):
+    if re.search(r"dang giao|dang van chuyen|dang ship|dang xu ly|shipping|delivering|in.transit|chua giao", s):
         return "đang giao"
-    return "hoàn thành" if s else None
+    if re.search(r"hoan thanh|hoan tat|thanh cong|completed|complete|delivered|fulfilled|paid|da giao|da ban|da xu ly|da lay|da xong|^xong$|^ok$|^done$|^success$", s):
+        return "hoàn thành"
+    return None
 
 
 def payment_method(value: Any) -> str | None:
@@ -155,12 +159,17 @@ def payment_method(value: Any) -> str | None:
 
 def annotate_orders(frame: pd.DataFrame, order: str, status: str, *, returned: set[str] | None = None) -> None:
     frame["Khóa đơn"] = ids(values(frame, order))
-    statuses = values(frame, status or "Ghi chú").map(order_status)
-    statuses = statuses.fillna("hoàn thành")
+    raw_status = values(frame, status or "Ghi chú")
+    statuses = raw_status.map(order_status)
+    missing_status = raw_status.isna() | raw_status.astype("string").str.strip().eq("").fillna(False)
+    statuses = statuses.mask(missing_status, "hoàn thành")
     if returned:
         statuses = statuses.mask(frame["Khóa đơn"].isin(returned), "trả hàng")
     priority = statuses.map({"hoàn thành": 1, "đang giao": 2, "huỷ": 3, "trả hàng": 4})
     group_priority = priority.groupby(frame["Khóa đơn"]).transform("max").fillna(priority)
+    unknown = raw_status.notna() & ~missing_status & statuses.isna()
+    unknown_group = unknown.groupby(frame["Khóa đơn"]).transform("any").fillna(unknown)
+    group_priority = group_priority.mask(unknown_group)
     frame["Trạng thái chuẩn"] = group_priority.map({1: "hoàn thành", 2: "đang giao", 3: "huỷ", 4: "trả hàng"})
     frame["Đơn hợp lệ"] = frame["Trạng thái chuẩn"].isin(["hoàn thành", "đang giao"]).astype("Int64").where(group_priority.notna())
     frame["Là dòng đầu đơn"] = (~frame["Khóa đơn"].duplicated() & frame["Khóa đơn"].notna()).astype("Int64")
@@ -183,18 +192,33 @@ def customers(frame: pd.DataFrame, code: str = "") -> None:
     frame["Nhóm khách chuẩn"] = values(frame, "Nhóm khách hàng|Đối tượng KH|Loại khách|LoaiKhachHang").where(~retail)
 
 
-def attach(frame: pd.DataFrame, dimension: pd.DataFrame, left: str, right: str, columns: dict[str, str]) -> None:
+def attach(
+    frame: pd.DataFrame, dimension: pd.DataFrame, left: str, right: str,
+    columns: dict[str, str], *, trace_source: bool = False,
+) -> list[dict[str, Any]]:
     """Add attributes through a unique lookup, preserving every input row."""
     normalize = folded if any(token in folded(right) for token in ("ten", "biet danh", "hang hoa")) else label
     key = ids(values(dimension, right)).map(normalize)
+    left_keys = set(ids(values(frame, left)).map(normalize).dropna()) if trace_source else set()
+    used_source_rows: dict[tuple[Any, Any, Any], dict[str, Any]] = {}
     for source, dest in columns.items():
         col = field(dimension, source)
         if not col:
             continue
         lookup = pd.DataFrame({"key": key, "value": dimension[col]}).dropna()
         lookup = lookup.loc[lookup["key"].ne("")].drop_duplicates()
-        lookup = lookup.loc[~lookup["key"].duplicated(keep=False)].set_index("key")["value"]
-        frame[dest] = ids(values(frame, left)).map(normalize).map(lookup)
+        lookup = lookup.loc[~lookup["key"].duplicated(keep=False)]
+        if trace_source and set(PROVENANCE).issubset(dimension.columns):
+            for file_name, sheet_name, row in dimension.loc[
+                lookup.index[lookup["key"].isin(left_keys)], PROVENANCE
+            ].itertuples(index=False, name=None):
+                address = (file_name, sheet_name, row)
+                used_source_rows[address] = {
+                    "file": file_name, "sheet": sheet_name, "row": int(row),
+                    "reason": "dimension_enrichment",
+                }
+        frame[dest] = ids(values(frame, left)).map(normalize).map(lookup.set_index("key")["value"])
+    return list(used_source_rows.values())
 
 
 def conversion_rows(readme: str) -> pd.DataFrame:
@@ -405,8 +429,9 @@ def workshop(tables: dict[str, pd.DataFrame]) -> None:
         frame[key] = (jobs.str.contains(pattern) & ~warranty).astype("Int64")
 
 
-def pos_sales(tables: dict[str, pd.DataFrame], business: str) -> tuple[pd.DataFrame, str]:
+def pos_sales(tables: dict[str, pd.DataFrame], business: str) -> tuple[pd.DataFrame, str, dict[str, Any]]:
     orders, lines = tables["don_hang"], tables["chi_tiet_don"].copy()
+    excluded_rows: list[dict[str, Any]] = []
     if business == "006":
         order, line_order = "MaHoaDon", "MaHoaDon"
         product, line_product = "MaHangHoa", "MaHangHoa"
@@ -420,9 +445,15 @@ def pos_sales(tables: dict[str, pd.DataFrame], business: str) -> tuple[pd.DataFr
         customer, customer_key = "Mã thẻ", "Mã khách"
         returned = set()
         headers = values(orders, order).map(folded)
-        orders = orders.loc[~headers.str.match(r"^(?:tong|cong|subtotal)(?:\s|$)")].copy()
+        summary_rows = headers.str.match(r"^(?:tong|cong|subtotal)(?:\s|$)")
+        for file_name, sheet_name, row in orders.loc[summary_rows, PROVENANCE].itertuples(index=False, name=None):
+            excluded_rows.append({"file": file_name, "sheet": sheet_name, "row": int(row), "reason": "summary_row"})
+        orders = orders.loc[~summary_rows].copy()
         tables["don_hang"] = orders
-        lines = lines.loc[values(lines, line_order).map(folded).ne(folded(line_order))].copy()
+        repeated_headers = values(lines, line_order).map(folded).eq(folded(line_order))
+        for file_name, sheet_name, row in lines.loc[repeated_headers, PROVENANCE].itertuples(index=False, name=None):
+            excluded_rows.append({"file": file_name, "sheet": sheet_name, "row": int(row), "reason": "repeated_header"})
+        lines = lines.loc[~repeated_headers].copy()
     annotate_orders(orders, order, status, returned=returned)
     add_dates(orders, date)
     orders["Khách phải trả đơn"] = number(values(orders, "TongThanhToan" if business == "006" else "Thành tiền"), money=True)
@@ -451,16 +482,22 @@ def pos_sales(tables: dict[str, pd.DataFrame], business: str) -> tuple[pd.DataFr
         lines["Là thuốc kê đơn"] = values(lines, "Kê đơn nguồn").map(lambda v: int(folded(v) in {"true", "1", "1.0", "co"}))
         lines["Giá vốn dòng"] = number(values(lines, "GiaVonLucBan"), money=True) * number(values(lines, qty))
         lines["Lãi gộp dòng"] = lines["Thành tiền dòng hàng"] - lines["Giá vốn dòng"]
-        return lines, "BanHang_ChiTiet"
+        return lines, "BanHang_ChiTiet", {"excluded_rows": excluded_rows}
     if "Số / Size" not in lines:
         lines["Số / Size"] = values(lines, "Số / Size")
-    return lines, "chi_tiet_don"
+    return lines, "chi_tiet_don", {"excluded_rows": excluded_rows}
  
 
 def normalize_sales(tables: dict[str, pd.DataFrame], business: str, readme: str) -> tuple[str, dict, dict]:
     pattern, name, order, item, qty, unit, amount, status = SALES[business]
     chunks = []
     drops = {}
+    excluded_rows: list[dict[str, Any]] = []
+
+    def record_excluded(part: pd.DataFrame, mask: pd.Series, reason: str) -> None:
+        for file_name, sheet_name, row in part.loc[mask, PROVENANCE].itertuples(index=False, name=None):
+            excluded_rows.append({"file": file_name, "sheet": sheet_name, "row": int(row), "reason": reason})
+
     for key in sorted(tables):
         if not re.fullmatch(pattern, key):
             continue
@@ -468,7 +505,13 @@ def normalize_sales(tables: dict[str, pd.DataFrame], business: str, readme: str)
         order_col = field(part, order)
         if not order_col:
             raise ValueError(f"{key} lacks expected order column {order}")
-        part = part.loc[part[order_col].map(folded).ne(folded(order_col))].copy()
+        repeated_header = part[order_col].map(folded).eq(folded(order_col))
+        record_excluded(part, repeated_header, "repeated_header")
+        part = part.loc[~repeated_header].copy()
+        if business == "009":
+            daily_total = ids(part[order_col]).isna() & values(part, "Đối tác").map(folded).str.startswith("tong ngay ")
+            record_excluded(part, daily_total, "daily_total")
+            part = part.loc[~daily_total].copy()
         if business in {"004", "005", "011", "013", "014"}:
             keys = ids(part[order_col])
             anchor = keys.notna() & keys.ne(keys.ffill().shift()).fillna(True)
@@ -488,6 +531,7 @@ def normalize_sales(tables: dict[str, pd.DataFrame], business: str, readme: str)
     comparable = [c for c in frame if c not in PROVENANCE and not c.startswith("__")]
     duplicates = ids(values(frame, order)).notna() & frame.duplicated(comparable)
     dropped = int(duplicates.sum())
+    record_excluded(frame, duplicates, "duplicate")
     frame = frame.loc[~duplicates].reset_index(drop=True)
     if business == "002":
         frame = split_toppings(frame, field(frame, item), field(frame, qty), field(frame, amount))
@@ -629,7 +673,8 @@ def normalize_sales(tables: dict[str, pd.DataFrame], business: str, readme: str)
             if actual := field(frame, col):
                 frame[actual] = number(frame[actual], money=True).fillna(0)
     tables[name] = frame
-    return name, rules, {"input": drops, "deduplicated": dropped, "rows": len(frame)}
+    return name, rules, {"input": drops, "deduplicated": dropped, "rows": len(frame),
+                         "excluded_rows": excluded_rows}
 
 
 def normalize_lots(tables: dict[str, pd.DataFrame], business: str) -> None:
@@ -687,7 +732,10 @@ def normalize_business_tables(
         manifest["unavailable"]["Số / Size"] = "Danh mục dev_010 không ghi cột Số / Size"
     if business == "005":
         products = tables["DanhSachSanPham"]
-        attach(products, tables["DanhSachThuoc"], "Mã SKU", "Mã SKU", {"Hoạt chất": "Hoạt chất", "Thuốc kê đơn": "Kê đơn nguồn"})
+        manifest["enrichment_source_rows"] = attach(
+            products, tables["DanhSachThuoc"], "Mã SKU", "Mã SKU",
+            {"Hoạt chất": "Hoạt chất", "Thuốc kê đơn": "Kê đơn nguồn"}, trace_source=True,
+        )
         products["Là thuốc kê đơn"] = values(products, "Kê đơn nguồn").map(lambda v: int(folded(v) in {"true", "1", "1.0", "co"}))
         products["Đơn vị cơ bản"] = values(products, "Đơn vị")
         del tables["DanhSachThuoc"]
@@ -697,7 +745,7 @@ def normalize_business_tables(
         sales_name, rules, manifest["sales_reconciliation"] = normalize_sales(tables, business, readme)
         tables["DonHang_Chuan"] = order_table(tables[sales_name])
     elif business in {"006", "010"}:
-        sales, sales_name = pos_sales(tables, business)
+        sales, sales_name, manifest["pos_reconciliation"] = pos_sales(tables, business)
         tables[sales_name] = sales
         tables["DonHang_Chuan"] = order_table(tables["don_hang"])
         if business == "010":
@@ -768,16 +816,21 @@ def normalize_business_tables(
                 frame.loc[orphan, "Khóa đơn"] = pd.NA
         unmatched = int((frame["Tham chiếu đơn nguồn"].notna() & frame["Khóa đơn"].isna()).sum()) if "Tham chiếu đơn nguồn" in frame else 0
         frame, monetary, invalid_money = normalize_money_columns(business_id, name, frame)
+        money_role_review = frame.attrs.get("money_role_review", {})
+        ambiguous_money = frame.attrs.get("ambiguous_money", {})
         frame, aliases = project_columns(name, frame, primary)
         required = {primary, "Khóa đơn"} if order_fk else {primary}
         frame, empty = prune_empty_columns(frame, required)
+        mapped_money = list(dict.fromkeys(aliases.get(col, col) for col in monetary))
         tables[name] = frame
         manifest["tables"][name] = {
             "rows": len(frame), "primary_key": primary, "order_foreign_key": order_fk,
             "column_aliases": {old: new for old, new in aliases.items() if new in frame},
             "empty_columns": sorted(set(empty) | {old for old, new in aliases.items() if new in empty}),
-            "money_columns": [col for col in monetary if col in frame],
+            "money_columns": [col for col in mapped_money if col in frame],
             "invalid_money": invalid_money,
+            "money_role_review": money_role_review,
+            "ambiguous_money": ambiguous_money,
             "columns": {c: {"dtype": str(frame[c].dtype), "null_count": int(frame[c].isna().sum())} for c in frame},
             "unmatched_order_rows": unmatched,
         }

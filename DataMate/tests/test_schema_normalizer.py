@@ -5,7 +5,7 @@ import pandas as pd
 from src.data.as_of import phone_debt_as_of
 from src.data.money_columns import normalize_money_columns
 from src.data.schema_columns import project_columns, prune_empty_columns
-from src.data.schema_normalizer import conversion_lookup, group_rows, ids, split_toppings
+from src.data.schema_normalizer import annotate_orders, conversion_lookup, group_rows, ids, split_toppings
 from src.data.sqlite_columns import sqlite_column_map
 
 
@@ -82,6 +82,26 @@ def test_money_columns_convert_amounts_without_touching_codes_or_quantities() ->
     pd.testing.assert_frame_equal(actual[["No.", "SoLuong"]], source[["No.", "SoLuong"]])
 
 
+def test_ambiguous_money_role_uses_values_and_ignores_shop_id() -> None:
+    line_items = pd.DataFrame({"CK": ["2k", "0", None], "Cộng": ["50.000đ", "60.000đ", None]})
+    converted, monetary, review = normalize_money_columns("renamed_shop", "chi_tiet_don", line_items)
+    assert monetary == ["CK", "Cộng"]
+    assert converted["CK"].dropna().tolist() == [2000, 0]
+    assert converted["Cộng"].dropna().tolist() == [50000, 60000]
+    assert review == {}
+
+    statuses = pd.DataFrame({"TT": ["hoàn thành", "đang giao"], "ĐG": ["50k", "60k"]})
+    untouched, monetary, _ = normalize_money_columns("renamed_shop", "BanHang", statuses)
+    assert monetary == ["ĐG"]
+    assert untouched["TT"].tolist() == statuses["TT"].tolist()
+    assert untouched.attrs["money_role_review"]["TT"]["reason"] == "low_parse_rate"
+
+    numeric_codes = pd.DataFrame({"TT": [0, 1, 2]})
+    untouched, monetary, _ = normalize_money_columns("renamed_shop", "BanHang", numeric_codes)
+    assert monetary == []
+    assert untouched.attrs["money_role_review"]["TT"]["reason"] == "status_codes"
+
+
 def test_sqlite_names_group_equivalent_fields_and_respect_context() -> None:
     assert sqlite_column_map("dev_008", "ChiTietHoaDon", ["Addr", "Số ĐT", "Đơn giá (đ)"]) == {
         "Addr": "dia_chi", "Số ĐT": "so_dien_thoai", "Đơn giá (đ)": "don_gia",
@@ -97,6 +117,66 @@ def test_sqlite_names_group_equivalent_fields_and_respect_context() -> None:
         "Hàng": "ten_hang_hoa", "Hãng": "thuong_hieu", "Giá": "don_gia",
     }
     assert sqlite_column_map("dev_014", "SoGop", ["Giá"]) == {"Giá": "gia_mua"}
+
+
+def test_sqlite_order_columns_keep_customer_codes_only_when_used_for_identity() -> None:
+    columns = [
+        "Mã dòng chuẩn", "Khóa đơn", "Định danh khách", "Tên khách hàng",
+        "Tên khách chuẩn", "Là khách lẻ", "Trạng thái đơn hàng", "Trạng thái chuẩn",
+    ]
+    expected = {
+        "Khóa đơn": "id_don_hang",
+        "Tên khách chuẩn": "ten_khach_hang",
+        "Trạng thái đơn hàng": "trang_thai_don_hang_nguon",
+        "Trạng thái chuẩn": "trang_thai_don_hang",
+    }
+    assert sqlite_column_map("dev_004", "SoBanHang", columns, primary_key="Khóa đơn") == expected
+    assert sqlite_column_map("dev_003", "BanHang", columns, primary_key="Khóa đơn") == {
+        **expected, "Định danh khách": "ma_khach_hang",
+    }
+
+
+def test_shipping_counts_for_revenue_and_partial_return_excludes_the_whole_order() -> None:
+    frame = pd.DataFrame({
+        "Mã đơn": ["A", "A", "B", "C", "C", "D"],
+        "Trạng thái": ["Đang vận chuyển", None, "đang ship", "Hoàn thành", "Hoàn thành", "Đã huỷ"],
+    })
+    annotate_orders(frame, "Mã đơn", "Trạng thái", returned={"C"})
+    assert frame["Trạng thái chuẩn"].tolist() == [
+        "đang giao", "đang giao", "đang giao", "trả hàng", "trả hàng", "huỷ",
+    ]
+    assert frame["Đơn hợp lệ"].tolist() == [1, 1, 1, 0, 0, 0]
+    assert frame["Được tính công nợ"].tolist() == [1, 1, 1, 1, 1, 0]
+
+
+def test_unknown_order_status_remains_unresolved_for_whole_order() -> None:
+    frame = pd.DataFrame({
+        "Mã đơn": ["A", "A", "B"],
+        "Trạng thái": ["Hoàn thành", "đợi xác minh", None],
+    })
+
+    annotate_orders(frame, "Mã đơn", "Trạng thái")
+
+    assert frame["Trạng thái chuẩn"].iloc[:2].isna().all()
+    assert frame["Đơn hợp lệ"].iloc[:2].isna().all()
+    assert frame["Được tính công nợ"].iloc[:2].isna().all()
+    assert frame["Trạng thái chuẩn"].iloc[2] == "hoàn thành"
+
+
+def test_public_pickup_and_done_labels_mean_completed() -> None:
+    frame = pd.DataFrame({"Mã đơn": ["A", "B", "C"], "Trạng thái": ["đã lấy", "đã xong", "ok"]})
+
+    annotate_orders(frame, "Mã đơn", "Trạng thái")
+
+    assert frame["Trạng thái chuẩn"].tolist() == ["hoàn thành", "hoàn thành", "hoàn thành"]
+
+
+def test_public_customer_brings_back_is_return() -> None:
+    frame = pd.DataFrame({"Mã đơn": ["A"], "Ghi chú": ["khách mang trả"]})
+
+    annotate_orders(frame, "Mã đơn", "Ghi chú")
+
+    assert frame["Trạng thái chuẩn"].tolist() == ["trả hàng"]
 
 
 def test_installments_use_cutoff_and_allow_partial_payments() -> None:

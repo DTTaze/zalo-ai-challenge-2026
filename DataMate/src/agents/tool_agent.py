@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from src.agents.agent import solve_question
+from src.agents.prompts.tool_decision import build_tool_guide, decision_json_schema
+from src.agents.question_budget import BudgetedClient, QuestionBudget, QuestionBudgetExceeded
 from src.data.data_store import BusinessStore
 from src.data.query_tools import ToolPlanError, execute_tool
 from src.domain.few_shot_router import FewShotRouter
@@ -42,29 +44,7 @@ def _bind_as_of(value: Any, expected: str) -> None:
         for item in value.values():
             _bind_as_of(item, expected)
 
-_TOOL_GUIDE = """\
-Bạn lập kế hoạch truy vấn dữ liệu DataMate. Trả đúng một đối tượng JSON:
-- {"mode":"tool","tool":"aggregate|compare|ratio|values|lookup|resolve_entity|resolve_period|convert_units|balance|rank|debt_flow|lot_inventory_as_of|phone_debt_as_of|revenue_clean","args":{...}}
-- {"mode":"final","type":"number|percent|string|date|boolean|list|table|unanswerable|abstain","answer":...}
-- {"mode":"python","reason":"tool hiện có không biểu diễn được phép tính"}
-
-Cấu trúc args các tool chính:
-- `aggregate`: {"tables":["..."],"prep":{"ffill_group_by":"mã_đơn","ffill":["ngày","trạng_thái"],"dedupe_exact":true},"join":{"table":"...","left_on":"...","right_on":"...","columns":["..."]},"filters":[{"column":"...","op":"eq|neq|in|contains|not_contains|gt|gte|lt|lte|is_null|not_null","value":...}],"period":{"column":"...","from":"YYYY-MM-DD","to":"YYYY-MM-DD"|kind:"today|yesterday|this_week|last_week|this_month|previous_month|ytd","as_of_date":"..."},"shift":{"column":"...","kind":"morning|afternoon"},"metric":{"op":"sum|count_rows|count_distinct|avg|min|max|sum_product|sum_difference","column":"...","number_kind":"money|qty|plain"},"group_by":["..."],"sort":"desc","limit":10}
-- `compare` & `ratio`: args như aggregate + "variants":[{"period":{...}},{"period":{...}}]. mode: "difference"|"percent_change".
-- `values`: {"tables":["..."],"column":"..."} | `lookup`: {"tables":["..."],"columns":["..."]}
-- `revenue_clean`: {"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","filters":[...],"period":{...},"shift":{...},"threshold":...,"variants":[...],"mode":"revenue|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list"} (Tự khử trùng, ffill, loại huỷ/trả).
-- `rank`: {"tables":["..."],"prep":{...},"join":{...},"filters":[...],"period":{...},"shift":{...},"entity_col":"...","code_col":"...","entity_type":"customer|item|staff|general","metric":{"op":"sum|count_distinct|count_rows","column":"..."},"k":5,"sort":"desc","output_format":"list|table","table_columns":["..."]} (Tự gom biến thể tên, bỏ Khách lẻ/vãng lai khi entity_type=customer; bỏ Phí phục vụ khi entity_type=item).
-- `lot_inventory_as_of` (dev_005/dev_006): {"as_of_date":"YYYY-MM-DD","expiry_days":30,"sku":"..."} (expiry_days và sku tuỳ chọn, cost NULL nếu thiếu giá).
-- `phone_debt_as_of` (dev_014): {"as_of_date":"YYYY-MM-DD","order_id":"..."} (order_id tuỳ chọn, tính dư nợ và kỳ góp quá hạn).
-- `debt_flow`: {"order_table":"...","payment_table":"...","order_id_col":"...","payment_order_id_col":"...","order_date_col":"...","payment_date_col":"...","order_total_col":"...","payment_amount_col":"...","payment_method_col":"...","status_col":"...","customer_col":"...","customer_name_col":"...","customer_filter":"...","period":{...},"cutoff_date":"...","k":3,"output_format":"table|list","table_columns":["khach_hang","so_tien_no"],"mode":"both|debt_added|repayment|total_outstanding|debtor_count|outstanding_top_k"}
-
-Quy tắc bắt buộc:
-1. BÁN CHẠY NHẤT / BÁN NHIỀU NHẤT (Rulebook §3): Xếp theo SỐ LƯỢNG (cột 'Quy ra ĐV lẻ', 'so_luong', 'Số lượng sản phẩm'), TUYỆT ĐỐI KHÔNG xếp theo Doanh thu / Thành tiền trừ khi hỏi rõ 'doanh thu cao nhất'.
-2. BẢNG CÔNG NỢ / TOP KHÁCH NỢ: Cột 1 LUÔN LẤY TÊN KHÁCH HÀNG (từ cột Tên/Đối tác/Bên mua), chỉ dùng mã khách nếu hoàn toàn không có cột tên.
-3. ĐƠN GIÁ BÌNH QUÂN / GIÁ NHẬP BÌNH QUÂN: Lấy tổng tiền chia tổng số lượng, không lấy sum(Thành tiền).
-4. Chỉ dùng tên bảng/cột có trong danh mục. Không bịa đặt.
-5. Sau kết quả tool: nếu đủ dữ liệu trả mode=final; nếu thiếu bằng chứng gọi tool khác hoặc mode=python.
-"""
+_TOOL_GUIDE = build_tool_guide()
 
 
 def _smart_readme(text: str, max_chars: int = 2800) -> str:
@@ -118,35 +98,7 @@ def _parse_decision(text: str) -> dict[str, Any] | None:
     return None
 
 
-_DECISION_JSON_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "mode": {
-            "type": "string",
-            "enum": ["tool", "final", "python"]
-        },
-        "tool": {
-            "type": "string",
-            "enum": [
-                "aggregate", "compare", "ratio", "values", "lookup",
-                "resolve_entity", "resolve_period", "convert_units",
-                "balance", "rank", "debt_flow", "lot_inventory_as_of", "phone_debt_as_of", "revenue_clean"
-            ]
-        },
-        "args": {
-            "type": "object"
-        },
-        "type": {
-            "type": "string",
-            "enum": ["number", "percent", "string", "date", "boolean", "list", "table", "unanswerable", "abstain"]
-        },
-        "answer": {},
-        "reason": {
-            "type": "string"
-        }
-    },
-    "required": ["mode"]
-}
+_DECISION_JSON_SCHEMA: dict[str, Any] = decision_json_schema()
 
 
 async def _call_llm(
@@ -155,21 +107,29 @@ async def _call_llm(
     *,
     use_guided_json: bool = True,
     max_tokens: int = 512,
+    temperature: float = 0.0,
+    seed: int = 42,
 ) -> dict[str, Any]:
     """Call LLM client with optional guided JSON schema, with graceful fallback."""
-    if use_guided_json:
+    if use_guided_json and getattr(llm_client, "supports_guided_json", True):
         try:
             return await llm_client.chat_completion(
                 messages,
                 guided_json=_DECISION_JSON_SCHEMA,
                 max_completion_tokens=max_tokens,
+                temperature=temperature,
+                seed=seed,
             )
         except TypeError:
             pass
+        except QuestionBudgetExceeded:
+            raise
         except Exception as exc:
             logger.warning("LLM guided_json call failed (%s); falling back to unconstrained decoding", exc)
     try:
-        return await llm_client.chat_completion(messages, max_completion_tokens=max_tokens)
+        return await llm_client.chat_completion(
+            messages, max_completion_tokens=max_tokens, temperature=temperature, seed=seed,
+        )
     except TypeError:
         return await llm_client.chat_completion(messages)
 
@@ -190,6 +150,11 @@ async def solve_question_tool_first(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Use validated local queries for common questions; retain Python for gaps."""
     started = time.perf_counter()
+    budget = llm_client.budget if isinstance(llm_client, BudgetedClient) else QuestionBudget(
+        config.max_question_steps, config.max_model_calls, config.question_timeout_sec,
+    )
+    if not isinstance(llm_client, BudgetedClient):
+        llm_client = BudgetedClient(llm_client, budget)
     qid = question_item["id"]
     question = question_item["question"]
     normalized_q = normalize_vietnamese_query(question)
@@ -265,10 +230,19 @@ async def solve_question_tool_first(
         }
         trace_path.write_text(json.dumps(progress, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
-    await llm_client.start_conversation()
+    if (budget.remaining_steps and budget.model_calls < budget.max_model_calls
+            and budget.remaining_time > 0 and hasattr(llm_client, "start_conversation")):
+        await llm_client.start_conversation()
     for turn in range(1, 5):
         try:
-            response = await _call_llm(llm_client, messages)
+            budget.consume_step()
+        except QuestionBudgetExceeded:
+            break
+        try:
+            response = await _call_llm(llm_client, messages, temperature=config.temperature, seed=config.seed)
+        except QuestionBudgetExceeded as exc:
+            attempts.append({"turn": turn, "tool_error": str(exc)})
+            break
         except Exception as exc:
             logger.warning("%s turn %d: LLM call failed (%s); retrying once with compact prompt", qid, turn, exc)
             compact_readme = _smart_readme(biz_meta.get("prompt_readme", ""), max_chars=800)
@@ -282,7 +256,10 @@ async def solve_question_tool_first(
             )
             messages = [{"role": "system", "content": _TOOL_GUIDE}, {"role": "user", "content": compact_user}]
             try:
-                response = await _call_llm(llm_client, messages)
+                response = await _call_llm(llm_client, messages, temperature=config.temperature, seed=config.seed)
+            except QuestionBudgetExceeded as exc2:
+                attempts.append({"turn": turn, "tool_error": str(exc2)})
+                break
             except Exception as exc2:
                 logger.error("%s turn %d: compact retry also failed (%s); failing safe to abstain", qid, turn, exc2)
                 attempts.append({"turn": turn, "tool_error": f"LLM timeout/overflow: {exc2}"})
@@ -299,6 +276,7 @@ async def solve_question_tool_first(
                     "status": "abstained_on_error", "agent_mode": "tools", "tool_attempts": attempts,
                     "initial_prompt": {"system": system, "user": user},
                     "final_answer": pred, "turns_used": turn, "elapsed_time": elapsed_sec,
+                    "question_budget": budget.summary(),
                 }
                 return pred, trace
 
@@ -379,11 +357,13 @@ async def solve_question_tool_first(
                 "initial_prompt": {"system": system, "user": user},
                 "final_answer": pred, "turns_used": turn,
                 "elapsed_time": elapsed_sec,
+                "question_budget": budget.summary(),
             }
             return pred, trace
         try:
             _bind_as_of(decision, question_item["as_of_date"])
             result = await asyncio.to_thread(execute_tool, store, decision)
+            budget.require_time()
             last_result = result
             attempts[-1]["result"] = result
             errors = 0
@@ -405,6 +385,9 @@ async def solve_question_tool_first(
                   "Đối với số đơn/tiền/phần trăm, dùng chính xác giá trị tool; không tự tính lại. "
                   "Nếu thiếu bằng chứng, yêu cầu tool khác hoặc mode=python."
             )
+        except QuestionBudgetExceeded as exc:
+            attempts[-1]["tool_error"] = str(exc)
+            break
         except Exception as exc:
             attempts[-1]["tool_error"] = str(exc)
             save_tool_progress()
@@ -429,6 +412,7 @@ async def solve_question_tool_first(
         llm_client=llm_client,
         config=python_config,
         trace_path=trace_path,
+        question_budget=budget,
     )
     # Verifier / Abstention Gatekeeper check on fallback prediction
     v_res = verify_decision(qid, pred, question, normalized_q, last_result, attempts)
@@ -448,4 +432,5 @@ async def solve_question_tool_first(
     trace["agent_mode"] = "tools_then_python"
     trace["tool_attempts"] = attempts
     trace["tool_initial_prompt"] = {"system": system, "user": user}
+    trace["question_budget"] = budget.summary()
     return pred, trace

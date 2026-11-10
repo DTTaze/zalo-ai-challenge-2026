@@ -17,6 +17,21 @@ class LanguageModelClient(Protocol):
 
 
 @dataclass
+class CountingClient:
+    """Count per-question model requests while delegating provider lifecycle."""
+
+    inner: LanguageModelClient
+    calls: int = 0
+
+    async def chat_completion(self, messages: list[dict[str, Any]], **kwargs: Any) -> Any:
+        self.calls += 1
+        return await self.inner.chat_completion(messages, **kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+
+@dataclass
 class BackendRuntime:
     client: LanguageModelClient
     solver: Callable[..., Any]
@@ -58,6 +73,7 @@ class DefaultBackendFactory:
                                   f"{label} / {config.agent_mode}")
         if config.llm_backend == "groq":
             from src.providers.groq_pool import GroqKeyPool
+            from src.agents.tool_agent import solve_question_tool_first
 
             client = GroqKeyPool(
                 api_keys=config.api_keys,
@@ -66,9 +82,10 @@ class DefaultBackendFactory:
                 default_tpm_limit=config.default_tpm_limit,
                 request_timeout_sec=config.request_timeout_sec,
             )
-            return BackendRuntime(client, solve_question,
+            solver = solve_question_tool_first if config.agent_mode == "tools" else solve_question
+            return BackendRuntime(client, solver,
                                   concurrency or max(1, min(len(config.api_keys), 6)),
-                                  f"Groq ({config.model})")
+                                  f"Groq ({config.model}) / {config.agent_mode}")
         if config.llm_backend in {"local_vllm", "vllm"}:
             from src.providers.local_vllm import LocalVLLMClient
             from src.agents.tool_agent import solve_question_tool_first

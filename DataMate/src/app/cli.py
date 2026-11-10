@@ -8,6 +8,7 @@ from pathlib import Path
 
 from src.app import commands
 from src.app.config import PROJECT_DIR, DataMateConfig
+from src.data.dataset import load_question_ids
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,6 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--browser-profile", type=Path, default=None, help="Browser profile directory for ChatGPT Web")
     p_run.add_argument("--browser-channel", choices=("chrome", "msedge"), default=None, help="Browser for ChatGPT Web")
     p_run.add_argument("--max-turns", type=int, default=None, help="Max code-execution turns per question (default: configuration)")
+    p_run.add_argument("--max-question-steps", type=int, default=None, help="Shared tool and Python steps per question")
+    p_run.add_argument("--max-model-calls", type=int, default=None, help="Model calls per question, including retries")
+    p_run.add_argument("--question-timeout", type=float, default=None, help="Total seconds per question, including fallback and transient retries")
     p_run.add_argument("--no-resume", action="store_true", help="Start fresh instead of resuming existing output file")
     p_run.add_argument("--retry-abstain", action="store_true", help="Re-run questions previously marked as abstain")
     p_run.add_argument("--fill-abstain", action="store_true", help="Write explicit abstain records for any unprocessed questions")
@@ -104,6 +108,9 @@ def main() -> None:
             vllm_model=args.vllm_model or args.model,
             vllm_api_key=args.vllm_api_key,
             max_turns=args.max_turns,
+            max_question_steps=args.max_question_steps,
+            max_model_calls=args.max_model_calls,
+            question_timeout_sec=args.question_timeout,
             guest_mode=True if args.guest else None,
             browser_profile_dir=args.browser_profile,
             browser_channel=args.browser_channel,
@@ -111,17 +118,7 @@ def main() -> None:
         )
         qids: set[str] | None = None
         if args.ids_file and args.ids_file.exists():
-            content = args.ids_file.read_text(encoding="utf-8").strip()
-            if content.startswith("[") or content.startswith("{"):
-                try:
-                    import json
-                    parsed = json.loads(content)
-                    if isinstance(parsed, list):
-                        qids = {str(x["id"] if isinstance(x, dict) else x).strip() for x in parsed if x}
-                except Exception:
-                    qids = {line.strip() for line in content.splitlines() if line.strip()}
-            if not qids:
-                qids = {line.strip() for line in content.splitlines() if line.strip()}
+            qids = load_question_ids(args.ids_file)
         elif args.ids:
             qids = {x.strip() for x in args.ids.split(",") if x.strip()}
         commands.predict(
