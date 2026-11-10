@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from src.app.config import DataMateConfig
+from src.agents.question_budget import BudgetedClient, QuestionBudget, QuestionBudgetExceeded
 from src.domain.rulebook import CalendarResolver, ParsedRulebook
 from src.runtime.sandbox import execute_python_in_sandbox
 from src.domain.sanitizer import VALID_TYPES, sanitize_submission_record
@@ -152,9 +153,17 @@ async def solve_question(
     llm_client: Any,
     config: DataMateConfig,
     trace_path: Path | None = None,
+    question_budget: QuestionBudget | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Solve one DataMate question via ReAct Python execution + self-verification."""
     t0 = time.perf_counter()
+    budget = question_budget or (
+        llm_client.budget if isinstance(llm_client, BudgetedClient) else QuestionBudget(
+            config.max_question_steps, config.max_model_calls, config.question_timeout_sec,
+        )
+    )
+    if not isinstance(llm_client, BudgetedClient) or llm_client.budget is not budget:
+        llm_client = BudgetedClient(llm_client, budget)
     qid = question_item["id"]
     biz_id = question_item["business_id"]
     question_text = question_item["question"]
@@ -231,13 +240,18 @@ async def solve_question(
         trace_steps.append(step)
         save_progress()
 
-    if hasattr(llm_client, "start_conversation"):
+    if (budget.remaining_steps and budget.model_calls < budget.max_model_calls
+            and budget.remaining_time > 0 and hasattr(llm_client, "start_conversation")):
         await llm_client.start_conversation()
 
     with tempfile.TemporaryDirectory(prefix="dm_qstate_") as q_state_dir:
         state_pkl_path = str(Path(q_state_dir) / "session.pkl")
 
         for turn in range(1, config.max_turns + 1):
+            try:
+                budget.consume_step()
+            except QuestionBudgetExceeded:
+                break
             messages = _compact_history_if_needed(messages, biz_meta, max_total_chars=12800)
             max_comp = 2200 if turn < config.max_turns else 1500
 
@@ -249,6 +263,9 @@ async def solve_question(
                     reasoning_effort="low",
                     seed=config.seed,
                 )
+            except QuestionBudgetExceeded as exc:
+                record_step({"turn": turn, "error": str(exc)})
+                break
             except ValueError:
                 if config.llm_backend == "chatgpt_web":
                     record_step({"turn": turn, "error": "Invalid ChatGPT Web response"})
@@ -263,6 +280,9 @@ async def solve_question(
                         reasoning_effort="low",
                         seed=config.seed,
                     )
+                except QuestionBudgetExceeded as exc2:
+                    record_step({"turn": turn, "error": str(exc2)})
+                    break
                 except Exception as exc2:
                     record_step({"turn": turn, "error": str(exc2)})
                     if config.llm_backend == "chatgpt_web":
@@ -280,13 +300,18 @@ async def solve_question(
             logger.info("%s turn %d: received response (%d chars, code=%s, json=%s)", qid, turn, len(content), bool(code), bool(json_ans))
 
             if code:
+                try:
+                    sandbox_timeout = min(config.sandbox_timeout_sec, max(1, int(budget.require_time())))
+                except QuestionBudgetExceeded as exc:
+                    record_step({"turn": turn, "error": str(exc)})
+                    break
                 sbx = await execute_python_in_sandbox(
                     code,
                     bundle_pkl=biz_meta["bundle_pkl"],
                     as_of_date=as_of_date,
                     calendar_csv=calendar_csv_path,
                     date_ctx=date_ctx,
-                    timeout_sec=config.sandbox_timeout_sec,
+                    timeout_sec=sandbox_timeout,
                     state_pkl=state_pkl_path,
                 )
                 logger.info("%s turn %d: sandbox ok=%s, stdout=%d chars, stderr=%d chars", qid, turn, sbx["ok"], len(sbx["stdout"]), len(sbx["stderr"]))
@@ -411,6 +436,7 @@ async def solve_question(
         "elapsed_time": elapsed,
         "turns_used": len(trace_steps),
         "execution_trace": trace_steps,
+        "question_budget": budget.summary(),
     }
     return final_record, log_payload
 

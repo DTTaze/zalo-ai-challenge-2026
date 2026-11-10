@@ -1,5 +1,7 @@
 # Kế Hoạch Chuẩn Hóa & Refactor Schema Database Theo Từng Business (`dev_001` – `dev_014`)
 
+Hướng triển khai dùng chung cho train, public và private test được trình bày trong [kế hoạch chuẩn hóa bằng code](datamate-code-refactor-plan.md), dựa trên khảo sát train ngày 10/11/2026. Tài liệu dưới đây ghi lại thiết kế refactor riêng của public test để đối chiếu.
+
 > [!IMPORTANT]
 > **Các quyết định thiết kế đã chốt:**
 >
@@ -302,6 +304,8 @@ Sau chuẩn hóa, các cột toàn NULL trong bảng có dữ liệu được b�
 Các cột tiền được xác định theo tên và ngữ cảnh của bảng. SQLite lưu số tiền theo đồng bằng `INTEGER` nếu mọi giá trị là số nguyên, hoặc `REAL` nếu có phần lẻ. Bộ đọc hiểu các cách ghi như `45,000`, `45.000đ`, `45 000`, `45k`, `1,5tr` và `1tr5`. Manifest ghi `money_columns` và số lần xuất hiện của giá trị không đọc được trong `invalid_money`. Ô trống và giá trị không đọc được lưu `NULL`.
 
 Tên cột công khai trong SQLite dùng `snake_case` không dấu. Các nhãn cùng nghĩa dùng chung tên. Ví dụ, `Addr` và `DiaChiLienHe` dùng `dia_chi`, `Phone` và `SĐT` dùng `so_dien_thoai`, còn `Phí ship` và `PhiVanChuyen` dùng `phi_van_chuyen`. DataFrame nội bộ giữ tên đang dùng và công cụ truy vấn chấp nhận cả tên SQL để tương thích.
+
+Trong các bảng đơn hàng đã chuẩn hóa, `id_don_hang` là khóa liên kết tới `DonHang_Chuan`, với một dòng cho mỗi đơn ở bảng này. `ten_khach_hang` lưu tên chuẩn và là NULL với khách lẻ. Các shop dùng mã khách giữ thêm `ma_khach_hang` để phân biệt khách trùng tên. `trang_thai_don_hang` dùng bốn giá trị theo rulebook là hoàn thành, huỷ, trả hàng và đang giao. Nhãn trong cột trạng thái gốc được giữ ở `trang_thai_don_hang_nguon` khi có.
 
 Bảng `column_mapping` trong `databases/refactored/public_test_all.sqlite` ánh xạ tên SQL về tiêu đề nguyên văn đã xác minh. Tra theo `table_name` và `sql_column`. Mỗi vị trí tiêu đề nguồn có một dòng. `source_file` là đường dẫn tương đối từ `datasets/public_test/data`; `source_sheet`, `header_row` và `header_column` xác định vị trí trong Excel. Cột tự sinh hoặc chưa xác minh được tiêu đề trực tiếp có `source_header` là NULL. Chạy `python -m scripts.export.export_public_test_column_mapping` để tạo lại bảng này sau khi xuất file tổng.
 

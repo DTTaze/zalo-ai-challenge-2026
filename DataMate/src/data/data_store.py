@@ -90,10 +90,35 @@ class BusinessStore:
         for key, sql_name, columns_json, count in rows:
             details = manifests.get(key, {})
             aliases = dict(details.get("column_aliases", {}))
+            members = self.schema_manifest.get("combined_tables", {}).get(key, {}).get("source_tables", [])
+            semantic = dict(details.get("semantic_aliases", {}))
+            if members:
+                first = manifests.get(members[0], {}).get("semantic_aliases", {})
+                semantic = {
+                    role: column for role, column in first.items()
+                    if all(manifests.get(member, {}).get("semantic_aliases", {}).get(role) == column for member in members)
+                }
+            aliases.update(semantic)
             if business and key in manifests:
-                names = sqlite_column_map(business, key, details["columns"])
+                names = sqlite_column_map(business, key, details["columns"], primary_key=details.get("primary_key"))
                 aliases.update({physical: logical for logical, physical in names.items() if physical != logical})
-            catalog[key] = {"sql_name": sql_name, "columns": json.loads(columns_json), "rows": count, "column_aliases": aliases}
+            catalog[key] = {
+                "sql_name": sql_name, "columns": json.loads(columns_json), "rows": count,
+                "column_aliases": aliases,
+                "semantic_aliases": semantic,
+                "semantic_conflicts": details.get("semantic_conflicts", {}),
+                "semantic_review": details.get("semantic_review", {}),
+                "empty_columns": details.get("empty_columns", []),
+                "money_columns": details.get("money_columns", []),
+                "money_role_review": details.get("money_role_review", {}),
+                "ambiguous_money": details.get("ambiguous_money", {}),
+                "quantity_review": details.get("quantity_review", {}),
+                "profile": details.get("profile", {}),
+                "relationship_candidates": [
+                    item for item in self.schema_manifest.get("relationships", []) if item["left_table"] == key
+                ],
+                "source_tables": members,
+            }
         return catalog
 
     def read_table(self, key: str, catalog: dict[str, dict[str, Any]] | None = None) -> pd.DataFrame:

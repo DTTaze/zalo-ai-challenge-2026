@@ -1,0 +1,88 @@
+import pickle
+
+import pandas as pd
+
+from src.data.data_store import BusinessStore
+from src.data.common_normalizer import normalize_common_tables
+from src.data.query_tools import execute_tool
+from src.data.semantic_columns import semantic_aliases
+
+
+def test_semantic_alias_resolves_query_while_preserving_source_headers(tmp_path) -> None:
+    table = pd.DataFrame({"Addr": ["Hà Nội", "Huế"], "Phone": ["0123", "0456"],
+                          "Qty": [2, 3], "ĐG": [10, 20]})
+    aliases, conflicts, reviews = semantic_aliases(table, ["ĐG"])
+    assert conflicts == {}
+    assert reviews == {}
+    assert aliases == {
+        "dia_chi": "Addr", "so_dien_thoai": "Phone",
+        "so_luong": "Qty", "don_gia": "ĐG",
+    }
+    path = tmp_path / "bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": table}, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(path), "schema_manifest": {
+        "pipeline": "common", "tables": {"sales": {"semantic_aliases": aliases}},
+    }})
+
+    result = execute_tool(store, {"tool": "aggregate", "args": {
+        "tables": ["sales"], "metric": {"op": "sum", "column": "so_luong", "number_kind": "qty"},
+    }})
+
+    assert result["value"] == 5
+    assert store.read_table("sales").columns.tolist()[:4] == ["__dm_row__", "Addr", "Phone", "Qty"]
+
+
+def test_semantic_alias_does_not_choose_between_duplicate_meanings() -> None:
+    table = pd.DataFrame({"Addr": ["Hà Nội"], "dc": ["Huế"], "Phone": ["0123"]})
+    aliases, conflicts, reviews = semantic_aliases(table)
+
+    assert "dia_chi" not in aliases
+    assert conflicts == {"dia_chi": ["Addr", "dc"]}
+    assert reviews == {}
+
+
+def test_ambiguous_abbreviations_need_value_and_money_role_evidence() -> None:
+    frame = pd.DataFrame({
+        "dc": ["100k", "200k"], "SL": ["đang giao", "chờ xử lý"],
+        "ĐG": ["đang giao", "đã giao"], "UnitPrice": ["50k", "60k"],
+    })
+
+    _, manifest = normalize_common_tables({"unknown": frame})
+    details = manifest["tables"]["unknown"]
+
+    assert details["semantic_aliases"]["don_gia"] == "UnitPrice"
+    assert "dia_chi" not in details["semantic_aliases"]
+    assert "so_luong" not in details["semantic_aliases"]
+    assert details["semantic_review"] == {
+        "dc": "numeric_values_not_address_evidence",
+        "SL": "low_quantity_parse_rate",
+        "ĐG": "money_role_not_verified",
+    }
+    assert details["money_columns"] == ["UnitPrice"]
+
+
+def test_order_product_and_status_aliases_keep_original_columns() -> None:
+    frame = pd.DataFrame({
+        "MaHoaDon": ["001", "002"],
+        "Mã SKU": ["SP01", "SP02"],
+        "Trạng thái đơn hàng": ["đã giao", "đang giao"],
+    })
+
+    tables, manifest = normalize_common_tables({"chi_tiet_don": frame})
+
+    assert tables["chi_tiet_don"].equals(frame)
+    assert manifest["tables"]["chi_tiet_don"]["semantic_aliases"] == {
+        "ma_don_hang": "MaHoaDon",
+        "ma_san_pham": "Mã SKU",
+        "trang_thai_don_hang": "Trạng thái đơn hàng",
+    }
+
+
+def test_duplicate_order_identifiers_remain_a_reviewable_conflict() -> None:
+    frame = pd.DataFrame({"Mã đơn": ["A"], "MaHoaDon": ["B"]})
+
+    aliases, conflicts, _ = semantic_aliases(frame)
+
+    assert "ma_don_hang" not in aliases
+    assert conflicts["ma_don_hang"] == ["Mã đơn", "MaHoaDon"]

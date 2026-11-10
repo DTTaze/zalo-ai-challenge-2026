@@ -26,7 +26,7 @@ class DatasetSplit:
     references: dict[str, Prediction]
 
     @classmethod
-    def load(cls, root: Path) -> "DatasetSplit":
+    def load(cls, root: Path, *, load_references: bool = True) -> "DatasetSplit":
         questions_path = root / "questions.jsonl"
         questions = [
             json.loads(line)
@@ -34,8 +34,12 @@ class DatasetSplit:
             if line.strip()
         ]
         references_path = root / "answers.jsonl"
-        references = load_jsonl_map(references_path) if references_path.exists() else {}
+        references = load_jsonl_map(references_path) if load_references and references_path.exists() else {}
         return cls(root=root, questions=questions, references=references)
+
+    def load_reference_map(self) -> dict[str, Prediction]:
+        path = self.root / "answers.jsonl"
+        return load_jsonl_map(path) if path.exists() else {}
 
     @property
     def rulebook_path(self) -> Path:
@@ -47,6 +51,10 @@ class DatasetSplit:
 
     def select(self, selection: "RunSelection") -> list[Question]:
         questions = self.questions
+        if selection.question_ids:
+            unknown = selection.question_ids - {question["id"] for question in questions}
+            if unknown:
+                raise ValueError(f"Unknown question IDs: {sorted(unknown)[:5]}")
         if selection.business_id:
             questions = [q for q in questions if q["business_id"] == selection.business_id]
         if selection.question_ids:
@@ -115,3 +123,32 @@ def pending_questions(
         or (retry_abstain and predictions[question["id"]].get("type") == "abstain")
     ]
     return sorted(pending, key=lambda question: (question["business_id"], question["id"]))
+
+
+def load_question_ids(path: Path) -> set[str]:
+    """Read exact question IDs from txt, JSON, or JSONL without guessing rows."""
+    content = path.read_text(encoding="utf-8").strip()
+    if not content:
+        return set()
+    try:
+        parsed = json.loads(content)
+    except json.JSONDecodeError:
+        parsed = []
+        for line in content.splitlines():
+            if not line.strip():
+                continue
+            try:
+                parsed.append(json.loads(line))
+            except json.JSONDecodeError:
+                parsed.append(line.strip())
+    if not isinstance(parsed, list):
+        parsed = [parsed]
+    ids: list[str] = []
+    for item in parsed:
+        raw = item.get("id") if isinstance(item, dict) else item
+        if not isinstance(raw, str) or not raw.strip():
+            raise ValueError(f"Invalid question ID in {path}: {item!r}")
+        ids.append(raw.strip())
+    if len(ids) != len(set(ids)):
+        raise ValueError(f"Duplicate question IDs in {path}")
+    return set(ids)
