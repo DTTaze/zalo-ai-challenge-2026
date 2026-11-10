@@ -15,7 +15,7 @@ from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
     _STATUS_COL_CANDIDATES, _WALKIN_CUSTOMER_FOLDED, _fold_series,
-    _fold_text_scalar, _invalid_money_in_selection, _numeric, _pick_canonical_label, _require_column,
+    _fold_text_scalar, _identity_series, _invalid_money_in_selection, _numeric, _pick_canonical_label, _require_column,
     _strip_subtotal_rows,
 )
 from src.domain.tools.serialization import plain as _plain
@@ -318,7 +318,7 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         if code_col and group_col == code_col:
             named_orders["__dm_cust_key__"] = named_orders[code_col].astype(str).str.strip()
         else:
-            named_orders["__dm_cust_key__"] = _fold_series(named_orders[group_col])
+            named_orders["__dm_cust_key__"] = _identity_series(named_orders[group_col])
 
         cust_sums = named_orders.groupby("__dm_cust_key__", sort=False)["__dm_outstanding__"].sum()
         cust_sums = cust_sums[cust_sums > 1e-6]

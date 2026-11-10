@@ -13,7 +13,7 @@ from src.data.unit_rules import unit_key
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
-    _aggregate, _base_query, _fold_series, _invalid_money_in_selection, _numeric, _pick_canonical_label,
+    _aggregate, _base_query, _identity_series, _invalid_money_in_selection, _numeric, _pick_canonical_label,
     _require_column, _unsupported_metric,
 )
 from src.domain.tools.serialization import plain as _plain
@@ -69,9 +69,9 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
     ):
         gcol = groups[0]
         sub_df = df.copy()
-        sub_df["__dm_fold_group__"] = _fold_series(sub_df[gcol])
+        sub_df["__dm_identity_group__"] = _identity_series(sub_df[gcol])
         rows = []
-        for fkey, part in sub_df.groupby("__dm_fold_group__", dropna=False, sort=False):
+        for fkey, part in sub_df.groupby("__dm_identity_group__", dropna=False, sort=False):
             disp = _pick_canonical_label(part[gcol]) if pd.notna(fkey) and fkey != "" else None
             rows.append({"group": {gcol: _plain(disp)}, "value": _aggregate(part, metric)})
         rows.sort(key=lambda row: row["value"] if isinstance(row["value"], (int, float)) else str(row["value"]),

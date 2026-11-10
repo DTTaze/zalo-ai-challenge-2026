@@ -91,6 +91,33 @@ def _fold_series(series: pd.Series) -> pd.Series:
     return s_str.map(mapping)
 
 
+def _identity_scalar(value: Any) -> str:
+    """Ignore case, whitespace, and punctuation without losing Vietnamese letters."""
+    if pd.isna(value):
+        return ""
+    normalized = unicodedata.normalize("NFC", str(value)).casefold()
+    return "".join(
+        char for char in normalized
+        if not char.isspace() and not unicodedata.category(char).startswith("P")
+    )
+
+
+def _identity_series(series: pd.Series) -> pd.Series:
+    """Attach an unaccented spelling only when it has one accented candidate."""
+    s_str = series.astype("string")
+    keys = {value: _identity_scalar(value) for value in s_str.dropna().unique()}
+    accented_by_fold: dict[str, set[str]] = {}
+    for key in keys.values():
+        folded = _fold_text_scalar(key)
+        if key != folded:
+            accented_by_fold.setdefault(folded, set()).add(key)
+    mapping = {}
+    for value, key in keys.items():
+        candidates = accented_by_fold.get(_fold_text_scalar(key), set())
+        mapping[value] = next(iter(candidates)) if key == _fold_text_scalar(key) and len(candidates) == 1 else key
+    return s_str.map(mapping)
+
+
 def _pick_canonical_label(series: pd.Series) -> Any:
     """Choose the best display spelling from a group of folded variants (Rulebook §3 & §8).
 
