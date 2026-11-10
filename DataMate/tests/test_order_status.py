@@ -104,3 +104,30 @@ def test_revenue_excludes_unaccented_return_label_using_shared_classifier(tmp_pa
         "period": {"from": "2026-07-01", "to": "2026-07-31"},
     }})
     assert result["value"] == 100
+
+
+def test_revenue_keeps_status_evidence_when_order_id_is_missing(tmp_path) -> None:
+    frame = pd.DataFrame({
+        "Mã đơn hàng": [None, "A"],
+        "Ngày đặt hàng": ["2026-07-01", "2026-07-02"],
+        "Trạng thái đơn hàng": ["đợi đối soát", "hoàn thành"],
+        "Thành tiền": [50, 100],
+    })
+    path = tmp_path / "bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": frame}, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(path)})
+    args = {
+        "tables": ["sales"], "order_id_col": "Mã đơn hàng", "date_col": "Ngày đặt hàng",
+        "status_col": "Trạng thái đơn hàng", "amount_col": "Thành tiền", "mode": "revenue",
+        "period": {"from": "2026-07-01", "to": "2026-07-31"},
+    }
+    unresolved = execute_tool(store, {"tool": "revenue_clean", "args": args})
+    assert unresolved["suggested_type"] == "unanswerable"
+    assert unresolved["evidence"]["unknown_status_rows"] == 1
+
+    frame.loc[0, "Trạng thái đơn hàng"] = "huy"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": frame}, "combined_tables": {}}, stream)
+    cancelled = execute_tool(BusinessStore({"bundle_pkl": str(path)}), {"tool": "revenue_clean", "args": args})
+    assert cancelled["value"] == 100

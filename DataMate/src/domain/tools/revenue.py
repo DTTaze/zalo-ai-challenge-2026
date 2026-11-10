@@ -98,12 +98,14 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
         nonempty_status = raw_status.notna() & raw_status.astype("string").str.strip().ne("").fillna(False)
         unknown_status = nonempty_status & classified.isna()
         if order_id_col:
-            cancel_oids = set(df_all.loc[row_cancel, order_id_col].dropna().unique())
-            return_oids = set(df_all.loc[row_return, order_id_col].dropna().unique())
-            unknown_oids = set(df_all.loc[unknown_status, order_id_col].dropna().unique())
-            is_cancelled = df_all[order_id_col].isin(cancel_oids)
-            is_returned = df_all[order_id_col].isin(return_oids)
-            unknown_status = df_all[order_id_col].isin(unknown_oids)
+            order_ids = df_all[order_id_col]
+            missing_order_id = order_ids.isna() | order_ids.astype("string").str.strip().eq("").fillna(False)
+            cancel_oids = set(order_ids.loc[row_cancel & ~missing_order_id].unique())
+            return_oids = set(order_ids.loc[row_return & ~missing_order_id].unique())
+            unknown_oids = set(order_ids.loc[unknown_status & ~missing_order_id].unique())
+            is_cancelled = order_ids.isin(cancel_oids) | (missing_order_id & row_cancel)
+            is_returned = order_ids.isin(return_oids) | (missing_order_id & row_return)
+            unknown_status = order_ids.isin(unknown_oids) | (missing_order_id & unknown_status)
         else:
             is_cancelled = row_cancel
             is_returned = row_return
