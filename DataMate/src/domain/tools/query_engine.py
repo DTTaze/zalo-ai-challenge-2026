@@ -118,6 +118,50 @@ def _identity_series(series: pd.Series) -> pd.Series:
     return s_str.map(mapping)
 
 
+def _identity_value_mask(series: pd.Series, values: list[Any]) -> pd.Series:
+    """Resolve spelling variants without selecting two different accented names."""
+    identities = _identity_series(series)
+    available = set(identities.dropna().unique())
+    targets = []
+    for value in values:
+        key = _identity_scalar(value)
+        if key in available:
+            targets.append(key)
+            continue
+        folded = _fold_text_scalar(key)
+        candidates = [candidate for candidate in available if _fold_text_scalar(candidate) == folded]
+        if len(candidates) > 1:
+            raise ToolPlanError(f"Ambiguous spelling {value!r}; use a name with exact Vietnamese diacritics")
+        targets.append(candidates[0] if candidates else key)
+    return identities.isin(targets)
+
+
+def _identity_contains_mask(series: pd.Series, value: Any) -> pd.Series:
+    identities = _identity_series(series)
+    target = _identity_scalar(value)
+    exact = identities.str.contains(target, regex=False, na=False)
+    if exact.any():
+        return exact
+    folded = identities.map(_fold_text_scalar)
+    candidate = folded.str.contains(_fold_text_scalar(target), regex=False, na=False)
+    matched = identities.loc[candidate].dropna().unique()
+    by_fold: dict[str, set[str]] = {}
+    for key in matched:
+        by_fold.setdefault(_fold_text_scalar(key), set()).add(key)
+    if any(len(keys) > 1 for keys in by_fold.values()):
+        raise ToolPlanError(f"Ambiguous spelling {value!r}; use a name with exact Vietnamese diacritics")
+    return candidate
+
+
+def _is_name_label_column(column: str) -> bool:
+    header = re.sub(r"[^a-z0-9]+", " ", _fold_text_scalar(column).replace("_", " ")).strip()
+    words = set(header.split())
+    if words.intersection({"ma", "id", "code", "sku", "so"}):
+        return False
+    return bool(words.intersection({"khach", "customer", "client", "ten", "name", "nhom", "group", "category"})
+                or any(phrase in header for phrase in ("san pham", "mat hang", "hang ban", "ten goi")))
+
+
 def _pick_canonical_label(series: pd.Series) -> Any:
     """Choose the best display spelling from a group of folded variants (Rulebook §3 & §8).
 
@@ -561,9 +605,12 @@ def _apply_filters(df: pd.DataFrame, filters: Any) -> pd.DataFrame:
             if not isinstance(value, list) or len(value) > 100:
                 raise ToolPlanError(f"{op} filter needs a list of at most 100 values")
             use_exact_accents = bool(item.get("exact_accents", False))
-            norm_s = _norm_ws_series(s) if use_exact_accents else _fold_series(s)
-            norm_fn = _norm_ws_scalar if use_exact_accents else _fold_text_scalar
-            mask = norm_s.isin([norm_fn(x) for x in value])
+            if use_exact_accents:
+                mask = _norm_ws_series(s).isin([_norm_ws_scalar(x) for x in value])
+            elif _is_name_label_column(col) and not pd.api.types.is_numeric_dtype(s.dtype):
+                mask = _identity_value_mask(s, value)
+            else:
+                mask = _fold_series(s).isin([_fold_text_scalar(x) for x in value])
             if op in {"not_in", "nin"}:
                 mask = ~mask
         elif op in {"eq", "neq", "contains", "not_contains"}:
@@ -604,14 +651,22 @@ def _apply_filters(df: pd.DataFrame, filters: Any) -> pd.DataFrame:
                         pass
             if not date_handled:
                 use_exact_accents = bool(item.get("exact_accents", False))
-                norm_s = _norm_ws_series(s) if use_exact_accents else _fold_series(s)
-                norm_fn = _norm_ws_scalar if use_exact_accents else _fold_text_scalar
                 if op in {"contains", "not_contains"}:
-                    mask = norm_s.str.contains(norm_fn(value), regex=False, na=False)
+                    if use_exact_accents:
+                        mask = _norm_ws_series(s).str.contains(_norm_ws_scalar(value), regex=False, na=False)
+                    elif _is_name_label_column(col) and not pd.api.types.is_numeric_dtype(s.dtype):
+                        mask = _identity_contains_mask(s, value)
+                    else:
+                        mask = _fold_series(s).str.contains(_fold_text_scalar(value), regex=False, na=False)
                     if op == "not_contains":
                         mask = ~mask
                 else:
-                    mask = norm_s == norm_fn(value)
+                    if use_exact_accents:
+                        mask = _norm_ws_series(s).eq(_norm_ws_scalar(value))
+                    elif _is_name_label_column(col) and not pd.api.types.is_numeric_dtype(s.dtype):
+                        mask = _identity_value_mask(s, [value])
+                    else:
+                        mask = _fold_series(s).eq(_fold_text_scalar(value))
                     if op == "neq":
                         mask = ~mask
         elif op == "between":

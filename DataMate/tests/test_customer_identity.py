@@ -5,9 +5,10 @@ from __future__ import annotations
 import pickle
 
 import pandas as pd
+import pytest
 
 from src.data.data_store import BusinessStore
-from src.data.query_tools import execute_tool
+from src.data.query_tools import ToolPlanError, execute_tool
 
 
 def _store(tmp_path, tables: dict[str, pd.DataFrame]) -> BusinessStore:
@@ -55,3 +56,72 @@ def test_debt_counts_distinct_accented_names_without_codes(tmp_path) -> None:
         },
     })
     assert result["value"] == 2
+
+
+def test_exact_name_filter_keeps_accent_collision_separate(tmp_path) -> None:
+    sales = pd.DataFrame({
+        "Khách hàng": ["Tống An", "Tông An", "Nguyễn Văn A", "Nguyen Van A"],
+        "Tổng tiền": [100, 200, 30, 70],
+    })
+    store = _store(tmp_path, {"sales": sales})
+    args = {
+        "tables": ["sales"],
+        "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+    }
+
+    exact = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Khách hàng", "op": "eq", "value": "Tống An"}],
+    }})
+    assert exact["value"] == 100
+
+    unique_variant = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Khách hàng", "op": "eq", "value": "Nguyen Van A"}],
+    }})
+    assert unique_variant["value"] == 100
+
+    named_pair = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Khách hàng", "op": "in", "value": ["Tống An", "Tông An"]}],
+    }})
+    assert named_pair["value"] == 300
+
+    contains = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Khách hàng", "op": "contains", "value": "Tống"}],
+    }})
+    assert contains["value"] == 100
+
+    with pytest.raises(ToolPlanError, match="Ambiguous spelling"):
+        execute_tool(store, {"tool": "aggregate", "args": {
+            **args, "filters": [{"column": "Khách hàng", "op": "eq", "value": "Tong An"}],
+        }})
+    with pytest.raises(ToolPlanError, match="Ambiguous spelling"):
+        execute_tool(store, {"tool": "aggregate", "args": {
+            **args, "filters": [{"column": "Khách hàng", "op": "contains", "value": "Tong"}],
+        }})
+
+
+def test_name_matching_does_not_change_codes_or_signed_numbers(tmp_path) -> None:
+    rows = pd.DataFrame({"Mã": ["A-1", "A1"], "Số lượng": [-1, 1]})
+    store = _store(tmp_path, {"rows": rows})
+    args = {"tables": ["rows"], "metric": {"op": "count_rows"}}
+
+    code = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Mã", "op": "eq", "value": "A-1"}],
+    }})
+    assert code["value"] == 1
+
+    negative = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Số lượng", "op": "eq", "value": -1}],
+    }})
+    assert negative["value"] == 1
+
+
+def test_status_grouping_still_uses_status_spelling_normalization(tmp_path) -> None:
+    rows = pd.DataFrame({
+        "Trạng thái": ["Đã huỷ", "Đã hủy"], "Số lượng": [1, 2],
+    })
+    result = execute_tool(_store(tmp_path, {"rows": rows}), {"tool": "aggregate", "args": {
+        "tables": ["rows"], "group_by": ["Trạng thái"],
+        "metric": {"op": "sum", "column": "Số lượng", "number_kind": "qty"},
+    }})
+    assert len(result["value"]) == 1
+    assert result["value"][0]["value"] == 3
