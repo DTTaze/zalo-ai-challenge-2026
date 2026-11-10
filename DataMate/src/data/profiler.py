@@ -213,7 +213,8 @@ def compile_business_bundle(
             with source.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256")
             fingerprint.update(digest.digest())
-    stamp = f"{normalization_mode}:{SCHEMA_VERSION}:{NORMALIZER_VERSION}:common-{COMMON_VERSION}:{fingerprint.hexdigest()}"
+    mode_version = f"legacy-{NORMALIZER_VERSION}" if normalized else f"common-{COMMON_VERSION}"
+    stamp = f"{normalization_mode}:{SCHEMA_VERSION}:{mode_version}:{fingerprint.hexdigest()}"
     out_dir = cache_root / split_dir.name / business_id
     meta_pkl = out_dir / "meta.pkl"
     if not force_rebuild and meta_pkl.is_file():

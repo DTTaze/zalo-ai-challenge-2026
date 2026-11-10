@@ -82,6 +82,8 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         found_mc = [c for c in df_orders.columns if c.strip().lower() in _PAYMENT_METHOD_COL_CANDIDATES]
         if found_mc:
             method_col = found_mc[0]
+    if method_col:
+        method_col = _require_column(df_orders, method_col)
 
     channel_col = args.get("channel_col")
     if not channel_col:

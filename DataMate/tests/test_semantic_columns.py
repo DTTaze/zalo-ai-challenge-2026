@@ -86,3 +86,14 @@ def test_duplicate_order_identifiers_remain_a_reviewable_conflict() -> None:
 
     assert "ma_don_hang" not in aliases
     assert conflicts["ma_don_hang"] == ["Mã đơn", "MaHoaDon"]
+
+
+def test_train_payment_and_sales_channel_headers_share_roles() -> None:
+    frame = pd.DataFrame({"Phương thức TT": ["cash"], "Bán qua": ["store"]})
+    aliases, conflicts, reviews = semantic_aliases(frame)
+    assert aliases == {
+        "phuong_thuc_thanh_toan": "Phương thức TT",
+        "kenh_ban": "Bán qua",
+    }
+    assert conflicts == {}
+    assert reviews == {}

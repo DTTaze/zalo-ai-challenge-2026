@@ -37,3 +37,28 @@ def payment_method(value: Any) -> str | None:
     if re.search(r"\bcard\b|^the$", method):
         return "Thẻ"
     return None
+
+
+def profile_payment_method(frame: pd.DataFrame, column: str) -> dict[str, Any]:
+    """Summarize payment labels, retaining source addresses for unknown ones."""
+    raw = frame[column]
+    classified = raw.map(payment_method)
+    empty = raw.isna() | raw.astype("string").str.strip().eq("").fillna(False)
+    unknown = ~empty & classified.isna()
+    examples = []
+    for _, row in frame.loc[unknown].head(5).iterrows():
+        examples.append({
+            "value": str(row[column]),
+            "file": row.get("__source_file__"),
+            "sheet": row.get("__sheet__"),
+            "row": row.get("__source_row__"),
+        })
+    return {
+        "column": column,
+        "counts": {method: int(classified.eq(method).sum()) for method in (
+            "Ghi nợ", "COD", "Chuyển khoản", "Tiền mặt", "Ví điện tử", "Thẻ",
+        )},
+        "empty_rows": int(empty.sum()),
+        "unknown_rows": int(unknown.sum()),
+        "unknown_examples": examples,
+    }

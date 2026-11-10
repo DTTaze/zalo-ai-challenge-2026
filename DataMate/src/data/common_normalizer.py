@@ -8,12 +8,13 @@ import pandas as pd
 
 from src.data.money_columns import is_money_column, normalize_money_columns
 from src.data.order_status import profile_order_status
+from src.data.payment_method import profile_payment_method
 from src.data.quantity_columns import normalize_quantity_column
 from src.data.semantic_columns import semantic_aliases
 from src.data.relationship_profile import profile_key_relationships
 from src.data.table_profile import profile_table
 
-COMMON_VERSION = 20
+COMMON_VERSION = 21
 
 
 def normalize_common_tables(
@@ -48,6 +49,8 @@ def normalize_common_tables(
         aliases, conflicts, semantic_review = semantic_aliases(result, monetary)
         status_column = aliases.get("trang_thai_don_hang")
         status_profile = profile_order_status(result, status_column) if status_column else {}
+        payment_method_column = aliases.get("phuong_thuc_thanh_toan")
+        payment_method_profile = profile_payment_method(result, payment_method_column) if payment_method_column else {}
         quantity = aliases.get("so_luong")
         quantity_report: dict[str, Any] = {}
         if quantity and quantity not in monetary:
@@ -77,6 +80,7 @@ def normalize_common_tables(
             "semantic_conflicts": conflicts,
             "semantic_review": semantic_review,
             "status_profile": status_profile,
+            "payment_method_profile": payment_method_profile,
             "column_mapping": column_mapping,
             "removed_rows": frame.attrs.get("removed_rows", []),
             "source_row_audit": frame.attrs.get("source_row_audit", {}),

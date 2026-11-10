@@ -109,6 +109,7 @@ class BusinessStore:
                 "semantic_conflicts": details.get("semantic_conflicts", {}),
                 "semantic_review": details.get("semantic_review", {}),
                 "status_profile": details.get("status_profile", {}),
+                "payment_method_profile": details.get("payment_method_profile", {}),
                 "empty_columns": details.get("empty_columns", []),
                 "money_columns": details.get("money_columns", []),
                 "money_role_review": details.get("money_role_review", {}),

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import pickle
+from pathlib import Path
 
 import openpyxl
 import pandas as pd
@@ -298,6 +299,29 @@ def test_compiler_cache_changes_with_split_calendar(tmp_path) -> None:
     second = compile_business_bundle(split, "arbitrary_shop", tmp_path / "cache")
 
     assert first["schema_stamp"] != second["schema_stamp"]
+
+
+def test_common_cache_ignores_legacy_export_version(tmp_path, monkeypatch) -> None:
+    import src.data.common_normalizer as common_normalizer
+    import src.data.schema_normalizer as schema_normalizer
+
+    split = tmp_path / "new_split"
+    business = split / "data" / "arbitrary_shop"
+    business.mkdir(parents=True)
+    (business / "sales.csv").write_text("Mã đơn,Tiền\nA,100\n", encoding="utf-8")
+    (split / "rulebook.md").write_text("Tháng tính theo lịch", encoding="utf-8")
+
+    first = compile_business_bundle(split, "arbitrary_shop", tmp_path / "cache")
+    bundle = first["bundle_pkl"]
+    first_mtime = Path(bundle).stat().st_mtime_ns
+    monkeypatch.setattr(schema_normalizer, "NORMALIZER_VERSION", schema_normalizer.NORMALIZER_VERSION + 1)
+    unchanged = compile_business_bundle(split, "arbitrary_shop", tmp_path / "cache")
+    assert unchanged["schema_stamp"] == first["schema_stamp"]
+    assert Path(bundle).stat().st_mtime_ns == first_mtime
+
+    monkeypatch.setattr(common_normalizer, "COMMON_VERSION", common_normalizer.COMMON_VERSION + 1)
+    changed = compile_business_bundle(split, "arbitrary_shop", tmp_path / "cache")
+    assert changed["schema_stamp"] != first["schema_stamp"]
 
 
 def test_compiler_combines_only_tables_from_same_source_family(tmp_path) -> None:
