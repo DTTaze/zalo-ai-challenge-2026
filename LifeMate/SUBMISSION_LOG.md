@@ -12,6 +12,7 @@ Tất cả các file kết quả nộp bài được lưu trữ tập trung tạ
 | :---: | :--- | :--- | :---: | :---: | :--- | :---: |
 | **`SUB-001`** | [`sub_001_baseline_slm_score6.29000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_001_baseline_slm_score6.29000.jsonl) | `3b1912cb-02fc-4f50-a675-89cd5eaa51ee` | <span style="color: #2e7d32; font-weight: bold;">6.29000</span> | [`ASR-001`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#1-chi-tiết-lần-chạy-asr-001-baseline) | Whisper Small (ASR) + Qwen 2.5 3B (SLM Single-Shot) + Schema Trimming + `env.validate()` | 07/11/2026 13:46:26 |
 | **`SUB-002`** | [`sub_002_react_slm_score8.33000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_002_react_slm_score8.33000.jsonl) | `386d1584-f525-432d-afd6-f91fe1183a04` | <span style="color: #1565c0; font-weight: bold;">8.33000</span> | [`ASR-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#4-chi-tiết-lần-chạy-asr-002-whisper-large-v3-turbo-pretrained) | Whisper Large-v3-Turbo (ASR) + Qwen 2.5 3B (Zero-Shot Multi-Step ReAct) + Full Schema (`x-ref`/`x-one-of`) | 07/11/2026 20:52:43 |
+| **`SUB-003`** | [`sub_003_react_guardrail_score7.71000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_003_react_guardrail_score7.71000.jsonl) | `064924a4-c858-4115-ba9c-0bb654ca28c5` | <span style="color: #d32f2f; font-weight: bold;">7.71000</span> | [`ASR-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#4-chi-tiết-lần-chạy-asr-002-whisper-large-v3-turbo-pretrained) | Whisper Large-v3-Turbo (ASR) + Qwen 2.5 3B (Zero-Shot ReAct + Deduplication + Read-before-Write Guard + Ask Stop) | 09/11/2026 13:00:34 |
 
 ---
 
@@ -168,3 +169,43 @@ Schema đã xác nhận bằng `python -m zaic_tools --validate`: **634 dòng, 0
    - Lời nhắc *"Hãy thực hiện bước đầu tiên:"* cộng với mô hình Zero-Shot chưa được huấn luyện khiến Agent cố tình tìm công cụ gần giống để gọi thay vì xuất `{"finish": true}` ngay từ bước 0.
 4. **Chưa nạp trọng số Fine-tune (chạy `Qwen2.5-3B-Instruct` Zero-Shot) và lỗi nhận dạng từ `ASR-002`:**
    - Mô hình Zero-Shot chưa nắm quy tắc nghiệp vụ đặc thù của bộ dữ liệu ZAC (ví dụ: thanh toán hóa đơn phải qua `bill_payment.list_bills` → `bill_payment.pay` thay vì `banking.transfer`; đặt xe đi "khám răng chiều nay" phải đọc `calendar.list_events` để lấy địa điểm `location` làm `dropoff`).
+
+---
+
+## 6. Chi Tiết Lần Nộp `SUB-003` (`submission_react_v3_guardrail`)
+
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`SUB-003`** |
+| **File lưu trữ** | [`LifeMate/submissions/sub_003_react_guardrail_score7.71000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_003_react_guardrail_score7.71000.jsonl) |
+| **File gốc trước khi đổi tên** | `submission_react_v3_guardrail.jsonl` |
+| **Mã file ZAC UUID** | `064924a4-c858-4115-ba9c-0bb654ca28c5.jsonl` |
+| **Đầu vào ASR sử dụng** | [**`ASR-002`** (`asr_002_whisper_large_v3_turbo.jsonl`)](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#4-chi-tiết-lần-chạy-asr-002-whisper-large-v3-turbo-pretrained) |
+| **Notebook thực thi** | [`LifeMate/notebooks/04_agent_inference_v2_latest_react_colab.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/04_agent_inference_v2_latest_react_colab.ipynb) |
+| **Thời gian nộp** | `09/11/2026 13:00:34` |
+| **Người thực hiện** | **Đặng Thành Tài** |
+| **Mô tả phương pháp** | **`submission_react_v3_guardrail` (SLM - Small Language Model)** |
+| **Public Score** | <span style="color: #d32f2f; font-size: 1.25em; font-weight: bold;">7.71000</span> / 100.0 (-0.62000 so với `SUB-002`) |
+| **Tính hợp lệ** | **100% hợp lệ** (634 dòng, 1.611 tool calls, 0 lỗi schema) |
+
+### So sánh định lượng `SUB-003` so với `SUB-002` và `TRAIN Gold`:
+
+| Phân loại lời giải / Chỉ số | Gold Train (N=1545) | SUB-002 (`8.33000`) | SUB-003 (`7.71000`) | Đánh giá xu hướng `SUB-003` |
+| :--- | :---: | :---: | :---: | :--- |
+| **`read → write`** | **47.7%** | 34.7% (220 mẫu) | 31.1% (197 mẫu) | Giảm nhẹ 23 mẫu |
+| **`write` ngay (không `read`)** | **23.0%** | 28.7% (182 mẫu) | 27.8% (176 mẫu) | Vẫn thừa nhiều tham số optional |
+| **`sys.ask_missing_info`** | **14.0%** | 25.7% (163 mẫu) | **33.4% (212 mẫu)** | **Bị lạm dụng gấp 2.4 lần chuẩn** |
+| **Chỉ `read` (Conditional No-Op)** | **8.0%** | 9.8% (62 mẫu) | 7.4% (47 mẫu) | Giảm nhẹ |
+| **`[]` (rỗng - Out-of-scope)** | **7.2%** | 1.1% (7 mẫu) | **0.3% (2 mẫu)** | **Gần như triệt tiêu hoàn toàn mảng rỗng** |
+| **Trung bình call / mẫu** | **2.29** | 3.45 | **2.54** | Rút ngắn đáng kể nhờ chốt dừng sớm |
+| **Số mẫu kịch trần 6 bước (`len=6`)** | **0.6% (10 mẫu)** | 24.4% (155 mẫu) | **5.5% (35 mẫu)** | Khắc phục được lỗi over-calling |
+
+### Chẩn đoán nguyên nhân `SUB-003` bị tụt điểm xuống `7.71000`:
+1. **Lỗi hỏng mã hóa tiếng Việt (`?`) trong Prompt Notebook Colab:**
+   - Trong Cell 8 của notebook `04_agent_inference_v2_latest_react_colab.ipynb`, toàn bộ tiếng Việt có dấu bị biến thành dấu `?` (`"NG? C?NH H? TH?NG:"`, `"Y?U C?U HI?N T?I C?A NG??I D?NG:"`, `"Ti?p t?c b??c ti?p theo (ho?c finish):"`). Lỗi font này làm xáo trộn ngữ cảnh phân tích của model, khiến 580/634 mẫu bị thay đổi hành vi.
+2. **Hiệu ứng phụ của `Read-before-Write Guard` trên model Zero-Shot:**
+   - Khi Guardrail chặn một lệnh write có ID bịa và đưa lời nhắc cảnh báo, mô hình Zero-Shot chưa qua huấn luyện hoảng sợ và gọi ngay `sys.ask_missing_info` rồi thoát (`break`). Điều này đẩy số lượng `sys.ask_missing_info` lên tới **212 mẫu (33.4%)**, trong khi nhãn chuẩn chỉ có 14.0%.
+   - Ngoài ra, model gần như không dám trả về mảng rỗng `[]` (chỉ còn 2 mẫu = 0.3%), làm mất toàn bộ 7.2% điểm của nhóm Out-of-Scope.
+3. **Bẫy tham số tùy chọn (Optional Arguments) trong hàm chấm `match_single_call`:**
+   - Mô hình Zero-Shot luôn tự tiện điền thêm các tham số `label`, `repeat="once"`, `schedule_time`, trong khi nhãn chuẩn bỏ qua nếu người dùng không nói. Việc thừa tham số khiến `match_single_call` trả về `False` (0 điểm).
+   - **Kết luận:** Zero-Shot Prompting đã chạm ngưỡng trần (~8 điểm). Để vượt lên vùng **55+ điểm**, bắt buộc phải thực hiện **SFT Multi-Turn ReAct LoRA** trên 1.545 mẫu `train.jsonl` để model học chính xác schema và nghiệp vụ liên ứng dụng.
