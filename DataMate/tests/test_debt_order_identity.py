@@ -10,11 +10,15 @@ from src.data.data_store import BusinessStore
 from src.data.query_tools import execute_tool
 
 
-def _run_debt(tmp_path, orders: pd.DataFrame, *, mode: str = "total_outstanding") -> dict:
+def _run_debt(
+    tmp_path, orders: pd.DataFrame, *, mode: str = "total_outstanding",
+    payments: pd.DataFrame | None = None,
+) -> dict:
     bundle = tmp_path / "bundle.pkl"
-    payments = pd.DataFrame({
-        "order_id": ["A"], "date": ["2026-01-10"], "amount": [20],
-    })
+    if payments is None:
+        payments = pd.DataFrame({
+            "order_id": ["A"], "date": ["2026-01-10"], "amount": [20],
+        })
     with bundle.open("wb") as stream:
         pickle.dump({"tables": {"orders": orders, "payments": payments}, "combined_tables": {}}, stream)
     args = {
@@ -92,3 +96,56 @@ def test_unknown_status_blocks_only_contributing_debt_orders(tmp_path) -> None:
     assert unresolved["suggested_type"] == "unanswerable"
     assert unresolved["evidence"]["unanswerable_reason"] == "unresolved_order_status"
     assert unresolved["evidence"]["unknown_order_ids"] == ["A"]
+
+
+def test_missing_order_key_blocks_only_orders_before_cutoff(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A", None],
+        "date": ["2026-01-01", "2026-02-01"],
+        "amount": [100, 50],
+        "status": ["complete", "complete"],
+    })
+    assert _run_debt(tmp_path, orders)["value"] == 80
+
+    orders.loc[1, "date"] = "2026-01-02"
+    unresolved = _run_debt(tmp_path, orders)
+    assert unresolved["suggested_type"] == "unanswerable"
+    assert unresolved["evidence"]["unanswerable_reason"] == "missing_order_id"
+
+
+def test_missing_payment_key_blocks_only_payments_before_cutoff(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A"], "date": ["2026-01-01"],
+        "amount": [100], "status": ["complete"],
+    })
+    payments = pd.DataFrame({
+        "order_id": [None], "date": ["2026-02-01"], "amount": [20],
+    })
+    assert _run_debt(tmp_path, orders, payments=payments)["value"] == 100
+
+    payments.loc[0, "date"] = "2026-01-10"
+    unresolved = _run_debt(tmp_path, orders, payments=payments)
+    assert unresolved["suggested_type"] == "unanswerable"
+    assert unresolved["evidence"]["unanswerable_reason"] == "missing_payment_order_id"
+
+
+def test_period_debt_checks_keys_needed_by_each_mode(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A", ""],
+        "date": ["2026-01-01", "2026-01-02"],
+        "amount": [100, 50],
+        "status": ["complete", "complete"],
+    })
+    both = _run_debt(tmp_path, orders, mode="both")
+    assert both["suggested_type"] == "unanswerable"
+    assert both["evidence"]["unanswerable_reason"] == "missing_order_id"
+
+    repayment = _run_debt(tmp_path, orders, mode="repayment")
+    assert repayment["value"] == 20
+
+    payments = pd.DataFrame({
+        "order_id": [""], "date": ["2026-01-10"], "amount": [20],
+    })
+    unpaid = _run_debt(tmp_path, orders.iloc[:1], mode="repayment", payments=payments)
+    assert unpaid["suggested_type"] == "unanswerable"
+    assert unpaid["evidence"]["unanswerable_reason"] == "missing_payment_order_id"
