@@ -13,10 +13,11 @@ from src.data.dm_helpers import parse_datetime_scalar, to_money, to_qty
 from src.data.money_columns import normalize_money_columns
 from src.data.order_status import order_status
 from src.data.payment_method import payment_method
+from src.data.sales_channel import is_marketplace_channel
 from src.data.schema_columns import project_columns, prune_empty_columns
 
 SCHEMA_VERSION = 7
-NORMALIZER_VERSION = 14
+NORMALIZER_VERSION = 15
 SUPPORTED = {f"dev_{i:03}" for i in range(1, 15)}
 PROVENANCE = ("Nguồn file", "Nguồn sheet", "Dòng nguồn")
 
@@ -142,11 +143,11 @@ def annotate_orders(frame: pd.DataFrame, order: str, status: str, *, returned: s
     frame["Đơn hợp lệ"] = frame["Trạng thái chuẩn"].isin(["hoàn thành", "đang giao"]).astype("Int64").where(group_priority.notna())
     frame["Là dòng đầu đơn"] = (~frame["Khóa đơn"].duplicated() & frame["Khóa đơn"].notna()).astype("Int64")
     frame["Hình thức thanh toán chuẩn"] = values(frame, "Hình thức thanh toán|Thanh toán bằng|Phương thức TT|PhuongThucTT").map(payment_method)
-    channel = values(frame, "Kênh|Kênh bán|Kênh đặt|KenhBanHang|Nguồn").map(folded)
+    marketplace = values(frame, "Kênh|Kênh bán|Kênh đặt|KenhBanHang|Nguồn").map(is_marketplace_channel)
     frame["Được tính công nợ"] = (
         frame["Trạng thái chuẩn"].ne("huỷ")
         & frame["Hình thức thanh toán chuẩn"].ne("COD")
-        & ~channel.str.contains(r"shopee|tiktok|lazada|tiki|sendo", regex=True)
+        & ~marketplace
     ).astype("Int64").where(group_priority.notna())
 
 

@@ -11,6 +11,7 @@ from src.data.data_store import BusinessStore
 from src.data.dm_helpers import parse_datetime_scalar, to_datetime
 from src.data.order_status import order_status
 from src.data.payment_method import payment_method
+from src.data.sales_channel import is_marketplace_channel
 from src.domain.period_tools import resolve_period
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
@@ -81,6 +82,15 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         found_mc = [c for c in df_orders.columns if c.strip().lower() in _PAYMENT_METHOD_COL_CANDIDATES]
         if found_mc:
             method_col = found_mc[0]
+
+    channel_col = args.get("channel_col")
+    if not channel_col:
+        found_ch = [c for c in df_orders.columns if c.strip().lower() in _CHANNEL_COL_CANDIDATES]
+        if found_ch:
+            channel_col = found_ch[0]
+    if channel_col:
+        channel_col = _require_column(df_orders, channel_col)
+        df_orders = df_orders.loc[~df_orders[channel_col].map(is_marketplace_channel)]
 
     decimals = int(args.get("round_decimals", 0))
     df_orders = df_orders.copy()
@@ -199,18 +209,9 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         else:
             raise ToolPlanError(f"debt_flow mode={mode!r} requires period, cutoff_date, or as_of_date")
 
-        # Exclude COD and marketplace orders for cumulative outstanding debt per Rulebook §4
+        # Exclude COD; marketplace orders were removed for all debt modes above.
         if method_col and method_col in df_orders.columns:
             df_orders = df_orders[df_orders[method_col].map(payment_method).ne("COD")]
-
-        channel_col = args.get("channel_col")
-        if not channel_col:
-            found_ch = [c for c in df_orders.columns if c.strip().lower() in _CHANNEL_COL_CANDIDATES]
-            if found_ch:
-                channel_col = found_ch[0]
-        if channel_col and channel_col in df_orders.columns:
-            ch_fold = _fold_series(df_orders[channel_col])
-            df_orders = df_orders[~ch_fold.str.contains(r"san tmdt|shopee|lazada|tiktok|san", regex=True, na=False)]
 
         unresolved = missing_date(
             df_orders, "__dm_order_dt__", order_total_col, "__dm_order_amount__", "missing_order_date",
