@@ -203,6 +203,7 @@ def _filters_request_negative_qty(filters: Any, qty_col: str) -> bool:
 def _global_negative_return_orders(
     store: BusinessStore | None,
     catalog: dict[str, dict[str, Any]] | None,
+    source_table: str,
     oid_col: str,
     qty_col: str,
 ) -> set[Any]:
@@ -210,22 +211,32 @@ def _global_negative_return_orders(
     if store is None or not catalog:
         return set()
     cache_attr = "_dm_neg_orders_cache"
-    neg_cache: dict[tuple[str, str], set[Any]] = getattr(store, cache_attr, {})
-    cache_key = (oid_col, qty_col)
+    neg_cache: dict[tuple[str, str, str], set[Any]] = getattr(store, cache_attr, {})
+    cache_key = (source_table, oid_col, qty_col)
     if cache_key in neg_cache:
         return neg_cache[cache_key]
 
     neg_oids: set[Any] = set()
-    # Prefer COMBINED tables first; if none match, check individual tables with both columns
-    combined_keys = [
-        k for k, v in catalog.items()
-        if k.startswith("COMBINED") and oid_col in v.get("columns", []) and qty_col in v.get("columns", [])
+    # A manifest-backed combined table proves which fragments belong together.
+    related_groups = [
+        key for key, details in catalog.items()
+        if source_table in details.get("source_tables", [])
+        and oid_col in details.get("columns", []) and qty_col in details.get("columns", [])
     ]
-    target_keys = combined_keys or [
-        k for k, v in catalog.items()
-        if not k.startswith("COMBINED") and oid_col in v.get("columns", []) and qty_col in v.get("columns", [])
-    ]
-    if len(target_keys) > 1 or combined_keys:
+    if related_groups:
+        target_keys = related_groups
+    elif store.schema_manifest.get("pipeline") == "common":
+        # Without grouping evidence, another table's matching column names are
+        # insufficient reason to propagate its return status into this table.
+        target_keys = []
+    else:
+        # Bundles created before provenance manifests had no group membership.
+        target_keys = [
+            key for key, details in catalog.items()
+            if key != source_table
+            and oid_col in details.get("columns", []) and qty_col in details.get("columns", [])
+        ]
+    if target_keys:
         for tkey in target_keys:
             try:
                 tdf = store.read_table(tkey, catalog)
@@ -247,6 +258,7 @@ def _strip_negative_return_log_rows(
     filters: Any = None,
     store: BusinessStore | None = None,
     catalog: dict[str, dict[str, Any]] | None = None,
+    source_table: str = "",
 ) -> pd.DataFrame:
     """Handle negative-quantity return log lines (e.g. biz_105, biz_117) per Rulebook §1 & §8.
 
@@ -275,7 +287,7 @@ def _strip_negative_return_log_rows(
     qty_vals = _numeric(frame[qty_col], "qty")
     neg_mask = (qty_vals < 0).fillna(False)
     local_neg_orders = set(frame.loc[neg_mask, oid_col].dropna().astype(str).str.strip().unique()) if neg_mask.any() else set()
-    global_neg_orders = _global_negative_return_orders(store, catalog, oid_col, qty_col)
+    global_neg_orders = _global_negative_return_orders(store, catalog, source_table, oid_col, qty_col)
     neg_orders = local_neg_orders | global_neg_orders
 
     if not neg_mask.any() and not neg_orders:
@@ -344,7 +356,8 @@ def _load_tables(store: BusinessStore, args: dict[str, Any]) -> pd.DataFrame:
                 frame[col] = frame.groupby(source_cols + [eff_gk], sort=False, dropna=False)[col].ffill()
         if not prep.get("keep_negative_return_rows"):
             frame = _strip_negative_return_log_rows(
-                frame, group_key=eff_gk, filters=args.get("filters"), store=store, catalog=catalog
+                frame, group_key=eff_gk, filters=args.get("filters"), store=store,
+                catalog=catalog, source_table=name,
             )
         frame["__dm_table__"] = name
         parts.append(frame)

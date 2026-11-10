@@ -29,6 +29,8 @@ Inference uses `common_normalizer.py` for every split. It records typed money co
 
 The cache stamp includes schema and normalizer versions plus content digests for source files, rulebook, and calendar. A cache hit requires a matching stamp and the expected bundle files. `BusinessStore` materializes the bundle into DuckDB using a temporary file and atomic replacement, then exposes a catalog of physical columns, aliases, profiles, and candidate relationships. A candidate relationship is evidence for review; query joins still require a unique lookup key.
 
+When querying a source fragment, negative quantity return rows can affect sibling fragments only when `combined_tables.source_tables` links them in the manifest. This prevents an unrelated table with the same column names and order IDs from changing revenue. Bundles predating source group manifests retain a compatibility lookup.
+
 ## Answering a question
 
 The tool agent uses `src/domain/tools/registry.py` for names, descriptions, top level argument schemas, and handlers. The same registry generates the model facing guide and guided JSON tool enum through `src/agents/prompts/tool_decision.py`; `python -m scripts.generate_tools_reference` generates [tools_reference.md](tools_reference.md). `src/domain/tools/query_engine.py` loads tables and applies joins, filters, periods, metrics, and provenance. Handler modules cover discovery, inspection, calculation, ranking, time, debt, and revenue. `src/data/query_tools.py` preserves the old `execute_tool` and helper imports as a compatibility facade.
