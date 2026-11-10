@@ -196,6 +196,7 @@ def compile_business_bundle(
 ) -> dict[str, Any]:
     """Compile and cache all files of one business into fast pickle + prompt schema digest."""
     from src.data.common_normalizer import COMMON_VERSION, normalize_common_tables
+    from src.data.unit_rules import parse_readme_unit_rules
     from src.data.column_lineage import attach_source_candidates
     from src.data.row_lineage import audit_normalized_source_rows
     from src.data.schema_normalizer import SCHEMA_VERSION, NORMALIZER_VERSION, normalize_business_tables
@@ -308,6 +309,7 @@ def compile_business_bundle(
         sqlite_files = {name: str(normalized_sqlite.resolve()) for name in sqlite_names}
     else:
         tables, manifest = normalize_common_tables(tables)
+        manifest["unit_rules"] = parse_readme_unit_rules(readme_text)
         manifest["dropped_summary_rows"] = dropped_notes
         _normalize_workshop_tables(tables)
         for table, frame in tables.items():

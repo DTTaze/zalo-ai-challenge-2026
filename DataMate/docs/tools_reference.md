@@ -374,7 +374,7 @@ Guide example (placeholders are illustrative):
 
 ## `convert_units`
 
-Nhân số lượng với hệ số quy đổi và cộng tổng.
+Nhân số lượng với hệ số trong cột hoặc quy tắc sản phẩm/đơn vị từ README; báo thiếu hay mâu thuẫn quy tắc.
 
 Parameters:
 
@@ -391,6 +391,12 @@ Parameters:
     "factor_column": {
       "type": "string"
     },
+    "product_column": {
+      "type": "string"
+    },
+    "unit_column": {
+      "type": "string"
+    },
     "filters": {
       "type": "array"
     },
@@ -400,8 +406,7 @@ Parameters:
   },
   "required": [
     "tables",
-    "quantity_column",
-    "factor_column"
+    "quantity_column"
   ],
   "additionalProperties": true
 }
@@ -410,7 +415,7 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"tables":["..."],"quantity_column":"...","factor_column":"..."}
+{"tables":["..."],"quantity_column":"...","product_column":"...","unit_column":"..."}
 ```
 
 ## `balance`

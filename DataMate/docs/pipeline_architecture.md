@@ -31,6 +31,8 @@ The cache stamp includes schema and normalizer versions plus content digests for
 
 When querying a source fragment, negative quantity return rows can affect sibling fragments only when `combined_tables.source_tables` links them in the manifest. This prevents an unrelated table with the same column names and order IDs from changing revenue. Bundles predating source group manifests retain a compatibility lookup.
 
+For shops that state product-specific unit equations in their README, the common compiler stores resolved rules and source line numbers in the manifest. `convert_units` can use these rules from product, unit, and quantity columns, or continue using an explicit factor column. Missing, conflicting, or incompatible rules produce `unanswerable` evidence.
+
 ## Answering a question
 
 The tool agent uses `src/domain/tools/registry.py` for names, descriptions, top level argument schemas, and handlers. The same registry generates the model facing guide and guided JSON tool enum through `src/agents/prompts/tool_decision.py`; `python -m scripts.generate_tools_reference` generates [tools_reference.md](tools_reference.md). `src/domain/tools/query_engine.py` loads tables and applies joins, filters, periods, metrics, and provenance. Handler modules cover discovery, inspection, calculation, ranking, time, debt, and revenue. `src/data/query_tools.py` preserves the old `execute_tool` and helper imports as a compatibility facade.

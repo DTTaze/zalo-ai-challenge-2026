@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import Any
 
 import pandas as pd
 
 from src.data.data_store import BusinessStore
+from src.data.unit_rules import unit_key
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
@@ -84,9 +87,45 @@ def convert_units_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
     if df.empty:
         raise ToolPlanError("No rows match the unit-conversion query")
     qty_col = _require_column(df, args.get("quantity_column"))
-    factor_col = _require_column(df, args.get("factor_column"))
+    folded_qty = unicodedata.normalize("NFD", qty_col.casefold()).replace("đ", "d")
+    qty_token = re.sub(r"[^a-z0-9]", "", "".join(
+        char for char in folded_qty if unicodedata.category(char) != "Mn"
+    ))
+    if any(token in qty_token for token in ("quydoi", "coban", "basequantity", "baseqty")):
+        raise ToolPlanError("Quantity column is already converted; use aggregate instead")
     quantities = _numeric(df[qty_col], "qty")
-    factors = _numeric(df[factor_col], "qty")
+    if args.get("factor_column"):
+        factor_col = _require_column(df, args["factor_column"])
+        factors = _numeric(df[factor_col], "qty")
+        evidence["unit_rule_source"] = factor_col
+    else:
+        if not args.get("product_column") or not args.get("unit_column"):
+            raise ToolPlanError("convert_units needs factor_column or product_column and unit_column")
+        product_col = _require_column(df, args["product_column"])
+        unit_col = _require_column(df, args["unit_column"])
+        rules = store.schema_manifest.get("unit_rules", {}).get("rules", [])
+        lookup = {(unit_key(rule["product"]), unit_key(rule["unit"])): rule for rule in rules}
+        matched = [lookup.get((unit_key(product), unit_key(unit))) for product, unit in
+                   zip(df[product_col], df[unit_col])]
+        missing = [i for i, rule in enumerate(matched) if rule is None]
+        evidence["unit_rule_source"] = "README.md"
+        if missing:
+            evidence["unanswerable_reason"] = "missing_or_conflicting_unit_rule"
+            evidence["missing_rule_rows"] = len(missing)
+            evidence["missing_rule_examples"] = [
+                {"product": str(df.iloc[i][product_col]), "unit": str(df.iloc[i][unit_col])}
+                for i in missing[:5]
+            ]
+            return {"tool": tool, "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
+        base_units = {unit_key(rule["base_unit"]) for rule in matched if rule is not None}
+        if len(base_units) != 1:
+            evidence["unanswerable_reason"] = "incompatible_base_units"
+            evidence["base_units"] = sorted({rule["base_unit"] for rule in matched if rule is not None})
+            return {"tool": tool, "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
+        evidence["base_unit"] = matched[0]["base_unit"]
+        evidence["readme_lines"] = sorted({line for rule in matched if rule is not None
+                                           for line in rule.get("source_lines", [rule["source_line"]])})
+        factors = pd.Series([rule["factor"] for rule in matched], index=df.index, dtype="float64")
     if quantities.isna().any() or factors.isna().any() or (factors <= 0).any():
         raise ToolPlanError("Unit conversion has missing quantities or invalid factors")
     value = round_half_up(float((quantities * factors).sum()), int(args.get("round_decimals", 2)))
