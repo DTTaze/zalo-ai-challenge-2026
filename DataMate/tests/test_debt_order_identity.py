@@ -149,3 +149,52 @@ def test_period_debt_checks_keys_needed_by_each_mode(tmp_path) -> None:
     unpaid = _run_debt(tmp_path, orders.iloc[:1], mode="repayment", payments=payments)
     assert unpaid["suggested_type"] == "unanswerable"
     assert unpaid["evidence"]["unanswerable_reason"] == "missing_payment_order_id"
+
+
+def test_order_date_fills_only_within_one_order_and_source(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A", "A"],
+        "date": ["2026-01-01", None],
+        "amount": [100, 100],
+        "status": ["complete", "complete"],
+        "__source_file__": ["orders.csv", "orders.csv"],
+        "__sheet__": ["csv", "csv"],
+    })
+    assert _run_debt(tmp_path, orders)["value"] == 80
+
+    orders.loc[1, "__source_file__"] = "other.csv"
+    unresolved = _run_debt(tmp_path, orders)
+    assert unresolved["suggested_type"] == "unanswerable"
+    assert unresolved["evidence"]["unanswerable_reason"] == "missing_order_date"
+
+    orders.loc[1, "__source_file__"] = "orders.csv"
+    orders.loc[1, "date"] = "không rõ"
+    malformed = _run_debt(tmp_path, orders)
+    assert malformed["suggested_type"] == "unanswerable"
+    assert malformed["evidence"]["unanswerable_reason"] == "missing_order_date"
+
+
+def test_undated_payment_matters_only_for_selected_order(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A"], "date": ["2026-01-01"],
+        "amount": [100], "status": ["complete"],
+    })
+    payments = pd.DataFrame({
+        "order_id": ["B"], "date": [None], "amount": [20],
+    })
+    assert _run_debt(tmp_path, orders, payments=payments)["value"] == 100
+
+    payments.loc[0, "order_id"] = "A"
+    unresolved = _run_debt(tmp_path, orders, payments=payments)
+    assert unresolved["suggested_type"] == "unanswerable"
+    assert unresolved["evidence"]["unanswerable_reason"] == "missing_payment_date"
+
+
+def test_repayment_needs_order_date_to_separate_same_day_payment(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A"], "date": [None],
+        "amount": [100], "status": ["complete"],
+    })
+    result = _run_debt(tmp_path, orders, mode="repayment")
+    assert result["suggested_type"] == "unanswerable"
+    assert result["evidence"]["unanswerable_reason"] == "missing_order_date"

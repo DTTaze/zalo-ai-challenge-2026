@@ -89,20 +89,29 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
     df_orders["__dm_order_amount__"] = _numeric(df_orders[order_total_col], "money")
     df_payments["__dm_pay_amount__"] = _numeric(df_payments[payment_amount_col], "money")
 
-    df_orders = df_orders.dropna(subset=["__dm_order_dt__"])
-    df_payments = df_payments.dropna(subset=["__dm_pay_dt__"])
-
     def has_key(rows: pd.DataFrame, column: str) -> pd.Series:
         raw = rows[column]
         return raw.notna() & raw.astype("string").str.strip().ne("").fillna(False)
 
-    def missing_key(
-        rows: pd.DataFrame, key_col: str, amount_col: str, numeric_col: str, reason: str,
-    ) -> dict[str, Any] | None:
-        raw_amount = rows[amount_col]
-        meaningful = raw_amount.notna() & raw_amount.astype("string").str.strip().ne("").fillna(False)
-        nonzero_or_unknown = rows[numeric_col].isna() | rows[numeric_col].abs().gt(1e-6)
-        affected = rows.loc[~has_key(rows, key_col) & meaningful & nonzero_or_unknown]
+    # A repeated order-level date may be copied within a proven order/source
+    # group. Payment dates are separate events and are never forward-filled.
+    dated_order_rows = df_orders.loc[has_key(df_orders, order_id_col)]
+    source_scope = [column for column in ("__source_file__", "__sheet__") if column in dated_order_rows]
+    group_cols = [*source_scope, order_id_col]
+    grouped_dates = dated_order_rows.groupby(group_cols, dropna=False, sort=False)["__dm_order_dt__"]
+    unique_dates = grouped_dates.transform("nunique")
+    known_date = grouped_dates.transform("first")
+    raw_order_dates = dated_order_rows[order_date_col]
+    blank_source_date = raw_order_dates.isna() | raw_order_dates.astype("string").str.strip().eq("").fillna(False)
+    fillable = dated_order_rows["__dm_order_dt__"].isna() & blank_source_date & unique_dates.eq(1)
+    df_orders.loc[dated_order_rows.index[fillable], "__dm_order_dt__"] = known_date.loc[fillable]
+
+    def relevant_amount(rows: pd.DataFrame, amount_col: str, numeric_col: str) -> pd.Series:
+        raw = rows[amount_col]
+        meaningful = raw.notna() & raw.astype("string").str.strip().ne("").fillna(False)
+        return meaningful & (rows[numeric_col].isna() | rows[numeric_col].abs().gt(1e-6))
+
+    def unanswerable_rows(affected: pd.DataFrame, reason: str) -> dict[str, Any] | None:
         if affected.empty:
             return None
         source_cols = [
@@ -116,6 +125,22 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
                 "sample_source_rows": affected[source_cols].head(5).to_dict("records") if source_cols else [],
             },
         }
+
+    def missing_key(
+        rows: pd.DataFrame, key_col: str, amount_col: str, numeric_col: str, reason: str,
+    ) -> dict[str, Any] | None:
+        affected = rows.loc[~has_key(rows, key_col) & relevant_amount(rows, amount_col, numeric_col)]
+        return unanswerable_rows(affected, reason)
+
+    def missing_date(
+        rows: pd.DataFrame, date_col: str, amount_col: str, numeric_col: str,
+        reason: str, *, require_amount: bool = True,
+    ) -> dict[str, Any] | None:
+        affected = rows.loc[
+            rows[date_col].isna()
+            & (relevant_amount(rows, amount_col, numeric_col) if require_amount else True)
+        ]
+        return unanswerable_rows(affected, reason)
 
     def conflicting_orders(orders: pd.DataFrame) -> dict[str, Any] | None:
         # An order-level total may repeat on detail rows, but conflicting totals
@@ -187,6 +212,11 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             ch_fold = _fold_series(df_orders[channel_col])
             df_orders = df_orders[~ch_fold.str.contains(r"san tmdt|shopee|lazada|tiktok|san", regex=True, na=False)]
 
+        unresolved = missing_date(
+            df_orders, "__dm_order_dt__", order_total_col, "__dm_order_amount__", "missing_order_date",
+        )
+        if unresolved:
+            return unresolved
         elig_orders = df_orders[df_orders["__dm_order_dt__"] <= cutoff_dt]
         unresolved = missing_key(
             elig_orders, order_id_col, order_total_col, "__dm_order_amount__", "missing_order_id",
@@ -206,6 +236,16 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         elig_orders = elig_orders.drop_duplicates(subset=[order_id_col], keep="first").copy()
         elig_pay = df_payments[df_payments["__dm_pay_dt__"] <= cutoff_dt]
         if not elig_orders.empty:
+            potentially_related = df_payments.loc[
+                df_payments[payment_order_id_col].isin(elig_orders[order_id_col])
+                | ~has_key(df_payments, payment_order_id_col)
+            ]
+            unresolved = missing_date(
+                potentially_related, "__dm_pay_dt__", payment_amount_col,
+                "__dm_pay_amount__", "missing_payment_date",
+            )
+            if unresolved:
+                return unresolved
             unresolved = missing_key(
                 elig_pay, payment_order_id_col, payment_amount_col, "__dm_pay_amount__", "missing_payment_order_id",
             )
@@ -383,6 +423,31 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
     start_dt = pd.Timestamp(window["from"]).normalize()
     end_dt = pd.Timestamp(window["to"]).normalize()
 
+    undated_orders = df_orders[df_orders["__dm_order_dt__"].isna()]
+    if mode == "repayment":
+        paying_ids = set(df_payments.loc[
+            df_payments["__dm_pay_dt__"].between(start_dt, end_dt), payment_order_id_col
+        ])
+        undated_orders = undated_orders[undated_orders[order_id_col].isin(paying_ids)]
+    unresolved = missing_date(
+        undated_orders, "__dm_order_dt__", order_total_col, "__dm_order_amount__",
+        "missing_order_date", require_amount=mode != "repayment",
+    )
+    if unresolved:
+        return unresolved
+    if not df_orders.empty:
+        potentially_related = df_payments.loc[
+            df_payments[payment_order_id_col].isin(df_orders[order_id_col])
+            | ~has_key(df_payments, payment_order_id_col)
+        ]
+        unresolved = missing_date(
+            potentially_related, "__dm_pay_dt__", payment_amount_col,
+            "__dm_pay_amount__", "missing_payment_date",
+        )
+        if unresolved:
+            return unresolved
+    df_orders = df_orders.dropna(subset=["__dm_order_dt__"])
+    df_payments = df_payments.dropna(subset=["__dm_pay_dt__"])
     if mode in {"both", "debt_added"}:
         unresolved = missing_key(
             df_orders[df_orders["__dm_order_dt__"].between(start_dt, end_dt)],
