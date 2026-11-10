@@ -5,12 +5,16 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 
+import httpx
 import pytest
 
 from src.agents.agent import solve_question
 from src.agents.question_budget import BudgetedClient, QuestionBudget, QuestionBudgetExceeded
 from src.agents.tool_agent import solve_question_tool_first
+from src.app.backends import CountingClient
 from src.app.config import DataMateConfig
+from src.providers.groq_pool import GroqKeyPool
+from src.providers.local_vllm import LocalVLLMClient
 
 
 class FakeRulebook:
@@ -77,6 +81,45 @@ async def test_budgeted_client_keeps_provider_lifecycle_and_deadline():
     short = BudgetedClient(SlowClient(), QuestionBudget(1, 1, 0.01))
     with pytest.raises(QuestionBudgetExceeded, match="time"):
         await short.chat_completion([])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["groq", "local_vllm"])
+async def test_provider_http_retry_consumes_question_model_budget(backend):
+    for max_calls in (1, 2):
+        requests = []
+
+        def respond(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            if len(requests) == 1:
+                return httpx.Response(400, text="reasoning_effort or guided_json unsupported")
+            return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+        if backend == "groq":
+            provider = GroqKeyPool(["test-key"], base_url="https://example.invalid/v1")
+            kwargs = {}
+        else:
+            provider = LocalVLLMClient(base_url="https://example.invalid/v1")
+            kwargs = {"guided_json": {"type": "object"}}
+        provider._client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
+        budget = QuestionBudget(max_steps=1, max_model_calls=max_calls, timeout_sec=10)
+        try:
+            counted = CountingClient(provider)
+            client = BudgetedClient(counted, budget)
+            if max_calls == 1:
+                with pytest.raises(QuestionBudgetExceeded, match="model-call"):
+                    await client.chat_completion([{"role": "user", "content": "test"}], **kwargs)
+                assert len(requests) == 1
+            else:
+                result = await client.chat_completion([{"role": "user", "content": "test"}], **kwargs)
+                assert result["content"] == "ok"
+                assert len(requests) == 2
+            assert budget.model_calls == len(requests)
+            assert counted.calls == 1
+            if backend == "groq":
+                assert all(key.in_flight == 0 for key in provider.keys)
+        finally:
+            await provider.close()
 
 
 @pytest.mark.asyncio

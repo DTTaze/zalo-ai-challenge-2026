@@ -70,6 +70,8 @@ class BudgetedClient:
 
     async def chat_completion(self, messages: list[dict[str, Any]], **kwargs: Any) -> Any:
         remaining = self.budget.consume_model_call()
+        if getattr(self.inner, "supports_retry_budget", False):
+            kwargs = {**kwargs, "on_request_retry": self.budget.consume_model_call}
         try:
             return await asyncio.wait_for(self.inner.chat_completion(messages, **kwargs), timeout=remaining)
         except asyncio.TimeoutError as exc:

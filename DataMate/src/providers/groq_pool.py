@@ -8,7 +8,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 
@@ -93,6 +93,7 @@ class GroqKeyPool:
     """Thread/coroutine-safe pool that rotates across GROQ_API_KEY entries intelligently."""
 
     supports_guided_json = False
+    supports_retry_budget = True
 
     def __init__(
         self,
@@ -207,6 +208,7 @@ class GroqKeyPool:
         reasoning_effort: str | None = "medium",
         seed: int | None = 42,
         max_attempts: int = 10,
+        on_request_retry: Callable[[], float] | None = None,
     ) -> dict[str, Any]:
         """Execute chat completion with automatic multi-key failover and 429 cooldown."""
         est_tokens = self._estimate_prompt_tokens(messages)
@@ -227,6 +229,8 @@ class GroqKeyPool:
                 payload["reasoning_effort"] = reasoning_effort
 
             try:
+                if attempt > 1 and on_request_retry is not None:
+                    on_request_retry()
                 resp = await client.post(
                     f"{self.base_url}/chat/completions",
                     headers={
