@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 
@@ -15,17 +15,29 @@ def _previous_month(today: date) -> tuple[int, int]:
     return (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
 
 
+def _parse_date(value: str) -> date:
+    if "/" in value:
+        return datetime.strptime(value, "%d/%m/%Y").date()
+    return date.fromisoformat(value)
+
+
 def resolve_period(spec: dict[str, Any]) -> dict[str, str]:
     """Resolve a symbolic period to inclusive ISO dates under rulebook §2."""
     if not isinstance(spec, dict):
         raise ValueError("period must be an object")
     if "from" in spec and "to" in spec:
-        start, end = date.fromisoformat(spec["from"]), date.fromisoformat(spec["to"])
+        start, end = _parse_date(spec["from"]), _parse_date(spec["to"])
+    elif "from" in spec:
+        start = _parse_date(spec["from"])
+        end = _parse_date(spec["as_of_date"]) if "as_of_date" in spec else date(2099, 12, 31)
+    elif "to" in spec:
+        start = date(1900, 1, 1)
+        end = _parse_date(spec["to"])
     else:
         kind = spec.get("kind")
         if not kind:
             raise ValueError("period needs from/to or a supported kind")
-        today = date.fromisoformat(spec["as_of_date"])
+        today = _parse_date(spec["as_of_date"])
         if kind == "today":
             start = end = today
         elif kind == "yesterday":

@@ -1,9 +1,0 @@
-{
-  "seed": "codex-pilot-20261107",
-  "count": 240,
-  "businesses": 30,
-  "selection": "8 uniform random questions per business; no labels used",
-  "gold_access": "Only evaluator after predictions are frozen",
-  "trace": "Executed commands/results plus concise plan and evidence summaries, not private internal reasoning",
-  "created": 1794068489.0275989
-}

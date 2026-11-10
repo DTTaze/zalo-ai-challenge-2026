@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import pickle
+import re
 import threading
 import uuid
 from pathlib import Path
@@ -13,6 +14,8 @@ from typing import Any
 
 import duckdb
 import pandas as pd
+
+from src.data.sqlite_columns import sqlite_column_map
 
 
 _BUILD_LOCKS: dict[str, threading.Lock] = {}
@@ -30,9 +33,11 @@ class BusinessStore:
     def __init__(self, biz_meta: dict[str, Any]) -> None:
         self.bundle_path = Path(biz_meta["bundle_pkl"])
         self.path = self.bundle_path.with_name("query.duckdb")
+        self.schema_stamp = biz_meta.get("schema_stamp", "legacy")
+        self.schema_manifest = biz_meta.get("schema_manifest", {})
 
     def ensure_ready(self) -> None:
-        stamp = f"v2:{self.bundle_path.stat().st_mtime_ns}:{self.bundle_path.stat().st_size}"
+        stamp = f"v3:{self.schema_stamp}:{self.bundle_path.stat().st_mtime_ns}:{self.bundle_path.stat().st_size}"
         with _build_lock(self.path):
             if self.path.exists():
                 try:
@@ -69,7 +74,7 @@ class BusinessStore:
                             "INSERT INTO __catalog VALUES (?, ?, ?, ?)",
                             [key, sql_name, json.dumps(list(frame.columns), ensure_ascii=False), len(frame)],
                         )
-                    con.execute("INSERT INTO __meta VALUES ('bundle_stamp', ?)", [stamp])
+                    con.execute("INSERT INTO __meta VALUES ('bundle_stamp', ?), ('schema_stamp', ?)", [stamp, self.schema_stamp])
                 os.replace(temp, self.path)
             finally:
                 if temp.exists():
@@ -79,14 +84,40 @@ class BusinessStore:
         self.ensure_ready()
         with duckdb.connect(str(self.path), read_only=True) as con:
             rows = con.execute("SELECT table_key, sql_name, columns_json, row_count FROM __catalog").fetchall()
-        return {
-            key: {"sql_name": sql_name, "columns": json.loads(columns_json), "rows": count}
-            for key, sql_name, columns_json, count in rows
-        }
+        manifests = self.schema_manifest.get("tables", {})
+        business = self.schema_manifest.get("business")
+        catalog = {}
+        for key, sql_name, columns_json, count in rows:
+            details = manifests.get(key, {})
+            aliases = dict(details.get("column_aliases", {}))
+            if business and key in manifests:
+                names = sqlite_column_map(business, key, details["columns"])
+                aliases.update({physical: logical for logical, physical in names.items() if physical != logical})
+            catalog[key] = {"sql_name": sql_name, "columns": json.loads(columns_json), "rows": count, "column_aliases": aliases}
+        return catalog
 
     def read_table(self, key: str, catalog: dict[str, dict[str, Any]] | None = None) -> pd.DataFrame:
-        entry = (catalog or self.catalog()).get(key)
+        cat = catalog or self.catalog()
+        entry = cat.get(key)
+        if entry is None:
+            clean_key = str(key).strip()
+            # If wrapped in COMBINED_TABLES[...] or quotes
+            m = re.search(r"['\"]([^'\"]+)['\"]", clean_key)
+            candidate = m.group(1) if m else clean_key
+            if candidate in cat:
+                entry = cat[candidate]
+            elif candidate.endswith((".xlsx", ".csv")) and candidate.rsplit(".", 1)[0] in cat:
+                entry = cat[candidate.rsplit(".", 1)[0]]
+            else:
+                norm_cand = re.sub(r"[^a-zA-Z0-9_]", "", candidate.lower().replace(".xlsx", "").replace(".csv", ""))
+                for k, v in cat.items():
+                    norm_k = re.sub(r"[^a-zA-Z0-9_]", "", k.lower().replace(".xlsx", "").replace(".csv", ""))
+                    if norm_k == norm_cand:
+                        entry = v
+                        break
         if entry is None:
             raise ValueError(f"Unknown table {key!r}; use an exact name from the catalog.")
         with duckdb.connect(str(self.path), read_only=True) as con:
-            return con.execute(f'SELECT * FROM "{entry["sql_name"]}"').df()
+            frame = con.execute(f'SELECT * FROM "{entry["sql_name"]}"').df()
+        frame.attrs["column_aliases"] = entry.get("column_aliases", {})
+        return frame

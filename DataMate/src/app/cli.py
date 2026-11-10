@@ -20,12 +20,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--output", type=Path, default=PROJECT_DIR / "submissions" / "submission.jsonl")
     p_run.add_argument("--logs-dir", type=Path, default=PROJECT_DIR / "logs")
     p_run.add_argument("--model", type=str, default=None, help="Override model ID for API backends")
-    p_run.add_argument("--backend", choices=("chatgpt_web", "groq"), default=None, help="LLM backend (default: DATAMATE_LLM_BACKEND or chatgpt_web)")
+    p_run.add_argument("--backend", choices=("chatgpt_web", "groq", "local_vllm", "vllm"), default=None, help="LLM backend (default: DATAMATE_LLM_BACKEND or chatgpt_web)")
+    p_run.add_argument("--vllm-url", type=str, default=None, help="Base URL for local_vllm (e.g. https://zalo-aic.ptquanh.com/v1)")
+    p_run.add_argument("--vllm-model", type=str, default=None, help="Model ID for local_vllm (e.g. Qwen/Qwen2.5-14B-Instruct-AWQ)")
+    p_run.add_argument("--vllm-api-key", type=str, default=None, help="Optional auth key for vLLM / Cloudflare Tunnel")
     p_run.add_argument("--agent-mode", choices=("tools", "code"), default=None, help="Use validated DB tools first or the original Python-code agent")
     p_run.add_argument("--limit", type=int, default=None, help="Process at most N questions")
     p_run.add_argument("--stratified", action="store_true", help="Sample N questions stratified across answer types (when answers.jsonl exists)")
     p_run.add_argument("--business", type=str, default=None, help="Filter to a single business_id")
     p_run.add_argument("--ids", type=str, default=None, help="Comma-separated question IDs")
+    p_run.add_argument("--ids-file", type=Path, default=None, help="Path to file containing question IDs (txt/json/jsonl)")
     p_run.add_argument("--workers", type=int, default=None, help="Concurrent workers (default: 1 for ChatGPT Web)")
     p_run.add_argument("--worker-cooldown", type=float, default=None, help="Seconds each ChatGPT Web worker rests after a question (default: 90, plus jitter)")
     p_run.add_argument("--guest", action="store_true", help="Use ChatGPT Web without signing in (one worker; no High or Temporary Chat)")
@@ -96,13 +100,30 @@ def main() -> None:
             llm_backend=args.backend,
             agent_mode=args.agent_mode,
             model=args.model,
+            vllm_base_url=args.vllm_url,
+            vllm_model=args.vllm_model or args.model,
+            vllm_api_key=args.vllm_api_key,
             max_turns=args.max_turns,
             guest_mode=True if args.guest else None,
             browser_profile_dir=args.browser_profile,
             browser_channel=args.browser_channel,
             worker_cooldown_sec=args.worker_cooldown,
         )
-        qids = {x.strip() for x in args.ids.split(",") if x.strip()} if args.ids else None
+        qids: set[str] | None = None
+        if args.ids_file and args.ids_file.exists():
+            content = args.ids_file.read_text(encoding="utf-8").strip()
+            if content.startswith("[") or content.startswith("{"):
+                try:
+                    import json
+                    parsed = json.loads(content)
+                    if isinstance(parsed, list):
+                        qids = {str(x["id"] if isinstance(x, dict) else x).strip() for x in parsed if x}
+                except Exception:
+                    qids = {line.strip() for line in content.splitlines() if line.strip()}
+            if not qids:
+                qids = {line.strip() for line in content.splitlines() if line.strip()}
+        elif args.ids:
+            qids = {x.strip() for x in args.ids.split(",") if x.strip()}
         commands.predict(
             args.data_dir, args.output, args.logs_dir, cfg,
             limit=args.limit,

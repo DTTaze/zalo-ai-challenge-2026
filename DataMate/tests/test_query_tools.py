@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pickle
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -849,3 +850,82 @@ def test_codex_pilot_missed_question_and_hard_cases_regression():
     assert res_111_list["value"] == [6950600, 146347600]
     pts, _ = score_single_prediction({"id": "q_c94926eebb4c", "type": "list", "answer": res_111_list["value"]}, refs["q_c94926eebb4c"])
     assert pts == 1
+
+
+def test_slm_tolerance_fuzzy_columns_and_unbounded_period() -> None:
+    cache_root = Path(".cache/train")
+    if not (cache_root / "biz_101" / "meta.pkl").exists():
+        pytest.skip("biz_101 cache not present")
+
+    with (cache_root / "biz_101" / "meta.pkl").open("rb") as fh:
+        st101 = BusinessStore(pickle.load(fh))
+
+    # Test 1: Unaccented column names in revenue_clean + date output_format
+    res_fuzzy = execute_tool(st101, {
+        "tool": "revenue_clean",
+        "args": {
+            "tables": ["ban_hang"],
+            "order_id_col": "Ma hoa don",   # unaccented -> 'Mã hóa đơn'
+            "date_col": "Ngay thang",       # unaccented -> 'Ngày tháng'
+            "amount_col": "Thanh tien",     # 'Thanh tien'
+            "status_col": "Ket qua",        # unaccented -> 'Kết quả'
+            "period": {"from": "2026-07-01", "to": "2026-07-31"},
+            "output_format": "date",         # auto-infers mode="peak_day"
+            "variants": [],                  # empty variants should not trigger comparison error
+        },
+    })
+    assert res_fuzzy["value"] == "2026-07-30"
+
+    # Test 2: Unbounded period with date column specified + date filter gte/lt
+    res_period = execute_tool(st101, {
+        "tool": "aggregate",
+        "args": {
+            "tables": ["ban_hang"],
+            "prep": {"ffill_group_by": "Ma hoa don", "ffill": ["Ngay thang", "Ket qua"], "dedupe_exact": True},
+            "filters": [
+                {"column": "Noi dung", "op": "contains", "value": "nếp cái hoa vàng"},
+                {"column": "Ngay thang", "op": "gte", "value": "2025-09-01"},
+                {"column": "Ngay thang", "op": "lt", "value": "2025-10-01"},
+                {"column": "Ket qua", "op": "neq", "value": "Đã hủy"},
+                {"column": "Ket qua", "op": "neq", "value": "Đổi trả"},
+            ],
+            "period": {"column": "Ngay thang"},  # unbounded, no from/to
+            "metric": {"op": "sum", "column": "so luong", "number_kind": "qty", "round_decimals": 0},
+        },
+    })
+    assert res_period["value"] == 32
+
+    # Test 3: not_in filter + fuzzy table lookup with .xlsx and COMBINED_TABLES
+    res_not_in = execute_tool(st101, {
+        "tool": "aggregate",
+        "args": {
+            "tables": ["ban_hang.xlsx"],
+            "prep": {"ffill_group_by": "Mã hóa đơn", "ffill": ["Ngày tháng", "Kết quả"], "dedupe_exact": True},
+            "filters": [
+                {"column": "Noi dung", "op": "contains", "value": "nếp cái hoa vàng"},
+                {"column": "Ket qua", "op": "not_in", "value": ["Đã hủy", "Đổi trả"]},
+                {"column": "Ngày tháng", "op": "contains", "value": "09/2025"},
+            ],
+            "metric": {"op": "sum", "column": "so_luong", "number_kind": "qty", "round_decimals": 0},
+        },
+    })
+    assert res_not_in["value"] == 32
+
+    # Test 4: Single variant auto-expansion in compare tool
+    res_compare = execute_tool(st101, {
+        "tool": "compare",
+        "args": {
+            "tables": ["ban_hang"],
+            "prep": {"ffill_group_by": "Mã hóa đơn", "ffill": ["Ngày tháng", "Kết quả"], "dedupe_exact": True},
+            "filters": [{"column": "Ket qua", "op": "eq", "value": "Xong"}],
+            "period": {"column": "Ngày tháng", "from": "2025-09-01", "to": "2025-09-30"},
+            "variants": [
+                {"period": {"column": "Ngày tháng", "from": "2025-08-01", "to": "2025-08-31"}}
+            ],
+            "mode": "difference",
+            "metric": {"op": "sum", "column": "Thanh tien", "number_kind": "money", "round_decimals": 0},
+        },
+    })
+    assert isinstance(res_compare["value"], (int, float))
+
+
