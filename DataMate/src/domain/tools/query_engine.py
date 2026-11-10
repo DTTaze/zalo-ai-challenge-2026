@@ -744,7 +744,8 @@ def _base_query(store: BusinessStore, args: dict[str, Any]) -> tuple[pd.DataFram
 
 
 def _invalid_money_in_selection(
-    store: BusinessStore, df: pd.DataFrame, tables: list[str] | str, metric: dict[str, Any],
+    store: BusinessStore, df: pd.DataFrame, tables: list[str] | str,
+    metric: dict[str, Any], joins: Any = None,
 ) -> dict[str, Any] | None:
     """Find source cells whose failed money parse survives the query filters."""
     op = metric.get("op")
@@ -769,6 +770,49 @@ def _invalid_money_in_selection(
     has_locators = all(column in df for column in source_cols)
     examples: list[dict[str, Any]] = []
     total = 0
+    join_specs = [joins] if isinstance(joins, dict) else joins if isinstance(joins, list) else []
+    for column in money_columns:
+        if not column.startswith("dim__"):
+            continue
+        for join in join_specs:
+            if not isinstance(join, dict) or column not in [f"dim__{name}" for name in (join.get("columns") or [])]:
+                continue
+            right_name = join["table"]
+            members = combined.get(right_name, {}).get("source_tables", [right_name])
+            right = store.read_table(right_name)
+            right_col = _require_column(right, column.removeprefix("dim__"))
+            invalid = [
+                {**record, "column": right_col, "table": member, "join_table": right_name}
+                for member in members
+                for record in profiles.get(member, {}).get("invalid_money_rows", {}).get(right_col, [])
+            ]
+            if not invalid:
+                continue
+            left_on = _require_column(df, join["left_on"])
+            right_on = _require_column(right, join["right_on"])
+            selected_keys = set(df[left_on].dropna())
+            if not selected_keys:
+                continue
+            if all(name in right for name in source_cols):
+                wanted_locs = {
+                    (str(record.get("file")), str(record.get("sheet")), str(record.get("row")))
+                    for record in invalid
+                }
+                key_by_loc: dict[tuple[str, str, str], set[Any]] = {}
+                for file, sheet, row, key in zip(
+                    *(right[name].map(str) for name in source_cols), right[right_on]
+                ):
+                    if (file, sheet, row) in wanted_locs and pd.notna(key):
+                        key_by_loc.setdefault((file, sheet, row), set()).add(key)
+                matched = [
+                    record for record in invalid
+                    if key_by_loc.get((str(record.get("file")), str(record.get("sheet")), str(record.get("row"))), set())
+                    & selected_keys
+                ]
+            else:
+                matched = invalid if right[right_on].isin(selected_keys).any() else []
+            total += len(matched)
+            examples.extend(matched[:max(0, 5 - len(examples))])
     for table in tables:
         selected = df[df["__dm_table__"].eq(table)] if "__dm_table__" in df else df
         if selected.empty:
@@ -776,7 +820,7 @@ def _invalid_money_in_selection(
         members = combined.get(table, {}).get("source_tables", [table])
         for column in money_columns:
             if column.startswith("dim__"):
-                continue  # Joined dimension rows have different provenance.
+                continue
             invalid = [
                 {**record, "column": column, "table": member}
                 for member in members

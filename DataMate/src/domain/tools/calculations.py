@@ -42,7 +42,7 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
                 return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": v_ev}],
                         "suggested_type": "unanswerable"}
             var_metric = var.get("metric") or metric
-            invalid = _invalid_money_in_selection(store, v_df, merged["tables"], var_metric)
+            invalid = _invalid_money_in_selection(store, v_df, merged["tables"], var_metric, merged.get("join"))
             if invalid:
                 return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": {**v_ev, **invalid}}],
                         "suggested_type": "unanswerable"}
@@ -52,7 +52,7 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
     df, evidence = _base_query(store, args)
     if evidence.get("outside_data_range"):
         return {"tool": tool, "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
-    invalid = _invalid_money_in_selection(store, df, args["tables"], metric)
+    invalid = _invalid_money_in_selection(store, df, args["tables"], metric, args.get("join"))
     if invalid:
         return {"tool": tool, "value": None, "evidence": {**evidence, **invalid},
                 "suggested_type": "unanswerable"}

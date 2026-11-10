@@ -133,3 +133,34 @@ def test_combined_sheets_keep_failed_money_provenance(tmp_path) -> None:
         **args, "filters": [{"column": "Mã", "op": "eq", "value": "A"}],
     }})
     assert first_sheet["value"] == 50_000
+
+
+def test_joined_money_uses_lookup_source_rows(tmp_path) -> None:
+    split = tmp_path / "private_test"
+    business = split / "data" / "new_shop"
+    business.mkdir(parents=True)
+    (business / "sales.csv").write_text(
+        "Mã,Số lượng\nA,2\nB,3\n", encoding="utf-8",
+    )
+    (business / "prices.csv").write_text(
+        "Mã,Đơn giá\nA,10k\nB,không rõ\nC,20k\n", encoding="utf-8",
+    )
+    store = BusinessStore(compile_business_bundle(split, "new_shop", tmp_path / "cache"))
+    args = {
+        "tables": ["sales"],
+        "join": {"table": "prices", "left_on": "Mã", "right_on": "Mã", "columns": ["Đơn giá"]},
+        "metric": {
+            "op": "sum_product", "columns": ["Số lượng", "dim__Đơn giá"],
+            "number_kind": "qty", "second_number_kind": "money",
+        },
+    }
+
+    all_rows = execute_tool(store, {"tool": "aggregate", "args": args})
+    assert all_rows["suggested_type"] == "unanswerable"
+    example = all_rows["evidence"]["invalid_money_examples"][0]
+    assert (example["table"], example["row"], example["value"]) == ("prices", 3, "không rõ")
+
+    clean = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Mã", "op": "eq", "value": "A"}],
+    }})
+    assert clean["value"] == 20_000
