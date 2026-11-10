@@ -107,7 +107,7 @@ _SPECS = (
     _spec("phone_debt_as_of", "Dư nợ điện thoại và các kỳ góp quá hạn tại ngày hỏi.",
           {"as_of_date": "string", "order_id": "string"}, ("as_of_date",), phone_debt_as_of_tool,
           example='{"as_of_date":"YYYY-MM-DD","order_id":"..."}'),
-    _spec("revenue_clean", "Doanh thu, đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy.",
+    _spec("revenue_clean", "Doanh thu, đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; trả unanswerable nếu nhãn trạng thái chưa rõ ảnh hưởng tập đơn hỏi.",
           {"tables": "array", "order_id_col": "string", "date_col": "string", "amount_col": "string",
            "status_col": "string", "return_table": "string", "filters": "array", "period": "object",
            "shift": ("object", "string"), "threshold": "number", "variants": "array", "mode": "string",

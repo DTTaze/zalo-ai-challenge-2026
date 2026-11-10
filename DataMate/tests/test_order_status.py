@@ -47,3 +47,60 @@ def test_common_catalog_reports_unknown_order_status_with_source_address(tmp_pat
     assert catalog["orders"]["status_profile"]["unknown_rows"] == 1
     assert "unknown_examples" not in catalog["orders"]["status_profile"]
     assert mapping["orders"]["status_profile"]["unknown_examples"] == profile["unknown_examples"]
+
+
+def test_revenue_refuses_unknown_order_status_only_when_it_affects_selection(tmp_path) -> None:
+    frame = pd.DataFrame({
+        "Mã đơn hàng": ["A", "B"],
+        "Ngày đặt hàng": ["2026-07-01", "2026-07-02"],
+        "Trạng thái đơn hàng": ["hoàn thành", "đợi đối soát"],
+        "Thành tiền": [100, 200],
+    })
+    path = tmp_path / "bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": frame}, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(path)})
+    base = {
+        "tables": ["sales"], "order_id_col": "Mã đơn hàng",
+        "date_col": "Ngày đặt hàng", "status_col": "Trạng thái đơn hàng",
+        "amount_col": "Thành tiền", "mode": "revenue",
+        "period": {"from": "2026-07-01", "to": "2026-07-31"},
+    }
+
+    unresolved = execute_tool(store, {"tool": "revenue_clean", "args": base})
+    assert unresolved["value"] is None
+    assert unresolved["suggested_type"] == "unanswerable"
+    assert unresolved["evidence"]["unanswerable_reason"] == "unresolved_order_status"
+    assert unresolved["evidence"]["unknown_status_orders"] == 1
+
+    known = execute_tool(store, {"tool": "revenue_clean", "args": {
+        **base, "filters": [{"column": "Mã đơn hàng", "op": "eq", "value": "A"}],
+    }})
+    assert known["value"] == 100
+
+    compared = execute_tool(store, {"tool": "revenue_clean", "args": {
+        **base, "mode": "compare_diff", "variants": [
+            {"filters": [{"column": "Mã đơn hàng", "op": "eq", "value": "A"}]},
+            {"filters": [{"column": "Mã đơn hàng", "op": "eq", "value": "B"}]},
+        ],
+    }})
+    assert compared["value"] is None
+    assert compared["suggested_type"] == "unanswerable"
+
+
+def test_revenue_excludes_unaccented_return_label_using_shared_classifier(tmp_path) -> None:
+    frame = pd.DataFrame({
+        "Mã đơn hàng": ["A", "B"],
+        "Ngày đặt hàng": ["2026-07-01", "2026-07-02"],
+        "Trạng thái đơn hàng": ["da giao", "khach mang tra"],
+        "Thành tiền": [100, 200],
+    })
+    path = tmp_path / "bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": frame}, "combined_tables": {}}, stream)
+    result = execute_tool(BusinessStore({"bundle_pkl": str(path)}), {"tool": "revenue_clean", "args": {
+        "tables": ["sales"], "order_id_col": "Mã đơn hàng", "date_col": "Ngày đặt hàng",
+        "status_col": "Trạng thái đơn hàng", "amount_col": "Thành tiền", "mode": "revenue",
+        "period": {"from": "2026-07-01", "to": "2026-07-31"},
+    }})
+    assert result["value"] == 100

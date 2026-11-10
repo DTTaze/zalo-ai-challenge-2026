@@ -664,7 +664,7 @@ Guide example (placeholders are illustrative):
 
 ## `revenue_clean`
 
-Doanh thu, đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy.
+Doanh thu, đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; trả unanswerable nếu nhãn trạng thái chưa rõ ảnh hưởng tập đơn hỏi.
 
 Parameters:
 

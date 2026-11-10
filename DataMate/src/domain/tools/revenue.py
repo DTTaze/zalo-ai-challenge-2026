@@ -8,6 +8,7 @@ import pandas as pd
 
 from src.data.data_store import BusinessStore
 from src.data.dm_helpers import parse_datetime_scalar, to_datetime
+from src.data.order_status import order_status
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
@@ -87,15 +88,22 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
     # Order-level cancellation and return identification (Rulebook §1: bỏ cả đơn)
     is_cancelled = pd.Series(False, index=df_all.index)
     is_returned = pd.Series(False, index=df_all.index)
+    unknown_status = pd.Series(False, index=df_all.index)
     if status_col and status_col in df_all.columns:
-        st_norm = df_all[status_col].astype(str).str.strip().str.casefold()
-        row_cancel = st_norm.str.contains(_CANCEL_PATTERNS, regex=True, na=False)
-        row_return = st_norm.str.contains(_RETURN_PATTERNS, regex=True, na=False)
+        raw_status = df_all[status_col]
+        st_norm = raw_status.astype(str).str.strip().str.casefold()
+        classified = raw_status.map(order_status)
+        row_cancel = st_norm.str.contains(_CANCEL_PATTERNS, regex=True, na=False) | classified.eq("huỷ")
+        row_return = st_norm.str.contains(_RETURN_PATTERNS, regex=True, na=False) | classified.eq("trả hàng")
+        nonempty_status = raw_status.notna() & raw_status.astype("string").str.strip().ne("").fillna(False)
+        unknown_status = nonempty_status & classified.isna()
         if order_id_col:
             cancel_oids = set(df_all.loc[row_cancel, order_id_col].dropna().unique())
             return_oids = set(df_all.loc[row_return, order_id_col].dropna().unique())
+            unknown_oids = set(df_all.loc[unknown_status, order_id_col].dropna().unique())
             is_cancelled = df_all[order_id_col].isin(cancel_oids)
             is_returned = df_all[order_id_col].isin(return_oids)
+            unknown_status = df_all[order_id_col].isin(unknown_oids)
         else:
             is_cancelled = row_cancel
             is_returned = row_return
@@ -107,9 +115,11 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
         ext_ret_oids = set(ret_df[ret_oid_col].dropna().unique())
         is_returned = is_returned | df_all[order_id_col].isin(ext_ret_oids)
 
+    unknown_status = unknown_status & ~is_cancelled & ~is_returned
     df_all = df_all.copy()
     df_all["__dm_is_cancelled__"] = is_cancelled
     df_all["__dm_is_returned__"] = is_returned
+    df_all["__dm_status_unknown__"] = unknown_status
 
     def _eval_slice(slice_args: dict[str, Any], slice_mode: str) -> tuple[Any, dict[str, Any]]:
         sub = _apply_filters(df_all, slice_args.get("filters"))
@@ -128,6 +138,15 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
             **shift_ev,
         }
         if ev.get("outside_data_range"):
+            return None, ev
+        unresolved = sub["__dm_status_unknown__"]
+        if unresolved.any():
+            ev["unanswerable_reason"] = "unresolved_order_status"
+            ev["unknown_status_rows"] = int(unresolved.sum())
+            ev["unknown_status_orders"] = (
+                int(sub.loc[unresolved, order_id_col].nunique(dropna=True)) if order_id_col
+                else int(unresolved.sum())
+            )
             return None, ev
 
         if slice_mode == "cancel_rate":
@@ -232,7 +251,7 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
             merged_filters = (args.get("filters") or []) + (var.get("filters") or [])
             v_args = {**args, **var, "filters": merged_filters}
             val, ev = _eval_slice(v_args, var.get("metric_mode") or base_metric_mode)
-            if ev.get("outside_data_range"):
+            if ev.get("outside_data_range") or ev.get("unanswerable_reason"):
                 return {
                     "tool": "revenue_clean",
                     "value": None,
@@ -258,7 +277,7 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
             merged_filters = (args.get("filters") or []) + (var.get("filters") or [])
             v_args = {**args, **var, "filters": merged_filters}
             val, ev = _eval_slice(v_args, var.get("metric_mode") or base_metric_mode)
-            if ev.get("outside_data_range"):
+            if ev.get("outside_data_range") or ev.get("unanswerable_reason"):
                 return {
                     "tool": "revenue_clean",
                     "value": None,
@@ -279,6 +298,6 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
         return {"tool": "revenue_clean", "value": out_val, "parts": parts}
 
     val, ev = _eval_slice(args, mode)
-    if ev.get("outside_data_range"):
+    if ev.get("outside_data_range") or ev.get("unanswerable_reason"):
         return {"tool": "revenue_clean", "value": None, "evidence": ev, "suggested_type": "unanswerable"}
     return {"tool": "revenue_clean", "value": val, "evidence": ev}
