@@ -49,6 +49,8 @@ When a tool cannot represent the calculation, the tool agent calls the Python ag
 
 Text grouping in `aggregate` and customer grouping without customer codes in `debt_flow` preserve Vietnamese diacritics. Case, whitespace, and punctuation variants share an identity; an unaccented spelling joins an accented identity only if there is exactly one accented candidate. Exact and substring filters on name columns reject an ambiguous unaccented spelling instead of selecting multiple distinct names. Customer codes remain the primary identity where present; code, number, and status filters keep their existing normalization.
 
+`debt_flow` also applies that name identity to its `customer_filter`. A lookup name that maps to multiple customer codes is rejected as ambiguous, and a customer filter without an order customer column is rejected instead of being ignored.
+
 ## Current validation and remaining work
 
 - `python -m pytest -q` checks readers, normalization, tool queries, provider adapters, pipeline resume, budget behavior, and output contracts. Targeted tests live in `tests/test_profiler_ingestion.py`, `tests/test_query_tools.py`, `tests/test_question_budget.py`, and `tests/test_pipeline.py`.

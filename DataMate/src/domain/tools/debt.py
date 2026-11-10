@@ -17,7 +17,8 @@ from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
     _STATUS_COL_CANDIDATES, _WALKIN_CUSTOMER_FOLDED, _fold_series,
-    _fold_text_scalar, _identity_series, _invalid_money_in_selection, _numeric, _pick_canonical_label, _require_column,
+    _fold_text_scalar, _identity_contains_mask, _identity_series, _identity_value_mask,
+    _invalid_money_in_selection, _is_name_label_column, _numeric, _pick_canonical_label, _require_column,
     _strip_subtotal_rows,
 )
 from src.domain.tools.serialization import plain as _plain
@@ -397,29 +398,37 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
     # Period flow modes: both, debt_added, repayment
     customer_filter = args.get("customer_filter")
     if customer_filter:
-        cust_filter_fold = _fold_text_scalar(customer_filter)
         cust_col = args.get("customer_col")
         cust_lookup = args.get("customer_lookup")
         if cust_lookup and isinstance(cust_lookup, dict):
+            if not cust_col:
+                raise ToolPlanError("customer_filter with customer_lookup requires customer_col on the order table")
             lookup_table = cust_lookup.get("table")
             lookup_df = store.read_table(lookup_table, catalog)
             id_col = _require_column(lookup_df, cust_lookup.get("id_col"))
             name_col = _require_column(lookup_df, cust_lookup.get("name_col"))
-            l_fold = _fold_series(lookup_df[name_col])
-            matched_ids = lookup_df[l_fold == cust_filter_fold][id_col].unique()
-            if len(matched_ids) == 0:
-                matched_ids = lookup_df[l_fold.str.contains(cust_filter_fold, regex=False, na=False)][id_col].unique()
-            if cust_col:
-                cust_col = _require_column(df_orders, cust_col)
-                df_orders = df_orders[df_orders[cust_col].isin(matched_ids)]
+            matched = _identity_value_mask(lookup_df[name_col], [customer_filter])
+            if not matched.any():
+                matched = _identity_contains_mask(lookup_df[name_col], customer_filter)
+            matched_ids = lookup_df.loc[matched, id_col].dropna().unique()
+            if len(matched_ids) > 1:
+                raise ToolPlanError(f"Ambiguous customer name {customer_filter!r}; use a customer code")
+            cust_col = _require_column(df_orders, cust_col)
+            df_orders = df_orders[df_orders[cust_col].isin(matched_ids)]
         elif cust_col:
             cust_col = _require_column(df_orders, cust_col)
-            c_fold = _fold_series(df_orders[cust_col])
-            m_exact = c_fold == cust_filter_fold
-            if m_exact.any():
-                df_orders = df_orders[m_exact]
+            if _is_name_label_column(cust_col):
+                matched = _identity_value_mask(df_orders[cust_col], [customer_filter])
+                if not matched.any():
+                    matched = _identity_contains_mask(df_orders[cust_col], customer_filter)
+                identities = _identity_series(df_orders.loc[matched, cust_col]).dropna().unique()
+                if len(identities) > 1:
+                    raise ToolPlanError(f"Ambiguous customer name {customer_filter!r}; use the full name or customer code")
+                df_orders = df_orders.loc[matched]
             else:
-                df_orders = df_orders[c_fold.str.contains(cust_filter_fold, regex=False, na=False)]
+                df_orders = df_orders[_fold_series(df_orders[cust_col]).eq(_fold_text_scalar(customer_filter))]
+        else:
+            raise ToolPlanError("customer_filter requires customer_col on the order table")
 
     unresolved_methods = df_orders.iloc[0:0]
     if method_col and method_col in df_orders.columns:

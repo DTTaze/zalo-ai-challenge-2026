@@ -58,6 +58,66 @@ def test_debt_counts_distinct_accented_names_without_codes(tmp_path) -> None:
     assert result["value"] == 2
 
 
+def test_debt_customer_filter_preserves_distinct_accents(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "Mã đơn": ["A", "B"], "Ngày": ["2026-01-01", "2026-01-02"],
+        "Tổng tiền": [100, 200], "Trạng thái": ["hoàn thành"] * 2,
+        "Khách hàng": ["Tống An", "Tông An"],
+    })
+    payments = pd.DataFrame({"Mã đơn": [], "Ngày thu": [], "Tiền thu": []})
+    store = _store(tmp_path, {"orders": orders, "payments": payments})
+    base = {
+        "order_table": "orders", "payment_table": "payments",
+        "order_id_col": "Mã đơn", "payment_order_id_col": "Mã đơn",
+        "order_date_col": "Ngày", "payment_date_col": "Ngày thu",
+        "order_total_col": "Tổng tiền", "payment_amount_col": "Tiền thu",
+        "status_col": "Trạng thái", "customer_col": "Khách hàng",
+        "period": {"from": "2026-01-01", "to": "2026-01-31"},
+        "mode": "debt_added",
+    }
+    exact = execute_tool(store, {"tool": "debt_flow", "args": {
+        **base, "customer_filter": "Tống An",
+    }})
+    assert exact["value"] == 100
+    with pytest.raises(ToolPlanError, match="Ambiguous spelling"):
+        execute_tool(store, {"tool": "debt_flow", "args": {
+            **base, "customer_filter": "Tong An",
+        }})
+    with pytest.raises(ToolPlanError, match="customer_filter requires customer_col"):
+        execute_tool(store, {"tool": "debt_flow", "args": {
+            **base, "customer_col": None, "customer_filter": "Tống An",
+        }})
+
+
+def test_debt_customer_lookup_requires_unique_customer_code(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "Mã đơn": ["A", "B"], "Ngày": ["2026-01-01", "2026-01-02"],
+        "Tổng tiền": [100, 200], "Trạng thái": ["hoàn thành"] * 2,
+        "Mã KH": ["C1", "C2"],
+    })
+    customers = pd.DataFrame({"Mã KH": ["C1", "C2"], "Tên khách": ["Tống An", "Tống An"]})
+    payments = pd.DataFrame({"Mã đơn": [], "Ngày thu": [], "Tiền thu": []})
+    store = _store(tmp_path, {"orders": orders, "payments": payments, "customers": customers})
+    base = {
+        "order_table": "orders", "payment_table": "payments",
+        "order_id_col": "Mã đơn", "payment_order_id_col": "Mã đơn",
+        "order_date_col": "Ngày", "payment_date_col": "Ngày thu",
+        "order_total_col": "Tổng tiền", "payment_amount_col": "Tiền thu",
+        "status_col": "Trạng thái", "customer_col": "Mã KH",
+        "customer_filter": "Tống An",
+        "customer_lookup": {"table": "customers", "id_col": "Mã KH", "name_col": "Tên khách"},
+        "period": {"from": "2026-01-01", "to": "2026-01-31"},
+        "mode": "debt_added",
+    }
+    with pytest.raises(ToolPlanError, match="Ambiguous customer name"):
+        execute_tool(store, {"tool": "debt_flow", "args": base})
+
+    customers.loc[1, "Tên khách"] = "Tông An"
+    store = _store(tmp_path, {"orders": orders, "payments": payments, "customers": customers})
+    exact = execute_tool(store, {"tool": "debt_flow", "args": base})
+    assert exact["value"] == 100
+
+
 def test_exact_name_filter_keeps_accent_collision_separate(tmp_path) -> None:
     sales = pd.DataFrame({
         "Khách hàng": ["Tống An", "Tông An", "Nguyễn Văn A", "Nguyen Van A"],
