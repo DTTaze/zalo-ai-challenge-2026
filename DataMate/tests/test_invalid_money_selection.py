@@ -1,0 +1,135 @@
+"""A filtered money query must not silently omit failed source values."""
+
+from __future__ import annotations
+
+import openpyxl
+
+from src.data.data_store import BusinessStore
+from src.data.profiler import compile_business_bundle
+from src.data.query_tools import execute_tool
+
+
+def test_aggregate_scopes_failed_money_parse_to_selected_rows(tmp_path) -> None:
+    split = tmp_path / "private_test"
+    business = split / "data" / "new_shop"
+    business.mkdir(parents=True)
+    (business / "sales.csv").write_text(
+        "Mã,Tổng tiền\nA,50k\nB,không rõ\nC,25k\n",
+        encoding="utf-8",
+    )
+    store = BusinessStore(compile_business_bundle(split, "new_shop", tmp_path / "cache"))
+    base = {"tool": "aggregate", "args": {
+        "tables": ["sales"],
+        "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+    }}
+
+    all_rows = execute_tool(store, base)
+    assert all_rows["value"] is None
+    assert all_rows["suggested_type"] == "unanswerable"
+    assert all_rows["evidence"]["unanswerable_reason"] == "invalid_money_values"
+    assert all_rows["evidence"]["invalid_money_examples"][0]["row"] == 3
+
+    clean = execute_tool(store, {"tool": "aggregate", "args": {
+        **base["args"], "filters": [{"column": "Mã", "op": "in", "value": ["A", "C"]}],
+    }})
+    assert clean["value"] == 75_000
+
+    bad_variant = execute_tool(store, {"tool": "aggregate", "args": {
+        **base["args"],
+        "variants": [
+            {"filters": [{"column": "Mã", "op": "eq", "value": "A"}]},
+            {"filters": [{"column": "Mã", "op": "eq", "value": "B"}]},
+        ],
+    }})
+    assert bad_variant["suggested_type"] == "unanswerable"
+    assert bad_variant["parts"][0]["value"] == 50_000
+    assert bad_variant["parts"][1]["evidence"]["unanswerable_reason"] == "invalid_money_values"
+
+
+def test_revenue_uses_invalid_money_guard_only_for_amount_modes(tmp_path) -> None:
+    split = tmp_path / "private_test"
+    business = split / "data" / "new_shop"
+    business.mkdir(parents=True)
+    (business / "orders.csv").write_text(
+        "Mã đơn,Ngày,Tổng tiền,Trạng thái\n"
+        "A,2026-01-02,50k,hoàn thành\n"
+        "B,2026-01-03,không rõ,hoàn thành\n",
+        encoding="utf-8",
+    )
+    store = BusinessStore(compile_business_bundle(split, "new_shop", tmp_path / "cache"))
+    args = {
+        "tables": ["orders"], "order_id_col": "Mã đơn", "date_col": "Ngày",
+        "amount_col": "Tổng tiền", "status_col": "Trạng thái",
+        "period": {"from": "2026-01-01", "to": "2026-01-31"},
+    }
+
+    revenue = execute_tool(store, {"tool": "revenue_clean", "args": args})
+    assert revenue["suggested_type"] == "unanswerable"
+    assert revenue["evidence"]["unanswerable_reason"] == "invalid_money_values"
+
+    peak = execute_tool(store, {"tool": "revenue_clean", "args": {**args, "mode": "peak_day"}})
+    assert peak["suggested_type"] == "unanswerable"
+
+    count = execute_tool(store, {"tool": "revenue_clean", "args": {**args, "mode": "order_count"}})
+    assert count["value"] == 2
+
+    clean = execute_tool(store, {"tool": "revenue_clean", "args": {
+        **args, "filters": [{"column": "Mã đơn", "op": "eq", "value": "A"}],
+    }})
+    assert clean["value"] == 50_000
+
+
+def test_debt_scopes_invalid_payment_to_cutoff(tmp_path) -> None:
+    split = tmp_path / "private_test"
+    business = split / "data" / "new_shop"
+    business.mkdir(parents=True)
+    (business / "orders.csv").write_text(
+        "Mã đơn,Ngày,Tổng tiền\nA,2026-01-01,100k\n", encoding="utf-8",
+    )
+    (business / "payments.csv").write_text(
+        "Mã đơn,Ngày thu,Tiền thu\nA,2026-01-10,không rõ\n", encoding="utf-8",
+    )
+    store = BusinessStore(compile_business_bundle(split, "new_shop", tmp_path / "cache"))
+    args = {
+        "order_table": "orders", "payment_table": "payments",
+        "order_id_col": "Mã đơn", "payment_order_id_col": "Mã đơn",
+        "order_date_col": "Ngày", "payment_date_col": "Ngày thu",
+        "order_total_col": "Tổng tiền", "payment_amount_col": "Tiền thu",
+        "mode": "total_outstanding",
+    }
+
+    historical = execute_tool(store, {"tool": "debt_flow", "args": {**args, "cutoff_date": "2026-01-05"}})
+    assert historical["value"] == 100_000
+
+    current = execute_tool(store, {"tool": "debt_flow", "args": {**args, "cutoff_date": "2026-01-31"}})
+    assert current["suggested_type"] == "unanswerable"
+    assert current["evidence"]["unanswerable_reason"] == "invalid_money_values"
+
+
+def test_combined_sheets_keep_failed_money_provenance(tmp_path) -> None:
+    split = tmp_path / "private_test"
+    business = split / "data" / "new_shop"
+    business.mkdir(parents=True)
+    workbook = openpyxl.Workbook()
+    workbook.remove(workbook.active)
+    for sheet_name, code, amount in (
+        ("T01_2026", "A", "50k"), ("T02_2026", "B", "không rõ"),
+    ):
+        sheet = workbook.create_sheet(sheet_name)
+        sheet.append(["Mã", "Tổng tiền"])
+        sheet.append([code, amount])
+    workbook.save(business / "orders.xlsx")
+    meta = compile_business_bundle(split, "new_shop", tmp_path / "cache")
+    assert meta["combined_keys"] == ["orders__ALL"]
+    store = BusinessStore(meta)
+    args = {"tables": ["orders__ALL"], "metric": {
+        "op": "sum", "column": "Tổng tiền", "number_kind": "money",
+    }}
+
+    all_rows = execute_tool(store, {"tool": "aggregate", "args": args})
+    assert all_rows["suggested_type"] == "unanswerable"
+
+    first_sheet = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Mã", "op": "eq", "value": "A"}],
+    }})
+    assert first_sheet["value"] == 50_000

@@ -13,7 +13,7 @@ from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
     _CANCEL_PATTERNS, _RETURN_PATTERNS, _STATUS_COL_CANDIDATES,
-    _apply_filters, _apply_period, _apply_shift, _load_tables, _numeric,
+    _apply_filters, _apply_period, _apply_shift, _invalid_money_in_selection, _load_tables, _numeric,
     _require_column, _strip_subtotal_rows,
 )
 from src.domain.tools.serialization import plain as _plain
@@ -195,6 +195,12 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
                 return 0, ev
 
             if amount_col and amount_col in daily_df.columns and slice_args.get("metric_mode") != "order_count":
+                invalid = _invalid_money_in_selection(
+                    store, daily_df, args["tables"], {"op": "sum", "column": amount_col, "number_kind": "money"},
+                )
+                if invalid:
+                    ev.update(invalid)
+                    return None, ev
                 daily_df["__dm_val__"] = _numeric(daily_df[amount_col], "money").fillna(0.0)
                 daily_totals = daily_df.groupby("__dm_day__")["__dm_val__"].sum()
             elif order_id_col:
@@ -232,6 +238,12 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
             return int(len(matched_days)), ev
 
         req_amount_col = _require_column(valid, amount_col)
+        invalid = _invalid_money_in_selection(
+            store, valid, args["tables"], {"op": "sum", "column": req_amount_col, "number_kind": "money"},
+        )
+        if invalid:
+            ev.update(invalid)
+            return None, ev
         amounts = _numeric(valid[req_amount_col], "money").dropna()
         rev_sum = float(amounts.sum()) if len(amounts) else 0.0
         decimals = int(args.get("round_decimals", 0))

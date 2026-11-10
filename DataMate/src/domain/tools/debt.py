@@ -15,7 +15,7 @@ from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
     _STATUS_COL_CANDIDATES, _WALKIN_CUSTOMER_FOLDED, _fold_series,
-    _fold_text_scalar, _numeric, _pick_canonical_label, _require_column,
+    _fold_text_scalar, _invalid_money_in_selection, _numeric, _pick_canonical_label, _require_column,
     _strip_subtotal_rows,
 )
 from src.domain.tools.serialization import plain as _plain
@@ -103,6 +103,14 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             },
         }
 
+    def invalid_money(rows: pd.DataFrame, table: str, column: str) -> dict[str, Any] | None:
+        invalid = _invalid_money_in_selection(
+            store, rows, [table], {"op": "sum", "column": column, "number_kind": "money"},
+        )
+        if not invalid:
+            return None
+        return {"tool": "debt_flow", "value": None, "suggested_type": "unanswerable", "evidence": invalid}
+
     # Cumulative outstanding debt modes as of a cutoff date (Rulebook §4)
     if mode in {"total_outstanding", "debtor_count", "outstanding_top_k"}:
         cutoff_raw = args.get("cutoff_date")
@@ -135,8 +143,17 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         unresolved = conflicting_orders(elig_orders)
         if unresolved:
             return unresolved
+        unresolved = invalid_money(elig_orders, order_table, order_total_col)
+        if unresolved:
+            return unresolved
         elig_orders = elig_orders.drop_duplicates(subset=[order_id_col], keep="first").copy()
         elig_pay = df_payments[df_payments["__dm_pay_dt__"] <= cutoff_dt]
+        unresolved = invalid_money(
+            elig_pay[elig_pay[payment_order_id_col].isin(elig_orders[order_id_col])],
+            payment_table, payment_amount_col,
+        )
+        if unresolved:
+            return unresolved
         paid_by_oid = elig_pay.groupby(payment_order_id_col)["__dm_pay_amount__"].sum()
         elig_orders["__dm_paid__"] = elig_orders[order_id_col].map(paid_by_oid).fillna(0.0)
         elig_orders["__dm_outstanding__"] = elig_orders["__dm_order_amount__"] - elig_orders["__dm_paid__"]
@@ -312,6 +329,9 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         return unresolved
     df_orders = df_orders.drop_duplicates(subset=[order_id_col], keep="first")
     in_period_orders = df_orders[(df_orders["__dm_order_dt__"] >= start_dt) & (df_orders["__dm_order_dt__"] <= end_dt)]
+    unresolved = invalid_money(in_period_orders, order_table, order_total_col)
+    if unresolved:
+        return unresolved
     m_pay = df_payments.merge(
         df_orders[[order_id_col, "__dm_order_dt__"]].drop_duplicates(subset=[order_id_col]),
         left_on=payment_order_id_col,
@@ -329,6 +349,9 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         & (m_pay["__dm_pay_dt__"] >= start_dt)
         & (m_pay["__dm_pay_dt__"] <= end_dt)
     ]
+    unresolved = invalid_money(pd.concat([m_same_day, m_after_day]), payment_table, payment_amount_col)
+    if unresolved:
+        return unresolved
     repayment_paid = float(m_after_day["__dm_pay_amount__"].sum()) if len(m_after_day) else 0.0
 
     rounded_new = round_half_up(new_debt, decimals)

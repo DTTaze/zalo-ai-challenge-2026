@@ -743,6 +743,65 @@ def _base_query(store: BusinessStore, args: dict[str, Any]) -> tuple[pd.DataFram
     return df, evidence
 
 
+def _invalid_money_in_selection(
+    store: BusinessStore, df: pd.DataFrame, tables: list[str] | str, metric: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Find source cells whose failed money parse survives the query filters."""
+    op = metric.get("op")
+    if op not in {"sum", "avg", "min", "max", "sum_product", "sum_difference"}:
+        return None
+    raw_columns = metric.get("columns") if op in {"sum_product", "sum_difference"} else [metric.get("column")]
+    if not isinstance(raw_columns, list):
+        return None
+    money_columns = [
+        _require_column(df, name) for index, name in enumerate(raw_columns)
+        if (metric.get("number_kind", "money") if index == 0 else
+            metric.get("second_number_kind", metric.get("number_kind", "money"))) == "money"
+    ]
+    if not money_columns:
+        return None
+    manifest = store.schema_manifest
+    profiles = manifest.get("tables", {})
+    combined = manifest.get("combined_tables", {})
+    if isinstance(tables, str):
+        tables = [tables]
+    source_cols = ("__source_file__", "__sheet__", "__source_row__")
+    has_locators = all(column in df for column in source_cols)
+    examples: list[dict[str, Any]] = []
+    total = 0
+    for table in tables:
+        selected = df[df["__dm_table__"].eq(table)] if "__dm_table__" in df else df
+        if selected.empty:
+            continue
+        members = combined.get(table, {}).get("source_tables", [table])
+        for column in money_columns:
+            if column.startswith("dim__"):
+                continue  # Joined dimension rows have different provenance.
+            invalid = [
+                {**record, "column": column, "table": member}
+                for member in members
+                for record in profiles.get(member, {}).get("invalid_money_rows", {}).get(column, [])
+            ]
+            if not invalid:
+                continue
+            if has_locators:
+                selected_locs = set(zip(*(selected[name].map(str) for name in source_cols)))
+                matched = [record for record in invalid if (
+                    str(record.get("file")), str(record.get("sheet")), str(record.get("row"))
+                ) in selected_locs]
+            else:
+                matched = invalid  # Without row locators the error cannot be scoped safely.
+            total += len(matched)
+            examples.extend(matched[:max(0, 5 - len(examples))])
+    if not total:
+        return None
+    return {
+        "unanswerable_reason": "invalid_money_values",
+        "invalid_money_rows": total,
+        "invalid_money_examples": examples,
+    }
+
+
 def _unsupported_metric(store: BusinessStore, args: dict[str, Any]) -> str | None:
     manifest = getattr(store, "schema_manifest", {})
     metric = args.get("metric")

@@ -13,7 +13,7 @@ from src.data.unit_rules import unit_key
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
-    _aggregate, _base_query, _fold_series, _numeric, _pick_canonical_label,
+    _aggregate, _base_query, _fold_series, _invalid_money_in_selection, _numeric, _pick_canonical_label,
     _require_column, _unsupported_metric,
 )
 from src.domain.tools.serialization import plain as _plain
@@ -41,12 +41,21 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             if v_ev.get("outside_data_range"):
                 return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": v_ev}],
                         "suggested_type": "unanswerable"}
-            parts.append({"value": _aggregate(v_df, var.get("metric") or metric), "evidence": v_ev})
+            var_metric = var.get("metric") or metric
+            invalid = _invalid_money_in_selection(store, v_df, merged["tables"], var_metric)
+            if invalid:
+                return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": {**v_ev, **invalid}}],
+                        "suggested_type": "unanswerable"}
+            parts.append({"value": _aggregate(v_df, var_metric), "evidence": v_ev})
         return {"tool": tool, "value": [p["value"] for p in parts], "parts": parts}
 
     df, evidence = _base_query(store, args)
     if evidence.get("outside_data_range"):
         return {"tool": tool, "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
+    invalid = _invalid_money_in_selection(store, df, args["tables"], metric)
+    if invalid:
+        return {"tool": tool, "value": None, "evidence": {**evidence, **invalid},
+                "suggested_type": "unanswerable"}
     groups = args.get("group_by") or []
     if not isinstance(groups, list) or len(groups) > 2:
         raise ToolPlanError("group_by supports at most two columns")
