@@ -24,6 +24,8 @@ def catalog_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
             "semantic_aliases": catalog[key].get("semantic_aliases", {}),
             "semantic_conflicts": catalog[key].get("semantic_conflicts", {}),
             "semantic_review": catalog[key].get("semantic_review", {}),
+            "status_profile": {name: value for name, value in catalog[key].get("status_profile", {}).items()
+                               if name != "unknown_examples"},
             "money_columns": catalog[key].get("money_columns", []),
             "money_role_review": catalog[key].get("money_role_review", {}),
             "ambiguous_money": {
@@ -62,6 +64,7 @@ def column_mapping_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str,
         result[member] = {
             "source": details.get("source", {}),
             "columns": details.get("column_mapping", []),
+            "status_profile": details.get("status_profile", {}),
             "money_role_review": details.get("money_role_review", {}),
             "ambiguous_money": {
                 column: {

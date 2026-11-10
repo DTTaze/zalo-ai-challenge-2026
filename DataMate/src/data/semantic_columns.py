@@ -25,7 +25,7 @@ _HEADER_GROUPS = {
     "don_gia": ("Đơn giá", "DonGia", "ĐG", "UnitPrice"),
     "ma_don_hang": ("Mã đơn hàng", "MaDonHang", "Mã hóa đơn", "MaHoaDon", "Mã bill", "Mã đơn", "MaDon"),
     "ma_san_pham": ("Mã sản phẩm", "MaSanPham", "Mã hàng hóa", "MaHangHoa", "Mã SKU", "SKU", "Mã vạch"),
-    "trang_thai_don_hang": ("Trạng thái đơn hàng", "Trạng thái đơn", "TT đơn"),
+    "trang_thai_don_hang": ("Trạng thái đơn hàng", "Trạng thái đơn", "Trạng thái giao", "TT đơn"),
 }
 _TOKEN_TO_ROLE = {_key(name): role for role, names in _HEADER_GROUPS.items() for name in names}
 

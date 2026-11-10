@@ -11,6 +11,7 @@ import pandas as pd
 
 from src.data.dm_helpers import parse_datetime_scalar, to_money, to_qty
 from src.data.money_columns import normalize_money_columns
+from src.data.order_status import order_status
 from src.data.schema_columns import project_columns, prune_empty_columns
 
 SCHEMA_VERSION = 7
@@ -121,21 +122,6 @@ def group_rows(frame: pd.DataFrame, anchor: pd.Series, attributes: str) -> pd.Da
         if col:
             result[col] = frame[col].groupby(group).ffill().where(group.ne(0), frame[col])
     return result
-
-
-def order_status(value: Any) -> str | None:
-    s = folded(value)
-    if not s:
-        return None
-    if re.search(r"\b(?:huy|cancel|void)|khong giao duoc", s):
-        return "huỷ"
-    if re.search(r"tra (?:hang|lai|may)|^khach tra$|khach mang tra|returned|return|doi tra|hoan (?:hang|tra)|hang tra ve", s):
-        return "trả hàng"
-    if re.search(r"dang giao|dang van chuyen|dang ship|dang xu ly|shipping|delivering|in.transit|chua giao", s):
-        return "đang giao"
-    if re.search(r"hoan thanh|hoan tat|thanh cong|completed|complete|delivered|fulfilled|paid|da giao|da ban|da xu ly|da lay|da xong|^xong$|^ok$|^done$|^success$", s):
-        return "hoàn thành"
-    return None
 
 
 def payment_method(value: Any) -> str | None:
