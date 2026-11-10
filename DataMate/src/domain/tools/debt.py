@@ -60,11 +60,20 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             status_col = found_st[0]
     if status_col:
         status_col = _require_column(df_orders, status_col)
-        cancelled = df_orders[status_col].map(order_status).eq("huỷ")
+        raw_status = df_orders[status_col]
+        classified = raw_status.map(order_status)
+        cancelled = classified.eq("huỷ")
+        nonempty_status = raw_status.notna() & raw_status.astype("string").str.strip().ne("").fillna(False)
+        unknown_status = nonempty_status & classified.isna()
         order_ids = df_orders[order_id_col]
         has_order_id = order_ids.notna() & order_ids.astype("string").str.strip().ne("").fillna(False)
         cancelled_ids = set(order_ids.loc[cancelled & has_order_id])
+        unknown_ids = set(order_ids.loc[unknown_status & has_order_id])
+        df_orders = df_orders.copy()
+        df_orders["__dm_status_unknown__"] = order_ids.isin(unknown_ids) | (unknown_status & ~has_order_id)
         df_orders = df_orders.loc[~(order_ids.isin(cancelled_ids) | (cancelled & ~has_order_id))]
+    else:
+        df_orders["__dm_status_unknown__"] = False
 
     method_col = args.get("payment_method_col")
     if not method_col:
@@ -111,6 +120,20 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             return None
         return {"tool": "debt_flow", "value": None, "suggested_type": "unanswerable", "evidence": invalid}
 
+    def unresolved_status(orders: pd.DataFrame) -> dict[str, Any] | None:
+        unknown = orders["__dm_status_unknown__"]
+        if not unknown.any():
+            return None
+        ids = orders.loc[unknown, order_id_col].dropna().unique()
+        return {
+            "tool": "debt_flow", "value": None, "suggested_type": "unanswerable",
+            "evidence": {
+                "unanswerable_reason": "unresolved_order_status",
+                "unknown_status_orders": len(ids),
+                "unknown_order_ids": [str(value) for value in ids[:5]],
+            },
+        }
+
     # Cumulative outstanding debt modes as of a cutoff date (Rulebook §4)
     if mode in {"total_outstanding", "debtor_count", "outstanding_top_k"}:
         cutoff_raw = args.get("cutoff_date")
@@ -140,6 +163,9 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             df_orders = df_orders[~ch_fold.str.contains(r"san tmdt|shopee|lazada|tiktok|san", regex=True, na=False)]
 
         elig_orders = df_orders[df_orders["__dm_order_dt__"] <= cutoff_dt]
+        unresolved = unresolved_status(elig_orders)
+        if unresolved:
+            return unresolved
         unresolved = conflicting_orders(elig_orders)
         if unresolved:
             return unresolved
@@ -349,6 +375,10 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         & (m_pay["__dm_pay_dt__"] >= start_dt)
         & (m_pay["__dm_pay_dt__"] <= end_dt)
     ]
+    contributing_ids = set(in_period_orders[order_id_col]) | set(m_after_day[order_id_col])
+    unresolved = unresolved_status(df_orders[df_orders[order_id_col].isin(contributing_ids)])
+    if unresolved:
+        return unresolved
     unresolved = invalid_money(pd.concat([m_same_day, m_after_day]), payment_table, payment_amount_col)
     if unresolved:
         return unresolved
