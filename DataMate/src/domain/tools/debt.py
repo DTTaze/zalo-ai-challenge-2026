@@ -9,6 +9,7 @@ import pandas as pd
 
 from src.data.data_store import BusinessStore
 from src.data.dm_helpers import parse_datetime_scalar, to_datetime
+from src.data.order_status import order_status
 from src.domain.period_tools import resolve_period
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
@@ -59,8 +60,11 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             status_col = found_st[0]
     if status_col:
         status_col = _require_column(df_orders, status_col)
-        st_fold = _fold_series(df_orders[status_col])
-        df_orders = df_orders[~st_fold.str.contains(r"huy|cancel|khong giao duoc", regex=True, na=False)]
+        cancelled = df_orders[status_col].map(order_status).eq("huỷ")
+        order_ids = df_orders[order_id_col]
+        has_order_id = order_ids.notna() & order_ids.astype("string").str.strip().ne("").fillna(False)
+        cancelled_ids = set(order_ids.loc[cancelled & has_order_id])
+        df_orders = df_orders.loc[~(order_ids.isin(cancelled_ids) | (cancelled & ~has_order_id))]
 
     method_col = args.get("payment_method_col")
     if not method_col:
@@ -78,6 +82,26 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
 
     df_orders = df_orders.dropna(subset=[order_id_col, "__dm_order_dt__"])
     df_payments = df_payments.dropna(subset=[payment_order_id_col, "__dm_pay_dt__"])
+
+    def conflicting_orders(orders: pd.DataFrame) -> dict[str, Any] | None:
+        # An order-level total may repeat on detail rows, but conflicting totals
+        # or dates cannot be resolved by keeping an arbitrary first row.
+        groups = orders.groupby(order_id_col, sort=False)
+        conflicting = (
+            groups["__dm_order_dt__"].nunique(dropna=False).gt(1)
+            | groups["__dm_order_amount__"].nunique(dropna=False).gt(1)
+        )
+        if not conflicting.any():
+            return None
+        ids = conflicting.index[conflicting].tolist()
+        return {
+            "tool": "debt_flow", "value": None, "suggested_type": "unanswerable",
+            "evidence": {
+                "unanswerable_reason": "conflicting_order_rows",
+                "conflicting_order_count": len(ids),
+                "conflicting_order_ids": [str(value) for value in ids[:5]],
+            },
+        }
 
     # Cumulative outstanding debt modes as of a cutoff date (Rulebook §4)
     if mode in {"total_outstanding", "debtor_count", "outstanding_top_k"}:
@@ -107,7 +131,11 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             ch_fold = _fold_series(df_orders[channel_col])
             df_orders = df_orders[~ch_fold.str.contains(r"san tmdt|shopee|lazada|tiktok|san", regex=True, na=False)]
 
-        elig_orders = df_orders[df_orders["__dm_order_dt__"] <= cutoff_dt].drop_duplicates(subset=[order_id_col], keep="first").copy()
+        elig_orders = df_orders[df_orders["__dm_order_dt__"] <= cutoff_dt]
+        unresolved = conflicting_orders(elig_orders)
+        if unresolved:
+            return unresolved
+        elig_orders = elig_orders.drop_duplicates(subset=[order_id_col], keep="first").copy()
         elig_pay = df_payments[df_payments["__dm_pay_dt__"] <= cutoff_dt]
         paid_by_oid = elig_pay.groupby(payment_order_id_col)["__dm_pay_amount__"].sum()
         elig_orders["__dm_paid__"] = elig_orders[order_id_col].map(paid_by_oid).fillna(0.0)
@@ -274,6 +302,14 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
     start_dt = pd.Timestamp(window["from"]).normalize()
     end_dt = pd.Timestamp(window["to"]).normalize()
 
+    relevant_ids = set(df_orders.loc[
+        df_orders["__dm_order_dt__"].between(start_dt, end_dt), order_id_col
+    ]) | set(df_payments.loc[
+        df_payments["__dm_pay_dt__"].between(start_dt, end_dt), payment_order_id_col
+    ])
+    unresolved = conflicting_orders(df_orders[df_orders[order_id_col].isin(relevant_ids)])
+    if unresolved:
+        return unresolved
     df_orders = df_orders.drop_duplicates(subset=[order_id_col], keep="first")
     in_period_orders = df_orders[(df_orders["__dm_order_dt__"] >= start_dt) & (df_orders["__dm_order_dt__"] <= end_dt)]
     m_pay = df_payments.merge(
