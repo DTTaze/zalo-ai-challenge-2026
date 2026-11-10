@@ -1,6 +1,6 @@
 # Bảng Quy Chuẩn Đường Dẫn Google Drive Cho Pipeline Colab (LifeMate ZAC 2026)
 
-Tài liệu này ghi chú chi tiết và chuẩn hóa toàn bộ các đường dẫn lưu trữ trên **Google Drive** khi thực thi pipeline suy luận của bài thi **LifeMate (Zalo AI Challenge 2026)** trên môi trường **Google Colab**.
+Tài liệu này ghi chú chi tiết và chuẩn hóa toàn bộ các đường dẫn lưu trữ trên **Google Drive** khi thực thi pipeline của bài thi **LifeMate (Zalo AI Challenge 2026)** trên môi trường **Google Colab**.
 
 ---
 
@@ -26,47 +26,25 @@ Khi đã mount Google Drive tại Colab qua lệnh `drive.mount('/content/drive'
 
 ---
 
-## 2. Luồng Thực Thi Giữa Các Notebook Chuẩn (Best Pipeline)
+## 2. Cấu Trúc 2 Thư Mục Notebooks
 
-```mermaid
-flowchart TD
-    DriveMount["Mount Google Drive<br/>/content/drive/MyDrive/zaic-2026/lifemate/"]
-    
-    subgraph GiaiĐoan1 ["Giai đoạn 1: ASR Inference (02_asr_inference_best_turbo.ipynb)"]
-        AudioInput["Audio Dataset:<br/>.../train+public_test/public_test/audio/"]
-        ASRModel["Mô hình Whisper Large-v3-Turbo<br/>(Pretrained hoặc LoRA Checkpoint)"]
-        ASROutput["Xuất kết quả ASR:<br/>.../asr_inference/asr_002_whisper_large_v3_turbo.jsonl"]
-        AudioInput --> ASRModel --> ASROutput
-    end
+Dự án phân tách thành 2 thư mục rõ ràng:
 
-    subgraph GiaiĐoan2 ["Giai đoạn 2: Agent Inference (04_agent_inference_best_react_sft.ipynb)"]
-        AgentInputData["Dataset & zaic_tools:<br/>.../train+public_test/public_test/"]
-        AgentInputASR["Nạp văn bản ASR từ:<br/>.../asr_inference/asr_002_whisper_large_v3_turbo.jsonl"]
-        AgentCheckpoint["Nạp checkpoint LoRA:<br/>.../lifemate/checkpoint_best/"]
-        AgentLLM["Mô hình Qwen 2.5 3B (ReAct SFT LoRA BF16)<br/>VRAM ~6-8GB + ToolEnv Interaction"]
-        SubmissionFile["File nộp bài chuẩn 17.74 điểm:<br/>.../submissions/submission_react_v4_react_sft.jsonl"]
-        
-        AgentInputData --> AgentLLM
-        AgentInputASR --> AgentLLM
-        AgentCheckpoint --> AgentLLM
-        AgentLLM --> SubmissionFile
-    end
+1. **[`LifeMate/notebooks/best/`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best)**:
+   - Chứa flow notebook tạo ra submission có điểm số cao nhất hiện tại (**17.74000** điểm):
+     - `00_evaluator_best.ipynb`
+     - `01_asr_train_best.ipynb`
+     - `02_asr_inference_best.ipynb`
+     - `03_agent_train_best.ipynb`
+     - `04_agent_inference_best.ipynb`
 
-    DriveMount --> AudioInput
-    ASROutput -. Tự động liên kết .-> AgentInputASR
-```
-
-### Chi tiết các Notebooks Colab Tốt Nhất (Best Pipeline):
-1. **00 - Offline Holdout Evaluator:**
-   - [`00_evaluator_best_cloud.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/00_evaluator_best_cloud.ipynb): Đánh giá chính xác 100% theo metric BTC (F1, Precision, Recall, State Hash).
-2. **01 - ASR Training (LoRA Whisper Turbo):**
-   - [`01_asr_train_best_turbo.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/01_asr_train_best_turbo.ipynb): Tinh chỉnh LoRA trên 1.545 file audio tiếng Việt.
-3. **02 - ASR Inference:**
-   - [`02_asr_inference_best_turbo.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/02_asr_inference_best_turbo.ipynb): Nhận dạng toàn bộ 634 audio của `public_test` với mô hình Whisper Large-v3-Turbo.
-4. **03 - Agent ReAct SFT Training (Tạo Trọng Số Best Score 17.74000):**
-   - [`03_agent_train_best_react_sft.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/03_agent_train_best_react_sft.ipynb): Huấn luyện Native BF16 LoRA (r=32, alpha=64), Schema Shuffling, lưu `checkpoint_best`.
-5. **04 - Agent ReAct Inference (Tạo Submission Best Score 17.74000):**
-   - [`04_agent_inference_best_react_sft.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/04_agent_inference_best_react_sft.ipynb): Nạp LoRA SFT, chạy vòng lặp ReAct từng bước với `ToolEnv`, xuất `submission_react_v4_react_sft.jsonl`.
+2. **[`LifeMate/notebooks/experiments/`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments)**:
+   - Chứa duy nhất 1 flow thực nghiệm đang phát triển tại một thời điểm:
+     - `00_evaluator_experiment.ipynb`
+     - `01_asr_train_experiment.ipynb`
+     - `02_asr_inference_experiment.ipynb`
+     - `03_agent_train_experiment.ipynb`
+     - `04_agent_inference_experiment.ipynb`
 
 ---
 

@@ -222,8 +222,8 @@ Schema đã xác nhận bằng `python -m zaic_tools --validate`: **634 dòng, 0
 | **File gốc từ Colab** | [`submission_react_v4_react_sft.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/submission_react_v4_react_sft.jsonl) |
 | **Mã file ZAC UUID** | `a407e042-6912-4fc4-83a1-213e84f3f41b.jsonl` |
 | **Đầu vào ASR sử dụng** | [**`ASR-002`** (`asr_002_whisper_large_v3_turbo.jsonl`)](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#4-chi-tiết-lần-chạy-asr-002-whisper-large-v3-turbo-pretrained) |
-| **Notebook Training** | [`LifeMate/notebooks/03_agent_train_best_react_sft.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/03_agent_train_best_react_sft.ipynb) |
-| **Notebook Inference** | [`LifeMate/notebooks/04_agent_inference_best_react_sft.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/04_agent_inference_best_react_sft.ipynb) |
+| **Notebook Training** | [`LifeMate/notebooks/best/03_agent_train_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/03_agent_train_best.ipynb) |
+| **Notebook Inference** | [`LifeMate/notebooks/best/04_agent_inference_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/04_agent_inference_best.ipynb) |
 | **Thời gian nộp** | `10/11/2026 10:22:54` |
 | **Người thực hiện** | **Đặng Thành Tài** |
 | **Mô tả phương pháp** | **`submission_react_v4_react_sft` (SLM - Qwen2.5-3B + Multi-Turn ReAct SFT LoRA BF16)** |
