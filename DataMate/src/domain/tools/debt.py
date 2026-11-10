@@ -155,14 +155,16 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         ]
         return unanswerable_rows(affected, reason)
 
-    def conflicting_orders(orders: pd.DataFrame) -> dict[str, Any] | None:
-        # An order-level total may repeat on detail rows, but conflicting totals
-        # or dates cannot be resolved by keeping an arbitrary first row.
+    def missing_amount(rows: pd.DataFrame, numeric_col: str, reason: str) -> dict[str, Any] | None:
+        return unanswerable_rows(rows.loc[rows[numeric_col].isna()], reason)
+
+    def conflicting_orders(orders: pd.DataFrame, *, check_amount: bool = True) -> dict[str, Any] | None:
+        # Dates must agree for every mode; order totals matter only when the
+        # requested calculation uses them.
         groups = orders.groupby(order_id_col, sort=False)
-        conflicting = (
-            groups["__dm_order_dt__"].nunique(dropna=False).gt(1)
-            | groups["__dm_order_amount__"].nunique(dropna=False).gt(1)
-        )
+        conflicting = groups["__dm_order_dt__"].nunique(dropna=False).gt(1)
+        if check_amount:
+            conflicting |= groups["__dm_order_amount__"].nunique(dropna=False).gt(1)
         if not conflicting.any():
             return None
         ids = conflicting.index[conflicting].tolist()
@@ -236,6 +238,9 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         unresolved = invalid_money(elig_orders, order_table, order_total_col)
         if unresolved:
             return unresolved
+        unresolved = missing_amount(elig_orders, "__dm_order_amount__", "missing_order_total")
+        if unresolved:
+            return unresolved
         elig_orders = elig_orders.drop_duplicates(subset=[order_id_col], keep="first").copy()
         elig_pay = df_payments[df_payments["__dm_pay_dt__"] <= cutoff_dt]
         if not elig_orders.empty:
@@ -255,10 +260,11 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             if unresolved:
                 return unresolved
         elig_pay = elig_pay.loc[has_key(elig_pay, payment_order_id_col)]
-        unresolved = invalid_money(
-            elig_pay[elig_pay[payment_order_id_col].isin(elig_orders[order_id_col])],
-            payment_table, payment_amount_col,
-        )
+        related_payments = elig_pay[elig_pay[payment_order_id_col].isin(elig_orders[order_id_col])]
+        unresolved = invalid_money(related_payments, payment_table, payment_amount_col)
+        if unresolved:
+            return unresolved
+        unresolved = missing_amount(related_payments, "__dm_pay_amount__", "missing_payment_amount")
         if unresolved:
             return unresolved
         paid_by_oid = elig_pay.groupby(payment_order_id_col)["__dm_pay_amount__"].sum()
@@ -436,10 +442,14 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
         paying_ids = set(df_payments.loc[
             df_payments["__dm_pay_dt__"].between(start_dt, end_dt), payment_order_id_col
         ])
-        relevant_unknown = unresolved_methods.loc[
-            unresolved_methods["__dm_order_dt__"].between(start_dt, end_dt)
-            | unresolved_methods[order_id_col].isin(paying_ids)
-        ]
+        unknown_new = unresolved_methods["__dm_order_dt__"].between(start_dt, end_dt)
+        unknown_paid = unresolved_methods[order_id_col].isin(paying_ids)
+        unknown_scope = (
+            unknown_new if mode == "debt_added" else
+            unknown_paid if mode == "repayment" else
+            unknown_new | unknown_paid
+        )
+        relevant_unknown = unresolved_methods.loc[unknown_scope]
         unresolved = unanswerable_rows(relevant_unknown, "unresolved_payment_method")
         if unresolved:
             return unresolved
@@ -485,19 +495,31 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             return unresolved
     df_orders = df_orders.loc[has_key(df_orders, order_id_col)]
     df_payments = df_payments.loc[has_key(df_payments, payment_order_id_col)]
-    relevant_ids = set(df_orders.loc[
+    order_ids_in_period = set(df_orders.loc[
         df_orders["__dm_order_dt__"].between(start_dt, end_dt), order_id_col
-    ]) | set(df_payments.loc[
+    ])
+    payment_ids_in_period = set(df_payments.loc[
         df_payments["__dm_pay_dt__"].between(start_dt, end_dt), payment_order_id_col
     ])
-    unresolved = conflicting_orders(df_orders[df_orders[order_id_col].isin(relevant_ids)])
+    relevant_ids = (
+        order_ids_in_period if mode == "debt_added" else
+        payment_ids_in_period if mode == "repayment" else
+        order_ids_in_period | payment_ids_in_period
+    )
+    unresolved = conflicting_orders(
+        df_orders[df_orders[order_id_col].isin(relevant_ids)], check_amount=mode != "repayment",
+    )
     if unresolved:
         return unresolved
     df_orders = df_orders.drop_duplicates(subset=[order_id_col], keep="first")
     in_period_orders = df_orders[(df_orders["__dm_order_dt__"] >= start_dt) & (df_orders["__dm_order_dt__"] <= end_dt)]
-    unresolved = invalid_money(in_period_orders, order_table, order_total_col)
-    if unresolved:
-        return unresolved
+    if mode != "repayment":
+        unresolved = invalid_money(in_period_orders, order_table, order_total_col)
+        if unresolved:
+            return unresolved
+        unresolved = missing_amount(in_period_orders, "__dm_order_amount__", "missing_order_total")
+        if unresolved:
+            return unresolved
     m_pay = df_payments.merge(
         df_orders[[order_id_col, "__dm_order_dt__"]].drop_duplicates(subset=[order_id_col]),
         left_on=payment_order_id_col,
@@ -506,26 +528,49 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
     )
 
     m_same_day = m_pay[(m_pay["__dm_pay_dt__"] == m_pay["__dm_order_dt__"]) & (m_pay[order_id_col].isin(in_period_orders[order_id_col]))]
-    same_day_paid = float(m_same_day["__dm_pay_amount__"].sum()) if len(m_same_day) else 0.0
-    total_order_amount = float(in_period_orders["__dm_order_amount__"].sum()) if len(in_period_orders) else 0.0
-    new_debt = max(0.0, total_order_amount - same_day_paid)
+    same_day_paid = None
+    total_order_amount = None
+    new_debt = None
+    if mode != "repayment":
+        same_day_paid = float(m_same_day["__dm_pay_amount__"].sum()) if len(m_same_day) else 0.0
+        total_order_amount = float(in_period_orders["__dm_order_amount__"].sum()) if len(in_period_orders) else 0.0
+        paid_on_purchase = m_same_day.groupby(order_id_col)["__dm_pay_amount__"].sum()
+        unpaid_by_order = (
+            in_period_orders["__dm_order_amount__"]
+            - in_period_orders[order_id_col].map(paid_on_purchase).fillna(0.0)
+        )
+        new_debt = float(unpaid_by_order.clip(lower=0.0).sum())
 
     m_after_day = m_pay[
         (m_pay["__dm_pay_dt__"] > m_pay["__dm_order_dt__"])
         & (m_pay["__dm_pay_dt__"] >= start_dt)
         & (m_pay["__dm_pay_dt__"] <= end_dt)
     ]
-    contributing_ids = set(in_period_orders[order_id_col]) | set(m_after_day[order_id_col])
+    contributing_ids = (
+        set(in_period_orders[order_id_col]) if mode == "debt_added" else
+        set(m_after_day[order_id_col]) if mode == "repayment" else
+        set(in_period_orders[order_id_col]) | set(m_after_day[order_id_col])
+    )
     unresolved = unresolved_status(df_orders[df_orders[order_id_col].isin(contributing_ids)])
     if unresolved:
         return unresolved
-    unresolved = invalid_money(pd.concat([m_same_day, m_after_day]), payment_table, payment_amount_col)
+    contributing_payments = (
+        m_same_day if mode == "debt_added" else
+        m_after_day if mode == "repayment" else
+        pd.concat([m_same_day, m_after_day])
+    )
+    unresolved = invalid_money(contributing_payments, payment_table, payment_amount_col)
     if unresolved:
         return unresolved
-    repayment_paid = float(m_after_day["__dm_pay_amount__"].sum()) if len(m_after_day) else 0.0
+    unresolved = missing_amount(contributing_payments, "__dm_pay_amount__", "missing_payment_amount")
+    if unresolved:
+        return unresolved
+    repayment_paid = None
+    if mode != "debt_added":
+        repayment_paid = float(m_after_day["__dm_pay_amount__"].sum()) if len(m_after_day) else 0.0
 
-    rounded_new = round_half_up(new_debt, decimals)
-    rounded_repay = round_half_up(repayment_paid, decimals)
+    rounded_new = round_half_up(new_debt, decimals) if new_debt is not None else None
+    rounded_repay = round_half_up(repayment_paid, decimals) if repayment_paid is not None else None
 
     if mode == "debt_added":
         val = rounded_new

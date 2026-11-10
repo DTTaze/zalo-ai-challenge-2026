@@ -65,6 +65,11 @@ def test_debt_flow_uses_shared_payment_classifier(tmp_path):
     assert result["suggested_type"] == "unanswerable"
     assert result["evidence"]["unanswerable_reason"] == "unresolved_payment_method"
 
+    repayment = execute_tool(BusinessStore({"bundle_pkl": str(path)}), {"tool": "debt_flow", "args": {
+        **args, "mode": "repayment",
+    }})
+    assert repayment["value"] == 40
+
 
 def test_marketplace_channel_applies_to_both_debt_modes(tmp_path):
     assert is_marketplace_channel("Sàn TMĐT")

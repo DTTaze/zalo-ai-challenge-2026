@@ -6,6 +6,7 @@ import pickle
 
 import pandas as pd
 
+from src.data.common_normalizer import normalize_common_tables
 from src.data.data_store import BusinessStore
 from src.data.query_tools import execute_tool
 
@@ -35,6 +36,23 @@ def _run_debt(
     return execute_tool(BusinessStore({"bundle_pkl": str(bundle)}), {"tool": "debt_flow", "args": args})
 
 
+def _run_profiled_debt(tmp_path, orders: pd.DataFrame, payments: pd.DataFrame, mode: str) -> dict:
+    tables, manifest = normalize_common_tables({"orders": orders, "payments": payments})
+    bundle = tmp_path / "profiled_bundle.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": tables, "combined_tables": {}}, stream)
+    args = {
+        "order_table": "orders", "payment_table": "payments",
+        "order_id_col": "order_id", "payment_order_id_col": "order_id",
+        "order_date_col": "date", "payment_date_col": "date",
+        "order_total_col": "amount", "payment_amount_col": "amount",
+        "status_col": "status", "mode": mode,
+        "period": {"from": "2026-01-01", "to": "2026-01-31"},
+    }
+    store = BusinessStore({"bundle_pkl": str(bundle), "schema_manifest": manifest})
+    return execute_tool(store, {"tool": "debt_flow", "args": args})
+
+
 def test_cancelled_detail_row_excludes_whole_order(tmp_path) -> None:
     orders = pd.DataFrame({
         "order_id": ["A", "A", "B"],
@@ -47,6 +65,84 @@ def test_cancelled_detail_row_excludes_whole_order(tmp_path) -> None:
 
     assert result["value"] == 50
     assert result["evidence"]["considered_orders"] == 1
+
+
+def test_overpayment_on_one_order_does_not_cancel_another_orders_new_debt(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A", "B"],
+        "date": ["2026-01-01", "2026-01-02"],
+        "amount": [100, 80],
+        "status": ["complete", "complete"],
+    })
+    payments = pd.DataFrame({
+        "order_id": ["A", "B"],
+        "date": ["2026-01-01", "2026-01-02"],
+        "amount": [150, 20],
+    })
+
+    period = _run_debt(tmp_path, orders, mode="both", payments=payments)
+    cumulative = _run_debt(tmp_path, orders, payments=payments)
+
+    assert period["value"] == [60, 0]
+    assert period["evidence"]["order_total_sum"] == 180
+    assert period["evidence"]["same_day_paid_sum"] == 170
+    assert cumulative["value"] == 60
+
+
+def test_repayment_uses_order_date_even_when_order_total_conflicts(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A", "A"], "date": ["2026-01-01", "2026-01-01"],
+        "amount": [100, 200], "status": ["complete", "complete"],
+    })
+    payments = pd.DataFrame({
+        "order_id": ["A"], "date": ["2026-01-10"], "amount": [25],
+    })
+    repayment = _run_debt(tmp_path, orders, mode="repayment", payments=payments)
+    assert repayment["value"] == 25
+
+
+def test_period_debt_modes_ignore_invalid_money_outside_their_payment_scope(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A"], "date": ["2026-01-01"], "amount": [100],
+        "status": ["complete"], "__source_file__": ["orders.csv"],
+        "__sheet__": ["csv"], "__source_row__": [2],
+    })
+    payments = pd.DataFrame({
+        "order_id": ["A", "A"], "date": ["2026-01-01", "2026-01-10"],
+        "amount": [20, "unreadable"], "__source_file__": ["payments.csv"] * 2,
+        "__sheet__": ["csv"] * 2, "__source_row__": [2, 3],
+    })
+    added = _run_profiled_debt(tmp_path, orders, payments, "debt_added")
+    assert added["value"] == 80
+    assert added["evidence"]["repayment_received"] is None
+
+    bad_orders = orders.assign(amount=["unreadable"])
+    bad_payments = payments.assign(amount=["unreadable", 25])
+    repaid = _run_profiled_debt(tmp_path, bad_orders, bad_payments, "repayment")
+    assert repaid["value"] == 25
+    assert repaid["evidence"]["new_debt_added"] is None
+
+
+def test_blank_money_is_unanswerable_only_when_the_mode_needs_it(tmp_path) -> None:
+    orders = pd.DataFrame({
+        "order_id": ["A"], "date": ["2026-01-01"],
+        "amount": [None], "status": ["complete"],
+    })
+    payments = pd.DataFrame({
+        "order_id": ["A"], "date": ["2026-01-10"], "amount": [20],
+    })
+    added = _run_debt(tmp_path, orders, mode="debt_added", payments=payments)
+    assert added["suggested_type"] == "unanswerable"
+    assert added["evidence"]["unanswerable_reason"] == "missing_order_total"
+    assert _run_debt(tmp_path, orders, mode="repayment", payments=payments)["value"] == 20
+    cumulative = _run_debt(tmp_path, orders, payments=payments)
+    assert cumulative["evidence"]["unanswerable_reason"] == "missing_order_total"
+
+    orders["amount"] = [100]
+    payments["amount"] = [None]
+    assert _run_debt(tmp_path, orders, mode="debt_added", payments=payments)["value"] == 100
+    repaid = _run_debt(tmp_path, orders, mode="repayment", payments=payments)
+    assert repaid["evidence"]["unanswerable_reason"] == "missing_payment_amount"
 
 
 def test_conflicting_order_totals_are_unanswerable(tmp_path) -> None:
