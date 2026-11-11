@@ -405,6 +405,33 @@ def test_period_sheet_order_does_not_change_combined_totals(tmp_path) -> None:
     assert totals == [300, 300]
 
 
+def test_split_fragments_and_money_spellings_preserve_query_result(tmp_path) -> None:
+    split = tmp_path / "private_test"
+    single = split / "data" / "single_shop"
+    fragmented = split / "data" / "fragmented_shop"
+    single.mkdir(parents=True)
+    fragmented.mkdir(parents=True)
+    (single / "sales.csv").write_text(
+        "Mã,Tổng tiền\nA,50k\nB,100.000đ\n", encoding="utf-8",
+    )
+    (fragmented / "sales_1.csv").write_text("Mã,Tổng tiền\nA,50000\n", encoding="utf-8")
+    (fragmented / "sales_2.csv").write_text('Mã,Tổng tiền\nB,"100,000"\n', encoding="utf-8")
+
+    outputs = []
+    for shop, table in (("single_shop", "sales"), ("fragmented_shop", "sales__ALL")):
+        meta = compile_business_bundle(split, shop, tmp_path / "cache")
+        store = BusinessStore(meta)
+        total = execute_tool(store, {"tool": "aggregate", "args": {
+            "tables": [table], "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+        }})
+        mapping = execute_tool(store, {"tool": "column_mapping", "args": {"table": table}})
+        rows = store.read_table(table)
+        outputs.append((total["value"], len(rows), sorted(rows["Tổng tiền"].tolist()), set(mapping["value"])))
+    assert outputs[0][:3] == outputs[1][:3] == (150000, 2, [50000, 100000])
+    assert outputs[0][3] == {"sales"}
+    assert outputs[1][3] == {"sales_1", "sales_2"}
+
+
 def test_compiler_keeps_sources_with_colliding_table_names(tmp_path) -> None:
     split = tmp_path / "new_split"
     business = split / "data" / "arbitrary_shop"

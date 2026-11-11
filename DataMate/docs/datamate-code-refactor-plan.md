@@ -6,6 +6,10 @@ Ngày khảo sát 10/11/2026. Trạng thái: đang triển khai kế hoạch h�
 
 ## Trạng thái triển khai
 
+P2 đã mở rộng `ten_khach_hang` cho các header có nghĩa tên khách trong README train/public: `Khách hàng`, `Khách hàng (tên)`, `Tên KH`, `Khách`, `Bên mua`. Header `Đối tác` chỉ nhận vai trò tên khách ở bảng bán/đơn/hoá đơn; ở bảng khác được ghi `partner_role_not_verified` để không tự coi nhà cung cấp là khách. Khi nhiều cột cùng vai trò, manifest ghi conflict thay vì chọn tùy ý. Kiểm tra trực tiếp header nguồn `biz_101`, `biz_110`, `dev_009` cho đúng alias; `COMMON_VERSION` tăng để cache đường chung nhận mapping mới.
+
+P4 đã thêm ca bất biến một file so với hai mảnh cùng họ, với ba cách ghi tiền `50k`, `100.000đ`, `100,000`/số không dấu phân cách. Compiler và `aggregate` cho cùng hai dòng số và tổng 150.000; `column_mapping` vẫn chỉ đúng các file nguồn của từng cách lưu.
+
 P3 đã sửa `rank` khi có cột mã nhưng một số dòng thiếu mã: không bỏ các dòng có tên và metric; nếu tên chuẩn khớp duy nhất một mã đã thấy thì nối vào mã đó, còn tên chưa có mã giữ thành nhóm riêng. Tên khớp nhiều mã trả `unanswerable` với các mã ứng viên thay vì gán tùy ý. `code_col` được kiểm tra qua alias như các cột khác. Ca hồi quy xác nhận tổng top có cả dòng thiếu mã, không gộp hai tên khác dấu và báo mơ hồ khi cần.
 
 P3 đã sửa `rank` dùng cùng khóa định danh giữ dấu với `aggregate` cho tên khách, mặt hàng và nhân viên khi không có mã thực thể. “Tống An” và “Tông An” không còn bị cộng chung; khác biệt hoa/thường, dấu câu được gom, còn tên không dấu chỉ nối với tên có dấu khi có đúng một ứng viên. Ca hồi quy kiểm tra thứ hạng và giá trị của cả bốn nhóm tên trên dữ liệu có va chạm dấu.

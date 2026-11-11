@@ -20,7 +20,10 @@ _HEADER_GROUPS = {
     "dia_chi": ("Địa chỉ", "DiaChi", "DiaChiLienHe", "Addr", "Address", "dc"),
     "so_dien_thoai": ("Số điện thoại", "SoDienThoai", "Số ĐT", "SĐT", "Phone", "Mobile"),
     "ma_khach_hang": ("Mã khách hàng", "Mã khách", "Mã KH", "MaKhachHang", "MaKH"),
-    "ten_khach_hang": ("Tên khách hàng", "Tên khách", "TenKhachHang", "TenKhach"),
+    "ten_khach_hang": (
+        "Tên khách hàng", "Tên khách", "TenKhachHang", "TenKhach",
+        "Khách hàng", "Khách hàng (tên)", "Tên KH", "Khách", "Bên mua", "Đối tác",
+    ),
     "so_luong": ("Số lượng", "SoLuong", "SL", "Quantity", "Qty"),
     "don_gia": ("Đơn giá", "DonGia", "ĐG", "UnitPrice"),
     "ma_don_hang": ("Mã đơn hàng", "MaDonHang", "Mã hóa đơn", "MaHoaDon", "Mã bill", "Mã đơn", "MaDon"),
@@ -33,17 +36,23 @@ _TOKEN_TO_ROLE = {_key(name): role for role, names in _HEADER_GROUPS.items() for
 
 
 def semantic_aliases(
-    frame: pd.DataFrame, money_columns: Iterable[str] = (),
+    frame: pd.DataFrame, money_columns: Iterable[str] = (), *, table_name: str = "",
 ) -> tuple[dict[str, str], dict[str, list[str]], dict[str, str]]:
     """Expose a role only when its header and abbreviation evidence agree."""
     candidates: dict[str, list[str]] = {}
     reviews: dict[str, str] = {}
     accepted_money = set(money_columns)
+    table_token = _key(table_name)
     for column in frame.columns:
         if column.startswith("__"):
             continue
         token = _key(column)
         role = _TOKEN_TO_ROLE.get(token)
+        if token == "doitac" and not any(
+            name in table_token for name in ("banhang", "hoadon", "donhang", "sales", "orders", "invoice")
+        ):
+            reviews[column] = "partner_role_not_verified"
+            continue
         if token == "dg" and column not in accepted_money:
             reviews[column] = "money_role_not_verified"
             continue

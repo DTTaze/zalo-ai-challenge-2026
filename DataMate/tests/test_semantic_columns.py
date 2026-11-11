@@ -1,11 +1,37 @@
 import pickle
 
 import pandas as pd
+import pytest
 
 from src.data.data_store import BusinessStore
 from src.data.common_normalizer import normalize_common_tables
 from src.data.query_tools import execute_tool
 from src.data.semantic_columns import semantic_aliases
+
+
+@pytest.mark.parametrize("header", ["Khách hàng", "Khách hàng (tên)", "Tên KH", "Khách", "Bên mua"])
+def test_customer_name_headers_share_semantic_alias(header) -> None:
+    aliases, conflicts, reviews = semantic_aliases(pd.DataFrame({header: ["Tống An"]}), table_name="ban_hang")
+    assert aliases["ten_khach_hang"] == header
+    assert conflicts == {}
+    assert reviews == {}
+
+
+def test_partner_header_needs_sales_table_evidence() -> None:
+    frame = pd.DataFrame({"Đối tác": ["Tống An"]})
+    sales_aliases, _, _ = semantic_aliases(frame, table_name="danh_sach_hoa_don")
+    assert sales_aliases["ten_khach_hang"] == "Đối tác"
+    supplier_aliases, _, review = semantic_aliases(frame, table_name="nha_cung_cap")
+    assert "ten_khach_hang" not in supplier_aliases
+    assert review == {"Đối tác": "partner_role_not_verified"}
+
+
+def test_multiple_customer_name_headers_remain_a_conflict() -> None:
+    aliases, conflicts, _ = semantic_aliases(pd.DataFrame({
+        "Khách": ["An"], "Tên KH": ["Bình"],
+    }), table_name="ban_hang")
+    assert "ten_khach_hang" not in aliases
+    assert conflicts["ten_khach_hang"] == ["Khách", "Tên KH"]
 
 
 def test_semantic_alias_resolves_query_while_preserving_source_headers(tmp_path) -> None:

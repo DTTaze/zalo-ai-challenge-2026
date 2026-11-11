@@ -14,7 +14,7 @@ from src.data.semantic_columns import semantic_aliases
 from src.data.relationship_profile import profile_key_relationships
 from src.data.table_profile import profile_table
 
-COMMON_VERSION = 22
+COMMON_VERSION = 23
 
 
 def normalize_common_tables(
@@ -46,7 +46,7 @@ def normalize_common_tables(
                     }
                     for _, row in frame.loc[failed].iterrows()
                 ]
-        aliases, conflicts, semantic_review = semantic_aliases(result, monetary)
+        aliases, conflicts, semantic_review = semantic_aliases(result, monetary, table_name=table)
         status_column = aliases.get("trang_thai_don_hang")
         status_profile = profile_order_status(result, status_column) if status_column else {}
         payment_method_column = aliases.get("phuong_thuc_thanh_toan")
