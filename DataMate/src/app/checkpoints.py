@@ -53,14 +53,27 @@ class JsonlCheckpointStore:
     ) -> int:
         """Deduplicate retries and preserve earlier results outside this run's filter."""
         lines = []
+        filled_ids: list[str] = []
         for question in questions:
             question_id = question["id"]
             record = predictions.get(question_id)
             if record is None and question_id in fill_ids:
                 record = {"id": question_id, "type": "abstain"}
+                filled_ids.append(question_id)
             if record is not None:
                 lines.append(json.dumps(record, ensure_ascii=False))
         temporary = self.output.with_name(self.output.name + ".tmp")
         temporary.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
         temporary.replace(self.output)
+        for question_id in filled_ids:
+            trace = self.read_trace(question_id)
+            trace.update({
+                "id": question_id, "answer": {"type": "abstain"},
+                "elapsed_ms": int(round(float(trace.get("elapsed_time") or 0) * 1000)),
+                "final_answer": {"id": question_id, "type": "abstain"},
+                "status": "filled_abstain",
+            })
+            for key in ("thinking", "code", "output"):
+                trace.setdefault(key, None)
+            self.write_trace(question_id, trace)
         return len(lines)

@@ -1,0 +1,6 @@
+# Downloaded inference weights are packaged in Docker, never in Git.
+models/
+
+# Docker export and checksum artifacts stay local.
+zaic2026_datamate_*.tar.gz
+zaic2026_datamate_*.tar.gz.md5
