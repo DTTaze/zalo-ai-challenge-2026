@@ -4,3 +4,6 @@ models/
 # Docker export and checksum artifacts stay local.
 zaic2026_datamate_*.tar.gz
 zaic2026_datamate_*.tar.gz.md5
+
+benchmarks/*
+docker_artifacts/*
