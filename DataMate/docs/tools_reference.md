@@ -606,7 +606,7 @@ Guide example (placeholders are illustrative):
 
 ## `lot_inventory_as_of`
 
-Tồn lô tại ngày hỏi; có thể lọc SKU và số ngày tới hạn dùng.
+Tồn lô tại ngày hỏi từ bảng đã chuẩn hóa hoặc mapping bảng lô và chuyển động tường minh; báo dữ liệu sự kiện thiếu.
 
 Parameters:
 
@@ -622,6 +622,48 @@ Parameters:
     },
     "sku": {
       "type": "string"
+    },
+    "lots_table": {
+      "type": "string"
+    },
+    "movements_table": {
+      "type": "string"
+    },
+    "lot_id_col": {
+      "type": "string"
+    },
+    "received_date_col": {
+      "type": "string"
+    },
+    "received_quantity_col": {
+      "type": "string"
+    },
+    "movement_lot_id_col": {
+      "type": "string"
+    },
+    "sale_date_col": {
+      "type": "string"
+    },
+    "sold_quantity_col": {
+      "type": "string"
+    },
+    "return_quantity_col": {
+      "type": "string"
+    },
+    "return_date_col": {
+      "type": "string"
+    },
+    "status_col": {
+      "type": "string"
+    },
+    "sku_col": {
+      "type": "string"
+    },
+    "expiry_date_col": {
+      "type": "string"
+    },
+    "unit_cost_col": {
+      "type": "string"
     }
   },
   "required": [
@@ -634,7 +676,7 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"as_of_date":"YYYY-MM-DD","expiry_days":30,"sku":"..."}
+{"as_of_date":"YYYY-MM-DD","lots_table":"...","movements_table":"...","lot_id_col":"...","received_date_col":"...","received_quantity_col":"...","movement_lot_id_col":"...","sale_date_col":"...","sold_quantity_col":"...","return_quantity_col":"...","return_date_col":"..."}
 ```
 
 ## `phone_debt_as_of`

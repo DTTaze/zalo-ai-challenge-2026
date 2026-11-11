@@ -5,10 +5,15 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
+import pandas as pd
+
 from src.data.as_of import lot_inventory_as_of, phone_debt_as_of
 from src.data.data_store import BusinessStore
+from src.data.dm_helpers import to_datetime
+from src.data.order_status import order_status
 from src.domain.period_tools import resolve_period
 from src.domain.tools.errors import ToolPlanError
+from src.domain.tools.query_engine import _numeric, _require_column
 from src.domain.tools.serialization import plain
 
 
@@ -16,12 +21,116 @@ def resolve_period_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str,
     return {"tool": "resolve_period", "value": resolve_period(args)}
 
 
+def _generic_lot_inventory(store: BusinessStore, catalog: dict[str, Any], args: dict[str, Any], cutoff: date) -> dict[str, Any]:
+    """Reconstruct a lot balance from explicitly mapped receipt and movement fields."""
+    required = (
+        "lots_table", "movements_table", "lot_id_col", "received_date_col",
+        "received_quantity_col", "movement_lot_id_col", "sale_date_col", "sold_quantity_col",
+    )
+    missing = [key for key in required if not isinstance(args.get(key), str) or not args[key].strip()]
+    if missing:
+        raise ToolPlanError(f"lot_inventory_as_of requires mapped fields: {missing}")
+    lots = store.read_table(args["lots_table"], catalog)
+    moves = store.read_table(args["movements_table"], catalog)
+    lot_id = _require_column(lots, args["lot_id_col"])
+    received_date = _require_column(lots, args["received_date_col"])
+    received_qty = _require_column(lots, args["received_quantity_col"])
+    move_lot_id = _require_column(moves, args["movement_lot_id_col"])
+    sale_date = _require_column(moves, args["sale_date_col"])
+    sold_qty = _require_column(moves, args["sold_quantity_col"])
+    sku_col = _require_column(lots, args["sku_col"]) if args.get("sku_col") else None
+    expiry_col = _require_column(lots, args["expiry_date_col"]) if args.get("expiry_date_col") else None
+    cost_col = _require_column(lots, args["unit_cost_col"]) if args.get("unit_cost_col") else None
+    return_qty_col = _require_column(moves, args["return_quantity_col"]) if args.get("return_quantity_col") else None
+    return_date_col = _require_column(moves, args["return_date_col"]) if args.get("return_date_col") else None
+    status_col = _require_column(moves, args["status_col"]) if args.get("status_col") else None
+    if args.get("sku") is not None and not sku_col:
+        raise ToolPlanError("sku filter requires sku_col")
+    if args.get("expiry_days") is not None and not expiry_col:
+        raise ToolPlanError("expiry_days filter requires expiry_date_col")
+    if return_date_col and not return_qty_col:
+        raise ToolPlanError("return_date_col requires return_quantity_col")
+    if lots[lot_id].isna().any() or lots[lot_id].astype("string").str.strip().eq("").any():
+        raise ToolPlanError("lot_id_col contains blank lot keys")
+    if lots[lot_id].duplicated().any():
+        raise ToolPlanError("lot_id_col must be unique in lots_table")
+    lots = lots.copy()
+    if args.get("sku") is not None:
+        lots = lots.loc[lots[sku_col].astype("string").eq(str(args["sku"]))].copy()
+    if args.get("expiry_days") is not None:
+        days = int(args["expiry_days"])
+        if days < 0:
+            raise ToolPlanError("expiry_days must be nonnegative")
+        expiry = to_datetime(lots[expiry_col]).dt.normalize()
+        lots = lots.loc[expiry.between(pd.Timestamp(cutoff), pd.Timestamp(cutoff + timedelta(days=days)))].copy()
+    if args.get("sku") is None and args.get("expiry_days") is None:
+        unlinked = moves.loc[moves[move_lot_id].notna() & ~moves[move_lot_id].isin(lots[lot_id])]
+        unlinked_on = to_datetime(unlinked[sale_date]).dt.normalize()
+        unlinked = unlinked.loc[unlinked_on.le(pd.Timestamp(cutoff)) | unlinked_on.isna()]
+        if not unlinked.empty:
+            return {"tool": "lot_inventory_as_of", "value": None, "suggested_type": "unanswerable",
+                    "evidence": {"unanswerable_reason": "unlinked_lot_movements",
+                                 "affected_rows": len(unlinked)}}
+    moves = moves.loc[moves[move_lot_id].isin(lots[lot_id])].copy()
+    received_on = to_datetime(lots[received_date]).dt.normalize()
+    received_amount = _numeric(lots[received_qty], "qty")
+    sold_on = to_datetime(moves[sale_date]).dt.normalize()
+    sold_amount = _numeric(moves[sold_qty], "qty")
+    returned_amount = _numeric(moves[return_qty_col], "qty") if return_qty_col else pd.Series(0.0, index=moves.index)
+    return_on = to_datetime(moves[return_date_col]).dt.normalize() if return_date_col else pd.Series(pd.NaT, index=moves.index)
+    if status_col:
+        classified = moves[status_col].map(order_status)
+        cancelled = classified.eq("huỷ")
+        status_unknown = moves[status_col].notna() & classified.isna()
+    else:
+        cancelled = pd.Series(False, index=moves.index)
+        status_unknown = pd.Series(False, index=moves.index)
+    cutoff_ts = pd.Timestamp(cutoff)
+    relevant_sale = ~cancelled & sold_on.le(cutoff_ts)
+    relevant_return = ~cancelled & returned_amount.gt(0) & return_on.le(cutoff_ts)
+    issues = {
+        "missing_receipt_date": int(received_on.isna().sum()),
+        "missing_receipt_quantity": int((received_on.le(cutoff_ts) & received_amount.isna()).sum()),
+        "missing_sale_date": int((~cancelled & sold_on.isna() & sold_amount.gt(0)).sum()),
+        "missing_sale_quantity": int((relevant_sale & sold_amount.isna()).sum()),
+        "missing_return_date": int((~cancelled & returned_amount.gt(0) & return_on.isna() & sold_on.le(cutoff_ts)).sum()),
+        "missing_return_quantity": int((relevant_sale & returned_amount.isna()).sum()) if return_qty_col else 0,
+        "unknown_order_status": int((status_unknown & (sold_on.le(cutoff_ts) | sold_on.isna())).sum()),
+    }
+    issues = {key: count for key, count in issues.items() if count}
+    if issues:
+        return {"tool": "lot_inventory_as_of", "value": None, "suggested_type": "unanswerable",
+                "evidence": {"unanswerable_reason": next(iter(issues)), "issues": issues}}
+    eligible = lots.loc[received_on.le(cutoff_ts)].copy()
+    sold_by_lot = sold_amount.loc[relevant_sale].groupby(moves.loc[relevant_sale, move_lot_id]).sum()
+    returned_by_lot = returned_amount.loc[relevant_return].groupby(moves.loc[relevant_return, move_lot_id]).sum()
+    balance = received_amount.loc[eligible.index] - eligible[lot_id].map(sold_by_lot).fillna(0)
+    balance += eligible[lot_id].map(returned_by_lot).fillna(0)
+    if balance.lt(0).any():
+        return {"tool": "lot_inventory_as_of", "value": None, "suggested_type": "unanswerable",
+                "evidence": {"unanswerable_reason": "negative_lot_balance",
+                             "sample_lot_codes": eligible.loc[balance.lt(0), lot_id].astype(str).head(5).tolist()}}
+    positive = balance.gt(0)
+    cost = None
+    if cost_col:
+        unit_cost = _numeric(eligible.loc[positive, cost_col], "money")
+        if unit_cost.isna().any():
+            return {"tool": "lot_inventory_as_of", "value": None, "suggested_type": "unanswerable",
+                    "evidence": {"unanswerable_reason": "missing_unit_cost"}}
+        cost = float((balance.loc[positive] * unit_cost).sum())
+    return {"tool": "lot_inventory_as_of", "value": plain({
+        "lots": int(positive.sum()), "quantity": float(balance.loc[positive].sum()), "cost": cost,
+    })}
+
+
 def lot_inventory_as_of_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
     catalog = store.catalog()
+    cutoff = date.fromisoformat(args["as_of_date"])
+    if args.get("lots_table") or args.get("movements_table"):
+        return _generic_lot_inventory(store, catalog, args, cutoff)
     if "LoHang_ChiTiet" not in catalog:
         raise ToolPlanError("lot_inventory_as_of requires normalized lot data")
     pos = "chi_tiet_don_lo" in catalog
-    cutoff = date.fromisoformat(args["as_of_date"])
     lots = lot_inventory_as_of(lambda name: store.read_table(name, catalog), cutoff.isoformat(), pos=pos)
     if args.get("sku") is not None:
         lots = lots.loc[lots["MaHangHoa" if pos else "Mã SKU"].eq(str(args["sku"]))]

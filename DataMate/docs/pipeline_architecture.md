@@ -41,6 +41,8 @@ For shops that state product-specific unit equations in their README, the common
 
 The legacy `lot_inventory_as_of` tool reconstructs inventory from dated receipts and sales. When a lot has a returned quantity without a return date, it reports `missing_return_date` for an affected cutoff and identifies the lot in its evidence. It does not assign a date to that return.
 
+The same tool now accepts explicit source table and column mappings for lot receipts and sales movements on the common bundle. Optional mappings add returns, order status, SKU, expiry date, and unit cost. It checks dates and quantities used at the cutoff, unlinked movements and negative balances; unresolved source facts yield `unanswerable` evidence. The legacy mapping remains available for previously exported public bundles.
+
 ## Answering a question
 
 The tool agent uses `src/domain/tools/registry.py` for names, descriptions, top level argument schemas, and handlers. The same registry generates the model facing guide and guided JSON tool enum through `src/agents/prompts/tool_decision.py`; `python -m scripts.generate_tools_reference` generates [tools_reference.md](tools_reference.md). `src/domain/tools/query_engine.py` loads tables and applies joins, filters, periods, metrics, and provenance. Handler modules cover discovery, inspection, calculation, ranking, time, debt, and revenue. `src/data/query_tools.py` preserves the old `execute_tool` and helper imports as a compatibility facade.
