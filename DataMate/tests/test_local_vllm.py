@@ -55,3 +55,28 @@ async def test_local_vllm_chat_completion_with_thinking_and_json():
 
     await client.close()
 
+
+@pytest.mark.asyncio
+async def test_guided_json_uses_vllm_request_field_and_can_fall_back():
+    payloads = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payloads.append(json.loads(request.content))
+        if len(payloads) == 1:
+            return httpx.Response(400, text="guided JSON unavailable")
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"mode":"tool"}'}}]})
+
+    client = LocalVLLMClient(base_url="http://mock-vllm:8000/v1", max_retries=2)
+    client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    try:
+        result = await client.chat_completion(
+            [{"role": "user", "content": "Choose a tool"}],
+            guided_json={"type": "object"},
+        )
+        assert result["content"] == '{"mode":"tool"}'
+        assert payloads[0]["guided_json"] == {"type": "object"}
+        assert "extra_body" not in payloads[0]
+        assert "guided_json" not in payloads[1]
+    finally:
+        await client.close()
+

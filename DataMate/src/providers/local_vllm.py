@@ -109,7 +109,7 @@ class LocalVLLMClient:
         if seed is not None:
             payload["seed"] = seed
         if guided_json:
-            payload.setdefault("extra_body", {})["guided_json"] = guided_json
+            payload["guided_json"] = guided_json
 
         endpoint = f"{self.base_url}/chat/completions"
         last_error: Exception | None = None
@@ -159,11 +159,9 @@ class LocalVLLMClient:
                     "vLLM status %d (attempt %d/%d) at %s: %s",
                     resp.status_code, attempt, self.max_retries, endpoint, body,
                 )
-                if resp.status_code == 400 and payload.get("extra_body", {}).get("guided_json"):
+                if resp.status_code == 400 and payload.get("guided_json"):
                     logger.warning("vLLM rejected guided_json (status 400): %s. Retrying without guided_json...", body)
-                    payload["extra_body"].pop("guided_json", None)
-                    if not payload["extra_body"]:
-                        payload.pop("extra_body", None)
+                    payload.pop("guided_json")
                     continue
 
                 if resp.status_code in {429, 502, 503, 504, 524}:
