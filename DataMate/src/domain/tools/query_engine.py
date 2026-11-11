@@ -14,7 +14,7 @@ from src.data.data_store import BusinessStore
 from src.data.dm_helpers import parse_datetime_scalar, to_datetime, to_money, to_qty
 from src.domain.period_tools import resolve_period
 from src.domain.sanitizer import round_half_up
-from src.domain.tools.errors import ToolPlanError
+from src.domain.tools.errors import ToolDataError, ToolPlanError
 from src.domain.tools.serialization import plain as _plain
 
 
@@ -796,12 +796,29 @@ def _aggregate(df: pd.DataFrame, metric: dict[str, Any]) -> Any:
         columns = metric.get("columns")
         if not isinstance(columns, list) or len(columns) != 2:
             raise ToolPlanError("weighted_avg needs price and quantity columns")
-        prices = _numeric(df[_require_column(df, columns[0])], metric.get("number_kind", "money"))
-        weights = _numeric(df[_require_column(df, columns[1])], metric.get("second_number_kind", "qty"))
-        if prices.isna().any() or weights.isna().any() or weights.le(0).any():
-            raise ToolPlanError("weighted_avg requires valid prices and positive quantities on every selected row")
-        if weights.empty:
-            raise ToolPlanError("weighted_avg has no selected rows")
+        price_col = _require_column(df, columns[0])
+        quantity_col = _require_column(df, columns[1])
+        prices = _numeric(df[price_col], metric.get("number_kind", "money"))
+        weights = _numeric(df[quantity_col], metric.get("second_number_kind", "qty"))
+        if df.empty:
+            raise ToolDataError("no_weighted_average_rows", {"price_column": price_col, "quantity_column": quantity_col})
+        missing_price = prices.isna()
+        missing_quantity = weights.isna()
+        nonpositive_quantity = weights.le(0).fillna(False)
+        bad_rows = missing_price | missing_quantity | nonpositive_quantity
+        if bad_rows.any():
+            source_cols = [
+                name for name in ("__source_file__", "__sheet__", "__source_row__", "Nguồn file", "Nguồn sheet", "Dòng nguồn")
+                if name in df
+            ]
+            examples = df.loc[bad_rows, list(dict.fromkeys([*source_cols, price_col, quantity_col]))].head(5)
+            raise ToolDataError("invalid_weighted_average_input", {
+                "price_column": price_col, "quantity_column": quantity_col,
+                "missing_price_rows": int(missing_price.sum()),
+                "missing_quantity_rows": int(missing_quantity.sum()),
+                "nonpositive_quantity_rows": int(nonpositive_quantity.sum()),
+                "examples": [_plain(record) for record in examples.to_dict("records")],
+            })
         result = float((prices * weights).sum() / weights.sum())
         decimals = metric.get("round_decimals")
         if decimals is not None:

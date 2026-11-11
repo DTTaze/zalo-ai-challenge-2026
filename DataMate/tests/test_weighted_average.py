@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from src.data.data_store import BusinessStore
-from src.data.query_tools import ToolPlanError, execute_tool
+from src.data.query_tools import execute_tool
 from src.domain.few_shot_router import _EXEMPLAR_BANK
 
 
@@ -34,13 +34,31 @@ def test_weighted_average_uses_receipt_quantities_and_excludes_cancelled(tmp_pat
     assert _query(store)["value"] == 17500
 
 
-@pytest.mark.parametrize("price, quantity", [(None, 1), ("10.000 đ", None), ("10.000 đ", 0)])
-def test_weighted_average_rejects_incomplete_receipt_values(tmp_path, price, quantity):
+@pytest.mark.parametrize("price, quantity, count_key", [
+    (None, 1, "missing_price_rows"),
+    ("10.000 đ", None, "missing_quantity_rows"),
+    ("10.000 đ", 0, "nonpositive_quantity_rows"),
+])
+def test_weighted_average_rejects_incomplete_receipt_values(tmp_path, price, quantity, count_key):
     store = _store(tmp_path, pd.DataFrame({
         "UnitPrice": [price], "Qty": [quantity], "Status": ["received"],
+        "__source_file__": ["receipts.csv"], "__source_row__": [2],
     }))
-    with pytest.raises(ToolPlanError, match="valid prices and positive quantities"):
-        _query(store)
+    result = _query(store)
+    assert result["value"] is None
+    assert result["suggested_type"] == "unanswerable"
+    assert result["evidence"]["unanswerable_reason"] == "invalid_weighted_average_input"
+    assert result["evidence"][count_key] == 1
+    assert result["evidence"]["examples"][0]["__source_row__"] == 2
+
+
+def test_weighted_average_reports_empty_selection(tmp_path):
+    store = _store(tmp_path, pd.DataFrame({
+        "UnitPrice": [10000], "Qty": [1], "Status": ["cancelled"],
+    }))
+    result = _query(store)
+    assert result["suggested_type"] == "unanswerable"
+    assert result["evidence"]["unanswerable_reason"] == "no_weighted_average_rows"
 
 
 def test_average_unit_cost_example_uses_weighted_metric():

@@ -12,7 +12,7 @@ from src.domain.tools.debt import (
     _CUST_NAME_COL_CANDIDATES,
     debt_flow_tool as _debt_flow,
 )
-from src.domain.tools.errors import ToolPlanError
+from src.domain.tools.errors import ToolDataError, ToolPlanError
 # Keep the old helper imports available while callers migrate to query_engine.
 from src.domain.tools.query_engine import (
     _METRICS,
@@ -68,4 +68,7 @@ def execute_tool(store: BusinessStore, plan: dict[str, Any]) -> dict[str, Any]:
     spec = TOOL_REGISTRY.get(tool) if isinstance(tool, str) else None
     if spec is None:
         raise ToolPlanError(f"Unsupported tool {tool!r}")
-    return spec.handler(store, args)
+    try:
+        return spec.handler(store, args)
+    except ToolDataError as error:
+        return {"tool": tool, "value": None, "suggested_type": "unanswerable", "evidence": error.evidence}

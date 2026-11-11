@@ -59,7 +59,7 @@ Text grouping in `aggregate` and customer grouping without customer codes in `de
 
 ## Current validation and remaining work
 
-`aggregate.weighted_avg` computes quantity weighted receipt prices from explicitly mapped unit price and quantity columns. Receipt status filters must exclude cancelled receipts; selected rows with missing prices or nonpositive or missing quantities raise a plan error instead of silently changing the denominator.
+`aggregate.weighted_avg` computes quantity weighted receipt prices from explicitly mapped unit price and quantity columns. Receipt status filters must exclude cancelled receipts; selected rows with missing prices or nonpositive or missing quantities return `unanswerable` with row counts and source examples instead of silently changing the denominator.
 
 - `python -m pytest -q` checks readers, normalization, tool queries, provider adapters, pipeline resume, budget behavior, and output contracts. Targeted tests live in `tests/test_profiler_ingestion.py`, `tests/test_query_tools.py`, `tests/test_question_budget.py`, and `tests/test_pipeline.py`.
 - `python -m scripts.generate_tools_reference --check` verifies that the tool reference matches the registry.
