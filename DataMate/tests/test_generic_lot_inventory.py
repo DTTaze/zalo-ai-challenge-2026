@@ -1,11 +1,14 @@
 """A source mapped lot flow works without the public export schema."""
 
 import pickle
+import sqlite3
+from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from src.data.data_store import BusinessStore
-from src.data.query_tools import execute_tool
+from src.data.query_tools import ToolPlanError, execute_tool
 
 
 def _store(tmp_path, lots, moves):
@@ -85,3 +88,48 @@ def test_generic_lot_dates_resolve_through_unique_reference_tables(tmp_path):
     }
     result = execute_tool(store, {"tool": "lot_inventory_as_of", "args": args})
     assert result["value"] == {"lots": 1, "quantity": 8, "cost": None}
+
+    conflicting = returns.assign(ReturnedOn=["2026-01-06"])
+    conflicting = pd.concat([returns, conflicting], ignore_index=True)
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {
+            "receipts": lots, "sales_lots": moves, "receipt_headers": receipts,
+            "orders": orders, "returns": conflicting,
+        }, "combined_tables": {}}, stream)
+    with pytest.raises(ToolPlanError, match="multiple values for one key"):
+        execute_tool(BusinessStore({"bundle_pkl": str(path)}), {"tool": "lot_inventory_as_of", "args": args})
+
+
+def test_train_lot_balance_matches_stock_card_at_last_day(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "datasets/train/data/biz_123/pos.sqlite"
+    if not source.is_file():
+        pytest.skip("train SQLite source is not present")
+    with sqlite3.connect(source) as connection:
+        names = ("lo_hang", "chi_tiet_don_lo", "phieu_nhap", "don_hang", "tra_hang")
+        tables = {name: pd.read_sql_query(f'SELECT * FROM "{name}"', connection) for name in names}
+        stock_card = connection.execute("""
+            WITH latest AS (
+                SELECT MaHangHoa, TonCuoi,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY MaHangHoa
+                        ORDER BY NgayGioPhatSinh DESC, MaGiaoDichKho DESC
+                    ) AS n
+                FROM the_kho WHERE NgayGioPhatSinh < '2026-06-29'
+            )
+            SELECT SUM(TonCuoi) FROM latest WHERE n = 1
+        """).fetchone()[0]
+    path = tmp_path / "train_bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": tables, "combined_tables": {}}, stream)
+    args = {
+        "as_of_date": "2026-06-28", "lots_table": "lo_hang",
+        "movements_table": "chi_tiet_don_lo", "lot_id_col": "MaLo",
+        "received_quantity_col": "SLNhapQuyDoi", "movement_lot_id_col": "MaLo",
+        "sold_quantity_col": "SLQuyDoi", "return_quantity_col": "SLTraQuyDoi",
+        "receipt_date_lookup": {"table": "phieu_nhap", "left_on": "MaPhieuNhap", "right_on": "MaPhieuNhap", "column": "NgayNhapKho"},
+        "sale_date_lookup": {"table": "don_hang", "left_on": "MaHoaDon", "right_on": "MaHoaDon", "column": "ThoiGianLap"},
+        "status_lookup": {"table": "don_hang", "left_on": "MaHoaDon", "right_on": "MaHoaDon", "column": "TinhTrang"},
+        "return_date_lookup": {"table": "tra_hang", "left_on": "MaHoaDon", "right_on": "MaHoaDon", "column": "NgayGioTra"},
+    }
+    result = execute_tool(BusinessStore({"bundle_pkl": str(path)}), {"tool": "lot_inventory_as_of", "args": args})
+    assert result["value"]["quantity"] == stock_card
