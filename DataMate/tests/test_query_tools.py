@@ -96,6 +96,44 @@ def test_join_does_not_match_null_keys_and_rejects_ambiguous_names(tmp_path):
         execute_tool(ambiguous, {"tool": "lookup", "args": args})
 
 
+def test_composite_join_matches_product_and_unit_without_multiplying_rows(tmp_path):
+    sales = pd.DataFrame({
+        "Tên sản phẩm": ["Sữa A", "Sữa A", "Nước B", "Sữa A"],
+        "Đơn vị tính": ["lốc", "hộp", "chai", None],
+        "Số lượng": [2, 3, 1, 4],
+    })
+    rules = pd.DataFrame({
+        "Tên sản phẩm": ["Sữa A", "Sữa A", "Nước B"],
+        "Đơn vị quy đổi": ["lốc", "hộp", "chai"],
+        "Hệ số": [6, 1, 12],
+    })
+    path = tmp_path / "bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales, "rules": rules}, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(path)})
+    join = {"table": "rules", "left_on": ["Tên sản phẩm", "Đơn vị tính"],
+            "right_on": ["Tên sản phẩm", "Đơn vị quy đổi"], "columns": ["Hệ số"]}
+    lookup = execute_tool(store, {"tool": "lookup", "args": {
+        "tables": ["sales"], "join": join, "columns": ["Tên sản phẩm", "Đơn vị tính", "dim__Hệ số"],
+    }})
+    assert [row["dim__Hệ số"] for row in lookup["value"]] == [6, 1, 12, None]
+    assert lookup["evidence"]["joins"][0]["matched_non_null_rows"] == 3
+    assert lookup["evidence"]["joins"][0]["null_left_rows"] == 1
+
+    rules.loc[1, "Đơn vị quy đổi"] = "lốc"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales, "rules": rules}, "combined_tables": {}}, stream)
+    with pytest.raises(ToolPlanError, match="not unique"):
+        execute_tool(BusinessStore({"bundle_pkl": str(path)}), {"tool": "lookup", "args": {
+            "tables": ["sales"], "join": join, "columns": ["dim__Hệ số"],
+        }})
+    with pytest.raises(ToolPlanError, match="same number"):
+        execute_tool(store, {"tool": "lookup", "args": {
+            "tables": ["sales"], "join": {**join, "right_on": "Tên sản phẩm"},
+            "columns": ["dim__Hệ số"],
+        }})
+
+
 def test_compare_ratio_and_outside_range(store):
     args = _base_args()
     ratio = execute_tool(store, {"tool": "ratio", "args": {

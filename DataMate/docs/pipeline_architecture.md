@@ -47,6 +47,8 @@ Columns marked as a single-date snapshot in the manifest are checked against eac
 
 The cache stamp includes the selected normalization mode's version, the schema version, and content digests for source files, rulebook, and calendar. A cache hit requires a matching stamp and the expected bundle files. `BusinessStore` materializes the bundle into DuckDB using a temporary file and atomic replacement, then exposes a catalog of physical columns, aliases, profiles, and candidate relationships. A candidate relationship is evidence for review; query joins still require a unique lookup key.
 
+Query joins accept one key or an ordered list of up to three keys on each side. They preserve source row count, reject nonunique lookup tuples, and report matched and unmatched rows. Joined money-error provenance is scoped by the complete key tuple. A missing factor after joining a conversion table is still unresolved; the join does not assume factor one.
+
 When querying a source fragment, negative quantity return rows can affect sibling fragments only when `combined_tables.source_tables` links them in the manifest. This prevents an unrelated table with the same column names and order IDs from changing revenue. Bundles predating source group manifests retain a compatibility lookup.
 
 Period and part fragments are grouped by column names populated in the source. Column order and entirely empty extra source columns do not change the grouping; a column whose values fail parsing still counts as populated so its error provenance survives. Populated extra columns keep a fragment separate.

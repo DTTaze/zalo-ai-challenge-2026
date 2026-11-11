@@ -190,3 +190,31 @@ def test_joined_money_uses_lookup_source_rows(tmp_path) -> None:
         **args, "filters": [{"column": "Mã", "op": "eq", "value": "A"}],
     }})
     assert clean["value"] == 20_000
+
+
+def test_composite_join_scopes_invalid_lookup_money_by_all_keys(tmp_path) -> None:
+    split = tmp_path / "private_test"
+    business = split / "data" / "new_shop"
+    business.mkdir(parents=True)
+    (business / "sales.csv").write_text(
+        "Tên sản phẩm,Đơn vị,Số lượng\nSữa A,lốc,2\nSữa A,hộp,3\n", encoding="utf-8",
+    )
+    (business / "prices.csv").write_text(
+        "Tên sản phẩm,Đơn vị,Đơn giá\nSữa A,lốc,10k\nSữa A,hộp,không rõ\n", encoding="utf-8",
+    )
+    store = BusinessStore(compile_business_bundle(split, "new_shop", tmp_path / "cache"))
+    args = {
+        "tables": ["sales"],
+        "join": {"table": "prices", "left_on": ["Tên sản phẩm", "Đơn vị"],
+                 "right_on": ["Tên sản phẩm", "Đơn vị"], "columns": ["Đơn giá"]},
+        "metric": {"op": "sum_product", "columns": ["Số lượng", "dim__Đơn giá"],
+                   "number_kind": "qty", "second_number_kind": "money"},
+    }
+    all_rows = execute_tool(store, {"tool": "aggregate", "args": args})
+    assert all_rows["suggested_type"] == "unanswerable"
+    assert all_rows["evidence"]["invalid_money_examples"][0]["row"] == 3
+
+    clean = execute_tool(store, {"tool": "aggregate", "args": {
+        **args, "filters": [{"column": "Đơn vị", "op": "eq", "value": "lốc"}],
+    }})
+    assert clean["value"] == 20_000

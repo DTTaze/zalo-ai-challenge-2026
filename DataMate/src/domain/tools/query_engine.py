@@ -64,6 +64,18 @@ def _require_column(df: pd.DataFrame, name: Any) -> str:
     raise ToolPlanError(f"Column {name!r} is not present. Available: {list(df.columns)}")
 
 
+def _join_columns(df: pd.DataFrame, names: Any) -> list[str]:
+    """Resolve one or several ordered join columns without dropping key parts."""
+    if isinstance(names, str):
+        names = [names]
+    if not isinstance(names, list) or not 1 <= len(names) <= 3 or not all(isinstance(name, str) for name in names):
+        raise ToolPlanError("Join keys must be a column or a list of 1 to 3 columns")
+    resolved = [_require_column(df, name) for name in names]
+    if len(set(resolved)) != len(resolved):
+        raise ToolPlanError("Join key columns must be distinct")
+    return resolved
+
+
 def _numeric(series: pd.Series, kind: str) -> pd.Series:
     if kind not in {"money", "qty", "plain"}:
         raise ToolPlanError("number_kind must be money, qty, or plain")
@@ -462,34 +474,41 @@ def _load_tables(store: BusinessStore, args: dict[str, Any]) -> pd.DataFrame:
             raise ToolPlanError("Each join must be an object")
         right_name = join.get("table")
         right = store.read_table(right_name, catalog)
-        left_on = _require_column(df, join.get("left_on"))
-        right_on = _require_column(right, join.get("right_on"))
+        left_on = _join_columns(df, join.get("left_on"))
+        right_on = _join_columns(right, join.get("right_on"))
+        if len(left_on) != len(right_on):
+            raise ToolPlanError("Join sides must have the same number of key columns")
         right_cols = join.get("columns") or []
         if (not isinstance(right_cols, list) or len(right_cols) > 15
                 or not all(isinstance(c, str) for c in right_cols)
                 or len(set(right_cols)) != len(right_cols)):
             raise ToolPlanError("join.columns must contain at most 15 columns")
         resolved = {col: _require_column(right, col) for col in right_cols}
-        right = right[list(dict.fromkeys([right_on, *resolved.values()]))].copy()
-        right = right.dropna(subset=[right_on])
+        right = right[list(dict.fromkeys([*right_on, *resolved.values()]))].copy()
+        right = right.dropna(subset=right_on)
         source_lookup_rows = len(right)
         right = right.drop_duplicates()
-        if right[right_on].duplicated().any():
+        if right.duplicated(subset=right_on).any():
             raise ToolPlanError("Join key is not unique in the lookup table; would multiply rows")
         output_cols = [f"dim__{c}" for c in right_cols]
         if set(output_cols).intersection(df.columns):
             raise ToolPlanError("Join output column already exists; repeated dimensions need distinct columns")
-        key_name = f"__dm_join_key_{join_index}__"
-        lookup = pd.DataFrame({key_name: right[right_on], **{f"dim__{col}": right[actual] for col, actual in resolved.items()}})
+        key_names = [f"__dm_join_key_{join_index}_{part}__" for part in range(len(right_on))]
+        lookup = pd.DataFrame({
+            **{key: right[column] for key, column in zip(key_names, right_on)},
+            **{f"dim__{col}": right[actual] for col, actual in resolved.items()},
+        })
         left_rows = len(df)
-        left_non_null = int(df[left_on].notna().sum())
-        df = df.merge(lookup, how="left", left_on=left_on, right_on=key_name, validate="many_to_one")
-        matched = int(df[key_name].notna().sum())
+        left_non_null = int(df[left_on].notna().all(axis=1).sum())
+        df = df.merge(lookup, how="left", left_on=left_on, right_on=key_names, validate="many_to_one")
+        matched = int(df[key_names[0]].notna().sum())
         if len(df) != left_rows:
             raise ToolPlanError("Join changed the number of source rows")
-        df = df.drop(columns=[key_name])
+        df = df.drop(columns=key_names)
         join_evidence.append({
-            "table": right_name, "left_on": left_on, "right_on": right_on,
+            "table": right_name,
+            "left_on": left_on[0] if len(left_on) == 1 else left_on,
+            "right_on": right_on[0] if len(right_on) == 1 else right_on,
             "source_rows": left_rows, "lookup_rows": len(right),
             "duplicate_lookup_rows_removed": source_lookup_rows - len(right),
             "null_left_rows": left_rows - left_non_null,
@@ -904,9 +923,9 @@ def _invalid_money_in_selection(
             ]
             if not invalid:
                 continue
-            left_on = _require_column(df, join["left_on"])
-            right_on = _require_column(right, join["right_on"])
-            selected_keys = set(df[left_on].dropna())
+            left_on = _join_columns(df, join["left_on"])
+            right_on = _join_columns(right, join["right_on"])
+            selected_keys = set(df[left_on].dropna().itertuples(index=False, name=None))
             if not selected_keys:
                 continue
             if all(name in right for name in source_cols):
@@ -914,11 +933,11 @@ def _invalid_money_in_selection(
                     (str(record.get("file")), str(record.get("sheet")), str(record.get("row")))
                     for record in invalid
                 }
-                key_by_loc: dict[tuple[str, str, str], set[Any]] = {}
-                for file, sheet, row, key in zip(
-                    *(right[name].map(str) for name in source_cols), right[right_on]
-                ):
-                    if (file, sheet, row) in wanted_locs and pd.notna(key):
+                key_by_loc: dict[tuple[str, str, str], set[tuple[Any, ...]]] = {}
+                for values in right[[*source_cols, *right_on]].itertuples(index=False, name=None):
+                    file, sheet, row = map(str, values[:3])
+                    key = tuple(values[3:])
+                    if (file, sheet, row) in wanted_locs and all(pd.notna(part) for part in key):
                         key_by_loc.setdefault((file, sheet, row), set()).add(key)
                 matched = [
                     record for record in invalid
@@ -926,7 +945,8 @@ def _invalid_money_in_selection(
                     & selected_keys
                 ]
             else:
-                matched = invalid if right[right_on].isin(selected_keys).any() else []
+                right_keys = set(right[right_on].dropna().itertuples(index=False, name=None))
+                matched = invalid if right_keys & selected_keys else []
             total += len(matched)
             examples.extend(matched[:max(0, 5 - len(examples))])
     for table in tables:

@@ -64,7 +64,7 @@ Guide example (placeholders are illustrative):
 
 ## `aggregate`
 
-Tổng hợp số, đếm, trung bình, bình quân gia quyền hoặc nhóm; hỗ trợ filter, period, join, prep và variants.
+Tổng hợp số, đếm, trung bình, bình quân gia quyền hoặc nhóm; hỗ trợ filter, period, join (khóa đơn hoặc 1–3 cột song song), prep và variants.
 
 Parameters:
 
@@ -250,7 +250,7 @@ Guide example (placeholders are illustrative):
 
 ## `lookup`
 
-Xem vài dòng của các cột đã chọn sau lọc.
+Xem vài dòng của các cột đã chọn sau lọc; join có thể dùng left_on/right_on là danh sách khóa cùng thứ tự.
 
 Parameters:
 
