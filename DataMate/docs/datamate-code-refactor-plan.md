@@ -6,6 +6,8 @@ Ngày khảo sát 10/11/2026. Trạng thái: đang triển khai kế hoạch h�
 
 ## Trạng thái triển khai
 
+P2/P3 đã nhận diện các header trạng thái chung `Trạng thái`, `Tình trạng`, `Xử lý`, `Status` là trạng thái đơn khi bảng có vai trò bán/đơn/hoá đơn; ở bảng khác manifest ghi `order_status_role_not_verified`. Header trùng vai trò tiếp tục được ghi conflict. Nguồn thực `biz_110/danh_sach_hoa_don.csv` xác nhận `Status` là trạng thái đơn; 15 dòng `Chờ giao` nay được xếp `đang giao` theo bốn trạng thái của rulebook, không còn nhãn chưa xác định trong profile. `dev_010/don_hang.csv` xác nhận alias `Xử lý`. Đã tăng phiên bản cache cả đường common và legacy vì classifier trạng thái dùng chung.
+
 P2 đã mở rộng `ten_khach_hang` cho các header có nghĩa tên khách trong README train/public: `Khách hàng`, `Khách hàng (tên)`, `Tên KH`, `Khách`, `Bên mua`. Header `Đối tác` chỉ nhận vai trò tên khách ở bảng bán/đơn/hoá đơn; ở bảng khác được ghi `partner_role_not_verified` để không tự coi nhà cung cấp là khách. Khi nhiều cột cùng vai trò, manifest ghi conflict thay vì chọn tùy ý. Kiểm tra trực tiếp header nguồn `biz_101`, `biz_110`, `dev_009` cho đúng alias; `COMMON_VERSION` tăng để cache đường chung nhận mapping mới.
 
 P4 đã thêm ca bất biến một file so với hai mảnh cùng họ, với ba cách ghi tiền `50k`, `100.000đ`, `100,000`/số không dấu phân cách. Compiler và `aggregate` cho cùng hai dòng số và tổng 150.000; `column_mapping` vẫn chỉ đúng các file nguồn của từng cách lưu.

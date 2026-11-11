@@ -28,7 +28,7 @@ def order_status(value: Any) -> str | None:
         return "huỷ"
     if re.search(r"tra (?:hang|lai|may)|^khach tra$|khach mang tra|returned|return|doi tra|hoan (?:hang|tra)|hang tra ve", status):
         return "trả hàng"
-    if re.search(r"dang giao|dang van chuyen|dang ship|dang xu ly|shipping|delivering|in.transit|chua giao", status):
+    if re.search(r"dang giao|cho giao|dang van chuyen|dang ship|dang xu ly|shipping|delivering|in.transit|chua giao", status):
         return "đang giao"
     if re.search(r"hoan thanh|hoan tat|thanh cong|completed|complete|delivered|fulfilled|paid|da giao|da ban|da xu ly|da lay|da xong|^xong$|^ok$|^done$|^success$", status):
         return "hoàn thành"

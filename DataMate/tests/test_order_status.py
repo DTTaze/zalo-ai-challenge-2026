@@ -16,6 +16,7 @@ def test_order_status_keeps_unfamiliar_labels_unresolved() -> None:
     assert order_status("Đã lấy") == "hoàn thành"
     assert order_status("khách mang trả") == "trả hàng"
     assert order_status("Đang vận chuyển") == "đang giao"
+    assert order_status("Chờ giao") == "đang giao"
     assert order_status("đã hủy") == "huỷ"
     assert order_status("đợi đối soát") is None
 

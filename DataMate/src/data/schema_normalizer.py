@@ -17,7 +17,7 @@ from src.data.sales_channel import is_marketplace_channel
 from src.data.schema_columns import project_columns, prune_empty_columns
 
 SCHEMA_VERSION = 7
-NORMALIZER_VERSION = 15
+NORMALIZER_VERSION = 16
 SUPPORTED = {f"dev_{i:03}" for i in range(1, 15)}
 PROVENANCE = ("Nguồn file", "Nguồn sheet", "Dòng nguồn")
 

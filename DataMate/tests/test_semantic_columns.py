@@ -34,6 +34,54 @@ def test_multiple_customer_name_headers_remain_a_conflict() -> None:
     assert conflicts["ten_khach_hang"] == ["Khách", "Tên KH"]
 
 
+@pytest.mark.parametrize("header", ["Trạng thái", "Tình trạng", "Xử lý", "Status"])
+def test_generic_order_status_headers_require_order_table(header) -> None:
+    frame = pd.DataFrame({header: ["Đã giao"]})
+    order_aliases, _, order_review = semantic_aliases(frame, table_name="danh_sach_hoa_don")
+    assert order_aliases["trang_thai_don_hang"] == header
+    assert order_review == {}
+    customer_aliases, _, customer_review = semantic_aliases(frame, table_name="khach_hang")
+    assert "trang_thai_don_hang" not in customer_aliases
+    assert customer_review == {header: "order_status_role_not_verified"}
+
+
+def test_multiple_status_headers_are_reported_as_conflict() -> None:
+    aliases, conflicts, _ = semantic_aliases(pd.DataFrame({
+        "Trạng thái": ["Đã giao"], "Xử lý": ["Đã giao"],
+    }), table_name="don_hang")
+    assert "trang_thai_don_hang" not in aliases
+    assert conflicts["trang_thai_don_hang"] == ["Trạng thái", "Xử lý"]
+
+
+def test_generic_order_status_reaches_common_profile() -> None:
+    _, manifest = normalize_common_tables({
+        "danh_sach_hoa_don": pd.DataFrame({"Status": ["Đã giao", "Huỷ", "Chờ xác nhận"]}),
+        "khach_hang": pd.DataFrame({"Status": ["Hoạt động"]}),
+    })
+    order = manifest["tables"]["danh_sach_hoa_don"]
+    customer = manifest["tables"]["khach_hang"]
+    assert order["semantic_aliases"]["trang_thai_don_hang"] == "Status"
+    assert order["status_profile"]["counts"]["hoàn thành"] == 1
+    assert order["status_profile"]["counts"]["huỷ"] == 1
+    assert order["status_profile"]["unknown_rows"] == 1
+    assert customer["status_profile"] == {}
+
+
+def test_revenue_uses_generic_order_status_alias(tmp_path) -> None:
+    tables, manifest = normalize_common_tables({"danh_sach_hoa_don": pd.DataFrame({
+        "Mã bill": ["A", "B"], "Status": ["Chờ giao", "Huỷ"], "Tiền hàng": [100, 200],
+    })})
+    path = tmp_path / "bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": tables, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(path), "schema_manifest": manifest})
+    result = execute_tool(store, {"tool": "revenue_clean", "args": {
+        "tables": ["danh_sach_hoa_don"], "order_id_col": "ma_don_hang",
+        "status_col": "trang_thai_don_hang", "amount_col": "Tiền hàng", "mode": "revenue",
+    }})
+    assert result["value"] == 100
+
+
 def test_semantic_alias_resolves_query_while_preserving_source_headers(tmp_path) -> None:
     table = pd.DataFrame({"Addr": ["Hà Nội", "Huế"], "Phone": ["0123", "0456"],
                           "Qty": [2, 3], "ĐG": [10, 20]})

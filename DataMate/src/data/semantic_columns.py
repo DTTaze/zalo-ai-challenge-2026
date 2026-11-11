@@ -28,11 +28,19 @@ _HEADER_GROUPS = {
     "don_gia": ("Đơn giá", "DonGia", "ĐG", "UnitPrice"),
     "ma_don_hang": ("Mã đơn hàng", "MaDonHang", "Mã hóa đơn", "MaHoaDon", "Mã bill", "Mã đơn", "MaDon"),
     "ma_san_pham": ("Mã sản phẩm", "MaSanPham", "Mã hàng hóa", "MaHangHoa", "Mã SKU", "SKU", "Mã vạch"),
-    "trang_thai_don_hang": ("Trạng thái đơn hàng", "Trạng thái đơn", "Trạng thái giao", "TT đơn"),
+    "trang_thai_don_hang": (
+        "Trạng thái đơn hàng", "Trạng thái đơn", "Trạng thái giao", "TT đơn",
+        "Trạng thái", "Tình trạng", "Xử lý", "Status",
+    ),
     "phuong_thuc_thanh_toan": ("Phương thức thanh toán", "Phương thức TT", "Hình thức thanh toán", "Thanh toán bằng", "PhuongThucTT", "PTTT", "PaymentMethod"),
     "kenh_ban": ("Kênh bán", "Kênh đặt", "Bán qua", "BanQua", "KenhBanHang", "SalesChannel"),
 }
 _TOKEN_TO_ROLE = {_key(name): role for role, names in _HEADER_GROUPS.items() for name in names}
+_ORDER_TABLE_TOKENS = (
+    "banhang", "hoadon", "donhang", "chitietdon", "chitiethoadon",
+    "sales", "orders", "invoice",
+)
+_GENERIC_STATUS_TOKENS = {_key(name) for name in ("Trạng thái", "Tình trạng", "Xử lý", "Status")}
 
 
 def semantic_aliases(
@@ -43,15 +51,17 @@ def semantic_aliases(
     reviews: dict[str, str] = {}
     accepted_money = set(money_columns)
     table_token = _key(table_name)
+    is_order_table = any(name in table_token for name in _ORDER_TABLE_TOKENS)
     for column in frame.columns:
         if column.startswith("__"):
             continue
         token = _key(column)
         role = _TOKEN_TO_ROLE.get(token)
-        if token == "doitac" and not any(
-            name in table_token for name in ("banhang", "hoadon", "donhang", "sales", "orders", "invoice")
-        ):
+        if token == "doitac" and not is_order_table:
             reviews[column] = "partner_role_not_verified"
+            continue
+        if token in _GENERIC_STATUS_TOKENS and not is_order_table:
+            reviews[column] = "order_status_role_not_verified"
             continue
         if token == "dg" and column not in accepted_money:
             reviews[column] = "money_role_not_verified"
