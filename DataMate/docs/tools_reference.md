@@ -765,7 +765,7 @@ Guide example (placeholders are illustrative):
 
 ## `revenue_clean`
 
-Doanh thu, đơn hợp lệ, xếp hạng tiền hoặc số lượng cơ bản trên đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; metric.unit_conversion ánh xạ bảng quy đổi khi số lượng nguồn chưa ở đơn vị cơ bản; trả unanswerable nếu trạng thái hoặc hệ số cần dùng chưa rõ.
+Doanh thu, đơn hợp lệ, xếp hạng tiền hoặc số lượng cơ bản trên đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; metric.unit_conversion dùng bảng quy đổi hoặc source=readme khi số lượng nguồn chưa ở đơn vị cơ bản; trả unanswerable nếu trạng thái hoặc hệ số cần dùng chưa rõ.
 
 Parameters:
 

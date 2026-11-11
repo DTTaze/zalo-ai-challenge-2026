@@ -1,4 +1,4 @@
-"""Resolve item quantities against a verified product and unit conversion table."""
+"""Resolve item quantities against verified table or README conversion rules."""
 
 from __future__ import annotations
 
@@ -28,11 +28,12 @@ def _example(row: pd.Series, product_col: str, unit_col: str, quantity_col: str)
     }
 
 
-def table_base_quantities(
+def base_quantities(
     store: BusinessStore, frame: pd.DataFrame, quantity_col: str, spec: dict[str, Any],
 ) -> tuple[pd.Series, dict[str, Any]]:
     """Convert each selected row; never guess a missing factor without README evidence."""
-    required = (
+    from_readme = isinstance(spec, dict) and spec.get("source") == "readme"
+    required = ("product_column", "unit_column") if from_readme else (
         "rules_table", "product_column", "unit_column", "rule_product_column",
         "rule_unit_column", "factor_column", "base_unit_column",
     )
@@ -42,11 +43,25 @@ def table_base_quantities(
         raise ToolPlanError("Quantity column is already converted; omit unit_conversion")
     product_col = _require_column(frame, spec["product_column"])
     unit_col = _require_column(frame, spec["unit_column"])
-    rules = store.read_table(spec["rules_table"])
-    rule_product = _require_column(rules, spec["rule_product_column"])
-    rule_unit = _require_column(rules, spec["rule_unit_column"])
-    factor_col = _require_column(rules, spec["factor_column"])
-    base_col = _require_column(rules, spec["base_unit_column"])
+    if from_readme:
+        report = store.schema_manifest.get("unit_rules", {})
+        rules = pd.DataFrame(report.get("rules", []),
+                             columns=["product", "unit", "factor", "base_unit"])
+        blocked_products = {
+            unit_key(item["product"])
+            for section in ("rejected", "conflicts") for item in report.get(section, [])
+            if item.get("product")
+        }
+        rule_product, rule_unit, factor_col, base_col = "product", "unit", "factor", "base_unit"
+        rule_source = "README.md"
+    else:
+        blocked_products = set()
+        rules = store.read_table(spec["rules_table"])
+        rule_product = _require_column(rules, spec["rule_product_column"])
+        rule_unit = _require_column(rules, spec["rule_unit_column"])
+        factor_col = _require_column(rules, spec["factor_column"])
+        base_col = _require_column(rules, spec["base_unit_column"])
+        rule_source = spec["rules_table"]
 
     parsed = _numeric(frame[quantity_col], "qty")
     bad_qty = parsed.isna()
@@ -118,7 +133,7 @@ def table_base_quantities(
             else:
                 record_unresolved(row)
                 factors.append(float("nan"))
-        elif unlisted_is_base:
+        elif unlisted_is_base and product not in blocked_products:
             factors.append(1.0)
             counts["unlisted_base_unit_rows"] += 1
         else:
@@ -132,5 +147,5 @@ def table_base_quantities(
         })
 
     converted = parsed * pd.Series(factors, index=frame.index, dtype="float64")
-    return converted, {"unit_rule_table": spec["rules_table"], **counts,
+    return converted, {"unit_rule_table": rule_source, **counts,
                        "unlisted_base_evidence": unlisted_is_base}

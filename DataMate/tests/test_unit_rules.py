@@ -39,6 +39,63 @@ def test_private_shop_readme_chain_converts_to_one_base_unit(tmp_path) -> None:
     assert meta["schema_manifest"]["unit_rules"]["conflicts"] == []
 
 
+def test_rank_uses_readme_unit_rules_for_raw_quantities(tmp_path) -> None:
+    rules = parse_readme_unit_rules(
+        "- Sữa A: 1 thùng = 6 lốc\n- Sữa A: 1 lốc = 4 hộp\n"
+    )
+    sales = pd.DataFrame({
+        "Mã đơn": ["A", "B", "C"], "Tên sản phẩm": ["Sữa A", "Sữa A", "Nước B"],
+        "Đơn vị": ["thùng", "hộp", "chai"], "Số lượng": [2, 1, 3],
+        "Trạng thái": ["Đã giao"] * 3,
+        "__source_file__": ["sales.csv"] * 3, "__sheet__": ["csv"] * 3,
+        "__source_row__": [2, 3, 4],
+    })
+    bundle = tmp_path / "bundle.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales}, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(bundle), "schema_manifest": {"unit_rules": rules}})
+    args = {
+        "tables": ["sales"], "order_id_col": "Mã đơn", "status_col": "Trạng thái",
+        "entity_col": "Tên sản phẩm", "entity_type": "item", "mode": "rank",
+        "metric": {"op": "sum", "column": "Số lượng", "number_kind": "qty",
+                   "unit_conversion": {"source": "readme", "product_column": "Tên sản phẩm",
+                                       "unit_column": "Đơn vị"}},
+        "output_format": "table",
+    }
+    selected = execute_tool(store, {"tool": "revenue_clean", "args": {
+        **args, "filters": [{"column": "Tên sản phẩm", "op": "eq", "value": "Sữa A"}],
+    }})
+    assert selected["value"]["rows"] == [["Sữa A", 49]]
+    assert selected["evidence"]["unit_rule_table"] == "README.md"
+    assert selected["evidence"]["matched_rule_rows"] == 2
+
+    missing = execute_tool(store, {"tool": "revenue_clean", "args": args})
+    assert missing["suggested_type"] == "unanswerable"
+    assert missing["evidence"]["unresolved_unit_examples"][0]["product"] == "Nước B"
+
+
+def test_readme_bad_factor_cannot_be_treated_as_unlisted_base_unit(tmp_path) -> None:
+    readme = "Bảng quy đổi chỉ có mặt hàng có đơn vị lớn.\n- Sữa A: 1 thùng = 1.000 hộp\n"
+    sales = pd.DataFrame({
+        "Mã đơn": ["A"], "Tên sản phẩm": ["Sữa A"], "Đơn vị": ["thùng"],
+        "Số lượng": [2], "Trạng thái": ["Đã giao"],
+    })
+    bundle = tmp_path / "bundle.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales}, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(bundle), "readme_text": readme,
+                           "schema_manifest": {"unit_rules": parse_readme_unit_rules(readme)}})
+    result = execute_tool(store, {"tool": "revenue_clean", "args": {
+        "tables": ["sales"], "order_id_col": "Mã đơn", "status_col": "Trạng thái",
+        "entity_col": "Tên sản phẩm", "entity_type": "item", "mode": "rank",
+        "metric": {"op": "sum", "column": "Số lượng", "number_kind": "qty",
+                   "unit_conversion": {"source": "readme", "product_column": "Tên sản phẩm",
+                                       "unit_column": "Đơn vị"}},
+    }})
+    assert result["suggested_type"] == "unanswerable"
+    assert result["evidence"]["unresolved_unit_rows"] == 1
+
+
 def test_conflicting_or_ambiguous_readme_rules_cannot_be_selected(tmp_path) -> None:
     report = parse_readme_unit_rules(
         "- Sữa A: 1 thùng = 6 lốc\n"

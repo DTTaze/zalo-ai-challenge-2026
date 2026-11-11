@@ -8,7 +8,7 @@ from typing import Any
 import pandas as pd
 
 from src.data.data_store import BusinessStore
-from src.domain.tools.base_quantity import table_base_quantities
+from src.domain.tools.base_quantity import base_quantities
 from src.domain.tools.errors import ToolDataError, ToolPlanError
 from src.domain.tools.query_engine import (
     _WALKIN_CUSTOMER_FOLDED, _SERVICE_FEE_FOLDED, _aggregate, _base_query,
@@ -70,7 +70,7 @@ def rank_frame(
             raise ToolPlanError("unit_conversion product_column must match the ranked item column")
         if not df.empty:
             quantity_col = _require_column(df, metric.get("column"))
-            converted, unit_evidence = table_base_quantities(store, df, quantity_col, conversion)
+            converted, unit_evidence = base_quantities(store, df, quantity_col, conversion)
             df = df.copy()
             df["__dm_rank_base_quantity__"] = converted
             evidence.update(unit_evidence)
