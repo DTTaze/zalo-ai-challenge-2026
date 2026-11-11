@@ -15,7 +15,10 @@ _ORDER_KEYS = {
 }
 _KEY_FAMILIES = {
     "order_id": _ORDER_KEYS,
-    "customer_id": {"makhachhang", "makhach", "makh", "sokh", "customerid", "idkhachhang"},
+    "customer_id": {
+        "makhachhang", "makhach", "makh", "sokh", "customerid", "idkhachhang",
+        "makhachmua", "makhachlesi",
+    },
     "product_id": {"mahanghoa", "mahang", "masanpham", "masp", "idsp", "sku", "barcode", "mabarcode"},
 }
 _ROLE_TOKENS = {

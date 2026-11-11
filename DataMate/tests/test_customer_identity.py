@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from src.data.data_store import BusinessStore
+from src.data.common_normalizer import normalize_common_tables
 from src.data.query_tools import ToolPlanError, execute_tool
 
 
@@ -52,15 +53,15 @@ def test_rank_keeps_distinct_accented_names_without_customer_codes(tmp_path) -> 
     ]
 
 
-def test_rank_keeps_rows_without_codes_and_attaches_only_unique_names(tmp_path) -> None:
+def test_rank_keeps_uncoded_items_and_attaches_only_unique_names(tmp_path) -> None:
     sales = pd.DataFrame({
-        "Mã KH": ["C1", None, "C2", None],
-        "Khách hàng": ["Nguyễn Văn A", "Nguyen Van A", "Tống An", "Tông An"],
+        "Mã hàng": ["C1", None, "C2", None],
+        "Tên hàng": ["Nguyễn Văn A", "Nguyen Van A", "Tống An", "Tông An"],
         "Tổng tiền": [100, 50, 200, 25],
     })
     result = execute_tool(_store(tmp_path, {"sales": sales}), {"tool": "rank", "args": {
-        "tables": ["sales"], "entity_col": "Khách hàng", "code_col": "Mã KH",
-        "entity_type": "customer", "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+        "tables": ["sales"], "entity_col": "Tên hàng", "code_col": "Mã hàng",
+        "entity_type": "item", "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
         "output_format": "table", "k": 10,
     }})
     assert result["value"]["rows"] == [["Tống An", 200], ["Nguyễn Văn A", 150], ["Tông An", 25]]
@@ -69,19 +70,58 @@ def test_rank_keeps_rows_without_codes_and_attaches_only_unique_names(tmp_path) 
     assert result["evidence"]["resolved_missing_code_rows"] == 1
 
 
-def test_rank_reports_name_shared_by_multiple_codes_when_code_is_missing(tmp_path) -> None:
+def test_rank_reports_item_name_shared_by_multiple_codes_when_code_is_missing(tmp_path) -> None:
     sales = pd.DataFrame({
-        "Mã KH": ["C1", "C2", None],
-        "Khách hàng": ["Nguyễn Văn A", "Nguyễn Văn A", "Nguyen Van A"],
+        "Mã hàng": ["C1", "C2", None],
+        "Tên hàng": ["Nguyễn Văn A", "Nguyễn Văn A", "Nguyen Van A"],
         "Tổng tiền": [100, 200, 50],
     })
     result = execute_tool(_store(tmp_path, {"sales": sales}), {"tool": "rank", "args": {
-        "tables": ["sales"], "entity_col": "Khách hàng", "code_col": "Mã KH",
-        "entity_type": "customer", "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+        "tables": ["sales"], "entity_col": "Tên hàng", "code_col": "Mã hàng",
+        "entity_type": "item", "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
     }})
     assert result["suggested_type"] == "unanswerable"
     assert result["evidence"]["unanswerable_reason"] == "ambiguous_missing_entity_code"
     assert result["evidence"]["candidate_codes"] == ["C1", "C2"]
+
+
+@pytest.mark.parametrize("code_col", [None, "Mã KH"])
+def test_rank_excludes_uncoded_customers_even_when_names_match(tmp_path, code_col) -> None:
+    source = pd.DataFrame({
+        "Mã KH": ["C1", None, "C2", None],
+        "Khách hàng": ["Nguyễn Văn A", "Nguyen Van A", "Tống An", "Tông An"],
+        "Tổng tiền": [100, 50, 200, 25],
+    })
+    tables, manifest = normalize_common_tables({"sales": source})
+    bundle = tmp_path / "bundle.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": tables, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(bundle), "schema_manifest": manifest})
+    args = {
+        "tables": ["sales"], "entity_col": "Khách hàng", "entity_type": "customer",
+        "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+        "output_format": "table", "k": 10,
+    }
+    if code_col:
+        args["code_col"] = code_col
+    result = execute_tool(store, {"tool": "rank", "args": args})
+    assert result["value"]["rows"] == [["Tống An", 200], ["Nguyễn Văn A", 100]]
+    assert result["total_entities"] == 2
+    assert result["evidence"]["excluded_uncoded_customer_rows"] == 2
+
+
+def test_rank_keeps_coded_customer_without_name(tmp_path) -> None:
+    sales = pd.DataFrame({
+        "Mã KH": ["C1", "C2", None], "Khách hàng": [None, "Bình", "An"],
+        "Tổng tiền": [300, 200, 400],
+    })
+    result = execute_tool(_store(tmp_path, {"sales": sales}), {"tool": "rank", "args": {
+        "tables": ["sales"], "entity_col": "Khách hàng", "code_col": "Mã KH",
+        "entity_type": "customer", "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+        "output_format": "table", "k": 10,
+    }})
+    assert result["value"]["rows"] == [["C1", 300], ["Bình", 200]]
+    assert result["evidence"]["excluded_uncoded_customer_rows"] == 1
 
 
 def test_debt_counts_distinct_accented_names_without_codes(tmp_path) -> None:

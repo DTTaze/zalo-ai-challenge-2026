@@ -14,7 +14,7 @@ from src.data.semantic_columns import semantic_aliases
 from src.data.relationship_profile import profile_key_relationships
 from src.data.table_profile import profile_table
 
-COMMON_VERSION = 25
+COMMON_VERSION = 26
 
 
 def normalize_common_tables(

@@ -19,7 +19,10 @@ def _key(value: str) -> str:
 _HEADER_GROUPS = {
     "dia_chi": ("Địa chỉ", "DiaChi", "DiaChiLienHe", "Addr", "Address", "dc"),
     "so_dien_thoai": ("Số điện thoại", "SoDienThoai", "Số ĐT", "SĐT", "Phone", "Mobile"),
-    "ma_khach_hang": ("Mã khách hàng", "Mã khách", "Mã KH", "MaKhachHang", "MaKH"),
+    "ma_khach_hang": (
+        "Mã khách hàng", "Mã khách", "Mã KH", "MaKhachHang", "MaKH",
+        "Mã khách mua", "Mã khách lẻ/sỉ",
+    ),
     "ten_khach_hang": (
         "Tên khách hàng", "Tên khách", "TenKhachHang", "TenKhach",
         "Khách hàng", "Khách hàng (tên)", "Tên KH", "Khách", "Bên mua", "Đối tác",
@@ -30,7 +33,7 @@ _HEADER_GROUPS = {
     "ma_san_pham": ("Mã sản phẩm", "MaSanPham", "Mã hàng hóa", "MaHangHoa", "Mã SKU", "SKU", "Mã vạch"),
     "trang_thai_don_hang": (
         "Trạng thái đơn hàng", "Trạng thái đơn", "Trạng thái giao", "TT đơn",
-        "Trạng thái", "Tình trạng", "Xử lý", "Status",
+        "Trạng thái", "Tình trạng", "Tình trạng đơn", "Xử lý", "Status",
     ),
     "phuong_thuc_thanh_toan": ("Phương thức thanh toán", "Phương thức TT", "Hình thức thanh toán", "Thanh toán bằng", "PhuongThucTT", "PTTT", "PaymentMethod"),
     "kenh_ban": ("Kênh bán", "Kênh đặt", "Bán qua", "BanQua", "KenhBanHang", "SalesChannel"),

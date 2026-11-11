@@ -30,18 +30,30 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(metric, dict):
         raise ToolPlanError("rank requires a metric object")
 
+    code_col = args.get("code_col")
+    if entity_type == "customer" and "Định danh khách" in df:
+        code_col = "Định danh khách"
+    if entity_type == "customer" and not code_col:
+        code_col = df.attrs.get("column_aliases", {}).get("ma_khach_hang")
+    if code_col:
+        code_col = _require_column(df, code_col)
     if entity_type == "customer" and {"Là khách lẻ", "Định danh khách"}.issubset(df.columns):
         df = df.loc[df["Là khách lẻ"].eq(0)]
     if entity_type == "item" and "Là mặt hàng" in df:
         df = df.loc[df["Là mặt hàng"].eq(1)]
-    df = df[df[entity_col].notna() & (df[entity_col].astype(str).str.strip() != "")]
+    if entity_type == "customer" and code_col:
+        codes = df[code_col].astype("string").str.strip()
+        missing = codes.isna() | codes.str.casefold().isin({"", "nan", "none", "null", "-"}).fillna(False)
+        evidence["excluded_uncoded_customer_rows"] = int(missing.sum())
+        df = df.loc[~missing]
+    else:
+        df = df[df[entity_col].notna() & (df[entity_col].astype(str).str.strip() != "")]
     if not df.empty:
         ent_folded = _fold_series(df[entity_col])
         if entity_type == "customer":
             df = df[~ent_folded.isin(_WALKIN_CUSTOMER_FOLDED)]
         elif entity_type == "item":
             df = df[~ent_folded.isin(_SERVICE_FEE_FOLDED)]
-
     invalid = _invalid_money_in_selection(store, df, args["tables"], metric, args.get("join"))
     if invalid:
         return {"tool": "rank", "value": None, "evidence": {**evidence, **invalid},
@@ -52,9 +64,6 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
         cols = args.get("table_columns") or ["entity", "metric"]
         return {"tool": "rank", "value": [] if out_fmt == "list" else {"columns": cols, "rows": []}, "evidence": evidence}
 
-    code_col = args.get("code_col")
-    if entity_type == "customer" and "Định danh khách" in df:
-        code_col = "Định danh khách"
     rows = []
     sub_df = df.copy()
     name_entity = entity_type in {"customer", "item", "staff"} or _is_name_label_column(entity_col)
@@ -62,7 +71,6 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
         _identity_series(sub_df[entity_col]) if name_entity else _fold_series(sub_df[entity_col])
     )
     if code_col:
-        code_col = _require_column(sub_df, code_col)
         codes = sub_df[code_col].astype("string").str.strip()
         codes = codes.mask(codes.str.casefold().isin({"", "nan", "none", "null", "-"}))
         candidate_codes = {
@@ -89,9 +97,11 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
         for code, name in zip(resolved_codes, sub_df["__dm_entity_key__"])
     ]
     for _, part in sub_df.groupby("__dm_rank_key__", sort=False):
-        ent_val = _pick_canonical_label(part[entity_col])
-        val = _aggregate(part, metric)
         group_codes = resolved_codes.loc[part.index].dropna()
+        ent_val = _pick_canonical_label(part[entity_col])
+        if ent_val is None and entity_type == "customer" and not group_codes.empty:
+            ent_val = str(group_codes.iloc[0])
+        val = _aggregate(part, metric)
         tie_code = str(group_codes.iloc[0]) if not group_codes.empty else unicodedata.normalize("NFC", str(ent_val)).casefold()
         rows.append({"entity": _plain(ent_val), "code": tie_code, "value": val})
 
