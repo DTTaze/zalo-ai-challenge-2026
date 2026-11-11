@@ -73,7 +73,9 @@ def lot_inventory_as_of(
         unique_dates = dates.loc[~dates["MaHoaDon"].duplicated(keep=False)].set_index("MaHoaDon")["Ngày chuẩn"]
         returned_on = returns["Khóa đơn"].map(unique_dates).astype("string")
     else:
-        returned_on = pd.Series("2026-05-10" if cutoff >= "2026-05-10" else pd.NA, index=returns.index, dtype="string")
+        # The lot movement records contain a returned quantity but no return
+        # event date. Do not assign that movement to an invented calendar day.
+        returned_on = pd.Series(pd.NA, index=returns.index, dtype="string")
     returned_by_lot = movement_total(returns.loc[returned_on.le(cutoff)], returned)
     unknown_returns = returns.loc[returned_on.isna() & returns["Ngày đặt đơn"].astype("string").le(cutoff), lot_code]
     balance = lots["Số lượng nhập quy đổi"] - lots[lot_code].map(sold_by_lot).fillna(0)

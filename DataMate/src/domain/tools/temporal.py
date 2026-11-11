@@ -28,9 +28,16 @@ def lot_inventory_as_of_tool(store: BusinessStore, args: dict[str, Any]) -> dict
     if args.get("expiry_days") is not None:
         end = cutoff + timedelta(days=int(args["expiry_days"]))
         lots = lots.loc[lots["Hạn dùng chuẩn"].astype("string").between(cutoff.isoformat(), end.isoformat())]
-    if lots["Số lượng tồn quy đổi"].isna().any():
+    unknown_lots = lots.loc[lots["Số lượng tồn quy đổi"].isna()]
+    if not unknown_lots.empty:
+        lot_col = "MaLo" if pos else "Mã lô"
         return {"tool": "lot_inventory_as_of", "value": None, "suggested_type": "unanswerable",
-                "evidence": {"reason": "Thiếu ngày trả hàng để xác định tồn tại mốc hỏi"}}
+                "evidence": {
+                    "unanswerable_reason": "missing_return_date",
+                    "reason": "Thiếu ngày trả hàng để xác định tồn tại mốc hỏi",
+                    "affected_lots": len(unknown_lots),
+                    "sample_lot_codes": unknown_lots[lot_col].astype(str).head(5).tolist(),
+                }}
     lots = lots.loc[lots["Số lượng tồn quy đổi"].gt(0)]
     return {"tool": "lot_inventory_as_of", "value": plain({
         "lots": len(lots), "quantity": lots["Số lượng tồn quy đổi"].sum(),

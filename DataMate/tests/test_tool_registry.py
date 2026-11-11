@@ -75,6 +75,27 @@ def test_extracted_as_of_tools_keep_numeric_results_and_filters():
     }})
     assert filtered["value"]["lots"] == 0
 
+    returned_moves = moves.assign(**{"Số lượng trả": [1]})
+    returned_store = _TableStore({"LoHang_ChiTiet": lots, "DonHang_Lo": returned_moves})
+    unknown = execute_tool(returned_store, {"tool": "lot_inventory_as_of", "args": {
+        "as_of_date": "2026-02-02",
+    }})
+    assert unknown["suggested_type"] == "unanswerable"
+    assert unknown["evidence"]["unanswerable_reason"] == "missing_return_date"
+    assert unknown["evidence"]["sample_lot_codes"] == ["L1"]
+    later = execute_tool(returned_store, {"tool": "lot_inventory_as_of", "args": {
+        "as_of_date": "2026-06-01",
+    }})
+    assert later["evidence"]["unanswerable_reason"] == "missing_return_date"
+    unrelated_sku = execute_tool(returned_store, {"tool": "lot_inventory_as_of", "args": {
+        "as_of_date": "2026-06-01", "sku": "other",
+    }})
+    assert unrelated_sku["value"]["lots"] == 0
+    before_order = execute_tool(returned_store, {"tool": "lot_inventory_as_of", "args": {
+        "as_of_date": "2026-01-31",
+    }})
+    assert before_order["value"]["quantity"] == 10
+
     contracts = pd.DataFrame({
         "Ngày mua chuẩn": ["2026-01-01"], "Được tính công nợ": [1],
         "Khóa đơn": ["42"], "Khách": ["Khách A"], "Nợ lúc mua": [300],
