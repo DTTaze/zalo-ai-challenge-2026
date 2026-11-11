@@ -5,7 +5,7 @@ import pytest
 import json
 
 from scripts.benchmark.score_train_run import score_run, summarize_runtime
-from scripts.benchmark.run_train_benchmark import require_model_endpoint
+from scripts.benchmark.run_train_benchmark import require_model_endpoint, select_pilot_questions
 from src.domain.benchmark_cohorts import cohort_for_shop, select_pilot, shop_families
 
 
@@ -31,6 +31,21 @@ def test_frozen_pilot_covers_every_shop_and_answer_type_deterministically() -> N
     assert selected == select_pilot(list(reversed(questions)), references)
     assert cohort_for_shop("biz_123") == "heldout_family"
     assert cohort_for_shop("biz_114") == "heldout_shop"
+
+
+def test_small_validation_selection_spreads_across_heldout_shops() -> None:
+    cohorts = {"biz_101": "development", "biz_106": "heldout_family",
+               "biz_114": "heldout_shop", "biz_123": "heldout_family"}
+    questions = [
+        {"id": f"{shop}_{index}", "business_id": shop}
+        for shop in cohorts for index in range(2)
+    ]
+    selected = select_pilot_questions(questions, cohorts, "heldout", 3)
+    assert [question["id"] for question in selected] == [
+        "biz_106_0", "biz_114_0", "biz_123_0",
+    ]
+    assert len(select_pilot_questions(questions, cohorts, "heldout_shop", None)) == 2
+    assert len(select_pilot_questions(questions, cohorts, "all", None)) == 8
 
 
 def test_score_run_groups_results_and_rejects_extra_predictions() -> None:

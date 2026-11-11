@@ -18,20 +18,22 @@ _EXEMPLAR_BANK: list[dict[str, Any]] = [
         "keywords": ["bán chạy nhất", "bán nhiều nhất", "top hàng bán chạy", "món bán chạy", "sp bán chạy"],
         "exemplar": {
             "mode": "tool",
-            "tool": "rank",
+            "tool": "revenue_clean",
             "args": {
                 "tables": ["<tên_bảng_bán_hàng>"],
-                "prep": {"ffill_group_by": "<cột_mã_đơn>", "ffill": ["<cột_ngày>", "<cột_trạng_thái>"], "dedupe_exact": True},
-                "filters": [{"column": "<cột_trạng_thái>", "op": "neq", "value": "Đã hủy"}],
+                "order_id_col": "<cột_mã_đơn>",
+                "date_col": "<cột_ngày>",
+                "status_col": "<cột_trạng_thái>",
                 "period": {"column": "<cột_ngày>", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
+                "mode": "rank",
                 "entity_col": "<cột_tên_hàng>",
                 "entity_type": "item",
-                "metric": {"op": "sum", "column": "Quy ra ĐV lẻ", "number_kind": "qty"},
+                "metric": {"op": "sum", "column": "<cột_số_lượng_đơn_vị_cơ_bản>", "number_kind": "qty"},
                 "k": 1,
                 "sort": "desc"
             }
         },
-        "note": "Rulebook §3: Bán chạy nhất BẮT BUỘC xếp theo SỐ LƯỢNG (cột Quy ra ĐV lẻ / so_luong), KHÔNG xếp theo Doanh thu / Thành tiền."
+        "note": "Rulebook §3: xếp theo lượng đã quy về đơn vị cơ bản trên đơn hợp lệ. Nếu chỉ có lượng thô, dùng metric.unit_conversion từ bảng quy đổi hoặc README; tool loại cả đơn huỷ và trả."
     },
     {
         "id": "revenue_period",

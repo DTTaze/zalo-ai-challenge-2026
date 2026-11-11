@@ -6,6 +6,8 @@ Ngày khảo sát 10/11/2026. Trạng thái: đang triển khai kế hoạch h�
 
 ## Trạng thái triển khai
 
+P0 runner đã có tùy chọn `--cohort heldout --limit N` để chạy validation nhỏ từ pilot đã khóa, trải câu qua các shop giữ riêng và lưu danh sách chọn trong từng run. Pilot hiện có 36 câu heldout trên 9 shop (24 heldout_family, 12 heldout_shop); chọn 12 câu phủ đủ 9 shop. Chưa chạy SLM vì endpoint offline chưa được bật; lượt benchmark đầu nên dùng 12 câu để phân loại lỗi model lập kế hoạch, tool, dữ liệu và định dạng, rồi mở lên 36/120 câu. Few-shot bán chạy nhất đã cập nhật sang `revenue_clean(mode="rank")` với lượng cơ bản thay cho ví dụ `rank` lọc một nhãn huỷ cố định.
+
 P3 đã cho `revenue_clean(mode="rank")` quy đổi lượng bán theo bảng tra cứu có khóa sản phẩm + đơn vị qua `metric.unit_conversion`. Dòng có hệ số rõ được nhân đúng một lần; dòng dùng đơn vị cơ bản đã xác minh của sản phẩm dùng hệ số 1; sản phẩm vắng trong bảng chỉ được dùng hệ số 1 khi README nói rõ bảng chỉ liệt kê mặt hàng có đơn vị lớn. Thiếu hoặc mâu thuẫn quy tắc trả `unanswerable` với địa chỉ dòng nguồn. Hai ca hồi quy cho nhánh hợp lệ, thiếu README, đơn vị không có rule và hệ số mơ hồ đã qua. Smoke trên `biz_102` tháng 01/2025 xử lý 6.367 dòng hợp lệ: 366 dòng khớp rule, 5.960 dòng đơn vị cơ bản đã biết, 41 dòng dựa vào mô tả README. Đây chưa phải đối chiếu đáp án train.
 
 P3 tiếp tục nhận diện `Quy ra ĐV lẻ` và `Quy ra đơn vị lẻ` là cột lượng đã quy đổi, theo README train `biz_101` và `biz_114`. `convert_units` cùng `revenue_clean` từ chối nhân hệ số thêm cho các cột này; ca hồi quy đã qua.
