@@ -11,12 +11,15 @@ from src.data.data_store import BusinessStore
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
     _WALKIN_CUSTOMER_FOLDED, _SERVICE_FEE_FOLDED, _aggregate, _base_query,
-    _fold_series, _invalid_money_in_selection, _pick_canonical_label, _require_column,
+    _fold_series, _invalid_money_in_selection, _pick_canonical_label, _require_column, _unsupported_metric,
 )
 from src.domain.tools.serialization import plain as _plain
 
 
 def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
+    reason = _unsupported_metric(store, args)
+    if reason:
+        return {"tool": "rank", "value": None, "evidence": {"reason": reason}, "suggested_type": "unanswerable"}
     df, evidence = _base_query(store, args)
     if evidence.get("outside_data_range"):
         return {"tool": "rank", "value": None, "evidence": evidence, "suggested_type": "unanswerable"}

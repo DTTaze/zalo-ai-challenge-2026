@@ -33,6 +33,8 @@ Period debt added sums each order's positive balance after payments made on its 
 
 Failed money parses retain source file, sheet, and row in the manifest. `aggregate`, `compare`, `ratio`, `balance`, `rank`, `revenue_clean`, and `debt_flow` check those addresses against the rows contributing to a money result and return `unanswerable` when an invalid value remains. Filters and cutoff dates can remove an invalid row from the calculation. Ranking checks all eligible groups before choosing the top K. For a joined money column, the query tools resolve the invalid lookup row to its join key and check whether that key contributes to the selected result.
 
+Columns marked as a single-date snapshot in the manifest are checked against each query's as-of date. This applies to aggregate variants, comparisons, signed balances, and ranking as well as a single aggregate call.
+
 The cache stamp includes the selected normalization mode's version, the schema version, and content digests for source files, rulebook, and calendar. A cache hit requires a matching stamp and the expected bundle files. `BusinessStore` materializes the bundle into DuckDB using a temporary file and atomic replacement, then exposes a catalog of physical columns, aliases, profiles, and candidate relationships. A candidate relationship is evidence for review; query joins still require a unique lookup key.
 
 When querying a source fragment, negative quantity return rows can affect sibling fragments only when `combined_tables.source_tables` links them in the manifest. This prevents an unrelated table with the same column names and order IDs from changing revenue. Bundles predating source group manifests retain a compatibility lookup.

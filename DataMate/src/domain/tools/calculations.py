@@ -22,9 +22,6 @@ from src.domain.tools.serialization import plain as _plain
 
 def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
     tool = 'aggregate'
-    reason = _unsupported_metric(store, args)
-    if reason:
-        return {"tool": tool, "value": None, "suggested_type": "unanswerable", "evidence": {"reason": reason}}
     metric = args.get("metric")
     if not isinstance(metric, dict):
         raise ToolPlanError("aggregate.metric must be an object")
@@ -38,11 +35,15 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             merged.pop("variants", None)
             if "filters" in var:
                 merged["filters"] = (args.get("filters") or []) + (var.get("filters") or [])
+            var_metric = var.get("metric") or metric
+            reason = _unsupported_metric(store, {**merged, "metric": var_metric})
+            if reason:
+                return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": {"reason": reason}}],
+                        "suggested_type": "unanswerable"}
             v_df, v_ev = _base_query(store, merged)
             if v_ev.get("outside_data_range"):
                 return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": v_ev}],
                         "suggested_type": "unanswerable"}
-            var_metric = var.get("metric") or metric
             invalid = _invalid_money_in_selection(store, v_df, merged["tables"], var_metric, merged.get("join"))
             if invalid:
                 return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": {**v_ev, **invalid}}],
@@ -50,6 +51,9 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             parts.append({"value": _aggregate(v_df, var_metric), "evidence": v_ev})
         return {"tool": tool, "value": [p["value"] for p in parts], "parts": parts}
 
+    reason = _unsupported_metric(store, args)
+    if reason:
+        return {"tool": tool, "value": None, "suggested_type": "unanswerable", "evidence": {"reason": reason}}
     df, evidence = _base_query(store, args)
     if evidence.get("outside_data_range"):
         return {"tool": tool, "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
@@ -157,6 +161,10 @@ def balance_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
         metric = term_args.get("metric")
         if not isinstance(metric, dict):
             raise ToolPlanError("Each balance term needs query.metric")
+        reason = _unsupported_metric(store, term_args)
+        if reason:
+            return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": {"reason": reason}}],
+                    "suggested_type": "unanswerable"}
         df, evidence = _base_query(store, term_args)
         if evidence.get("outside_data_range"):
             raise ToolPlanError("Balance term lies wholly outside its data range")
@@ -194,6 +202,10 @@ def _comparison_tool(store: BusinessStore, args: dict[str, Any], tool: str) -> d
         merged.pop("variants", None)
         if "filters" in variant:
             merged["filters"] = (args.get("filters") or []) + (variant.get("filters") or [])
+        reason = _unsupported_metric(store, {**merged, "metric": metric})
+        if reason:
+            return {"tool": tool, "value": None, "parts": results + [{"value": None, "evidence": {"reason": reason}}],
+                    "suggested_type": "unanswerable"}
         df, evidence = _base_query(store, merged)
         if evidence.get("outside_data_range"):
             return {"tool": tool, "value": None, "parts": results + [{"value": None, "evidence": evidence}],

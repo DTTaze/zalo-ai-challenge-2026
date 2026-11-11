@@ -6,6 +6,8 @@ Ngày khảo sát 10/11/2026. Trạng thái: đang triển khai kế hoạch h�
 
 ## Trạng thái triển khai
 
+P3 đã áp dụng cảnh báo cột snapshot trong manifest theo từng phép truy vấn của `aggregate.variants`, `compare`, `ratio`, `balance` và `rank`. Trước đây chỉ `aggregate` đơn lẻ kiểm tra ngày snapshot, nên một biến thể hoặc xếp hạng có thể dùng số dư của ngày khác. Ca hồi quy tạo cột nợ chỉ có tại 24/06/2026 và xác nhận mọi đường trả `unanswerable` khi hỏi 25/06, đồng thời giữ phần kết quả hợp lệ của biến thể trước trong bằng chứng.
+
 P3 đã nối kiểm tra `invalid_money_rows` sau filter vào `compare`, `ratio`, `balance` và `rank`. Trước đó các tool này gọi `_aggregate()` trực tiếp, có thể bỏ ô tiền parse lỗi khỏi kết quả; nay dòng lỗi còn tham gia phép tính trả `unanswerable` kèm địa chỉ nguồn. Với `rank`, kiểm tra thực hiện trên toàn bộ nhóm đủ điều kiện trước khi lấy top K, vì một ô tiền lỗi ở nhóm chưa vào top vẫn có thể đổi thứ hạng. Ca hồi quy xác nhận đường lỗi và đường filter loại lỗi.
 
 P3 đã thêm đường `phone_debt_as_of` nhận mapping bảng/cột nguồn cho sổ hợp đồng, khoản trả và tùy chọn lịch góp, không chọn theo mã shop. Hợp đồng cùng mã được kiểm tra ngày mua và nợ ban đầu duy nhất; khoản trả sau ngày mua được tính đến mốc hỏi, các khoản thiếu mã/ngày/tiền hoặc trả vượt nợ báo `unanswerable`. Dữ liệu `dev_014` đi qua normalizer chung cho kết quả cộng hai sổ khớp bộ xuất public cũ tại 03/03/2026 (652.945.167 đồng, 106 đơn, 14 kỳ quá hạn, 31.700.000 đồng quá hạn) và 30/09/2026 (831.793.918 đồng, 143 đơn, 43 kỳ, 83.600.000 đồng). Đường public cũ vẫn hoạt động khi không có mapping; phép đối chiếu này chưa chứng minh các schema sổ nợ khác.
