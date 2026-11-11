@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 
 from src.data.data_store import BusinessStore
+from src.data.toppings import ToppingDataError, split_toppings
 from src.domain.tools.base_quantity import base_quantities
 from src.domain.tools.errors import ToolDataError, ToolPlanError
 from src.domain.tools.query_engine import (
@@ -62,6 +63,30 @@ def rank_frame(
             df = df[~ent_folded.isin(_WALKIN_CUSTOMER_FOLDED)]
         elif entity_type == "item":
             df = df[~ent_folded.isin(_SERVICE_FEE_FOLDED)]
+    topping_spec = args.get("topping_split")
+    if topping_spec is not None:
+        if entity_type != "item" or not isinstance(topping_spec, dict):
+            raise ToolPlanError("topping_split requires item ranking and a column mapping")
+        if not all(isinstance(topping_spec.get(key), str) and topping_spec[key]
+                   for key in ("product_column", "quantity_column", "amount_column")):
+            raise ToolPlanError("topping_split requires product_column, quantity_column, amount_column")
+        product_col = _require_column(df, topping_spec["product_column"])
+        if product_col != entity_col:
+            raise ToolPlanError("topping_split product_column must match the ranked item column")
+        quantity_col = _require_column(df, topping_spec["quantity_column"])
+        amount_col = _require_column(df, topping_spec["amount_column"])
+        try:
+            df = split_toppings(df, product_col, quantity_col, amount_col)
+        except ToppingDataError as error:
+            row = error.row
+            raise ToolDataError(error.reason, {"topping_source": {
+                "file": _plain(row.get("__source_file__")), "sheet": _plain(row.get("__sheet__")),
+                "row": _plain(row.get("__source_row__")),
+                "product": _plain(row.get(product_col)), "amount": _plain(row.get(amount_col)),
+            }}) from error
+        evidence.update(df.attrs["topping_expansion"])
+        if code_col:
+            df.loc[df["Loại mục"].eq("Topping"), code_col] = pd.NA
     conversion = metric.get("unit_conversion")
     if conversion is not None:
         if entity_type != "item" or metric.get("op") != "sum" or metric.get("number_kind") != "qty":

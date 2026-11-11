@@ -453,7 +453,7 @@ Guide example (placeholders are illustrative):
 
 ## `rank`
 
-Xếp hạng metric trên các dòng đã chọn và gom biến thể tên theo entity_type; câu hỏi doanh thu theo rulebook dùng revenue_clean mode=rank để loại cả đơn huỷ/trả.
+Xếp hạng metric trên các dòng đã chọn và gom biến thể tên theo entity_type; topping_split tách món và topping ghi chung ô khi README xác nhận; câu hỏi doanh thu theo rulebook dùng revenue_clean mode=rank để loại cả đơn huỷ/trả.
 
 Parameters:
 
@@ -502,6 +502,9 @@ Parameters:
         "object",
         "string"
       ]
+    },
+    "topping_split": {
+      "type": "object"
     },
     "output_format": {
       "type": "string"
@@ -768,7 +771,7 @@ Guide example (placeholders are illustrative):
 
 ## `revenue_clean`
 
-Doanh thu, đơn hợp lệ, xếp hạng tiền hoặc số lượng cơ bản trên đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; metric.unit_conversion dùng bảng quy đổi hoặc source=readme khi số lượng nguồn chưa ở đơn vị cơ bản; trả unanswerable nếu trạng thái hoặc hệ số cần dùng chưa rõ.
+Doanh thu, đơn hợp lệ, xếp hạng tiền hoặc số lượng cơ bản trên đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; rank có thể dùng topping_split cho món ghép và metric.unit_conversion cho số lượng thô; trả unanswerable nếu trạng thái hoặc hệ số cần dùng chưa rõ.
 
 Parameters:
 
@@ -837,6 +840,9 @@ Parameters:
       "type": "string"
     },
     "metric": {
+      "type": "object"
+    },
+    "topping_split": {
       "type": "object"
     },
     "k": {

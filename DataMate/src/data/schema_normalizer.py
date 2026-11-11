@@ -15,6 +15,7 @@ from src.data.order_status import order_status
 from src.data.payment_method import payment_method
 from src.data.sales_channel import is_marketplace_channel
 from src.data.schema_columns import project_columns, prune_empty_columns
+from src.data.toppings import split_toppings as split_composite_toppings
 
 SCHEMA_VERSION = 7
 NORMALIZER_VERSION = 16
@@ -245,25 +246,7 @@ def quantities(frame: pd.DataFrame, item: str, qty: str, unit: str, rules: dict,
 
 
 def split_toppings(frame: pd.DataFrame, product: str, qty: str, amount: str) -> pd.DataFrame:
-    output = []
-    for row in frame.to_dict("records"):
-        main, *parts = str(row[product]).split(" + ")
-        row.update({"Tên món gốc": re.sub(r"\s*\([ML]\)$", "", main, flags=re.I), "Loại mục": "Món chính", "Là dòng đầu mục": 1})
-        size = re.search(r"\(([ML])\)$", main, re.I)
-        row["Size"] = size[1].upper() if size else None
-        toppings = []
-        for part in parts:
-            match = re.fullmatch(r"(?:(\d+)\s+)?(.+?)\s*\(([\d.,]+\s*(?:đ|₫|k|tr)?)\)", part.strip())
-            if not match:
-                raise ValueError(f"Unrecognized topping: {part}")
-            cost = to_money(match[3])
-            toppings.append({**row, product: match[2], qty: int(match[1] or 1), amount: cost,
-                "Đơn vị tính": "phần", "Size": None, "Tên món gốc": match[2], "Loại mục": "Topping", "Là dòng đầu mục": 0})
-        if toppings:
-            row[product] = main
-            row[amount] = to_money(row[amount]) - sum(t[amount] for t in toppings)
-        output.extend([row, *toppings])
-    return pd.DataFrame(output)
+    return split_composite_toppings(frame, product, qty, amount)
 
 
 def order_table(sales: pd.DataFrame) -> pd.DataFrame:
