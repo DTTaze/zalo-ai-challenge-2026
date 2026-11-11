@@ -15,7 +15,7 @@ from src.domain.tools.ranking import rank_frame
 from src.domain.tools.query_engine import (
     _CANCEL_PATTERNS, _RETURN_PATTERNS, _STATUS_COL_CANDIDATES,
     _apply_filters, _apply_period, _apply_shift, _invalid_money_in_selection, _load_tables, _numeric,
-    _require_column, _strip_subtotal_rows,
+    _require_column, _strip_subtotal_rows, _unsupported_metric,
 )
 from src.domain.tools.serialization import plain as _plain
 
@@ -180,9 +180,18 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
             return valid_orders, ev
 
         if slice_mode == "rank":
+            rank_metric = slice_args.get("metric") or args.get("metric")
+            if rank_metric is None:
+                rank_metric = {"op": "sum", "column": amount_col, "number_kind": "money"}
+            if not isinstance(rank_metric, dict):
+                raise ToolPlanError("revenue_clean rank metric must be an object")
+            reason = _unsupported_metric(store, {**slice_args, "metric": rank_metric})
+            if reason:
+                ev.update({"unanswerable_reason": "unsupported_metric", "reason": reason})
+                return None, ev
             ranked = rank_frame(store, valid, ev, {
                 **slice_args,
-                "metric": {"op": "sum", "column": amount_col, "number_kind": "money"},
+                "metric": rank_metric,
             })
             if ranked.get("suggested_type") == "unanswerable":
                 return None, ranked["evidence"]

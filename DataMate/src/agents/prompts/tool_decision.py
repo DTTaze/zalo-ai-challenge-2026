@@ -23,7 +23,7 @@ def build_tool_guide() -> str:
     lines.extend((
         "",
         "Quy tắc bắt buộc:",
-        "1. BÁN CHẠY NHẤT / BÁN NHIỀU NHẤT (Rulebook §3): Xếp theo SỐ LƯỢNG (cột 'Quy ra ĐV lẻ', 'so_luong', 'Số lượng sản phẩm'), TUYỆT ĐỐI KHÔNG xếp theo Doanh thu / Thành tiền trừ khi hỏi rõ 'doanh thu cao nhất'.",
+        "1. BÁN CHẠY NHẤT / BÁN NHIỀU NHẤT (Rulebook §3): dùng revenue_clean mode=rank với metric sum số lượng ĐÃ QUY VỀ ĐƠN VỊ CƠ BẢN (number_kind=qty), loại cả đơn huỷ/trả. Không dùng doanh thu trừ khi hỏi rõ 'doanh thu cao nhất'.",
         "2. BẢNG CÔNG NỢ / TOP KHÁCH NỢ: Cột 1 LUÔN LẤY TÊN KHÁCH HÀNG (từ cột Tên/Đối tác/Bên mua), chỉ dùng mã khách nếu hoàn toàn không có cột tên.",
         "3. GIÁ NHẬP BÌNH QUÂN: dùng weighted_avg với [đơn giá, số lượng nhập] sau khi loại phiếu huỷ; không lấy trung bình cộng các đơn giá.",
         "4. Chỉ dùng tên bảng/cột có trong danh mục. Không bịa đặt.",

@@ -120,15 +120,15 @@ _SPECS = (
            "installment_count_col": "string", "installment_amount_col": "string", "due_day_col": "string"},
           ("as_of_date",), phone_debt_as_of_tool,
           example='{"as_of_date":"YYYY-MM-DD","contracts_table":"...","order_id_col":"...","purchase_date_col":"...","initial_debt_col":"...","payment_date_col":"...","payment_amount_col":"...","installment_count_col":"...","installment_amount_col":"...","due_day_col":"..."}'),
-    _spec("revenue_clean", "Doanh thu, đơn hợp lệ, xếp hạng doanh thu, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; trả unanswerable nếu nhãn trạng thái chưa rõ ảnh hưởng tập đơn hỏi.",
+    _spec("revenue_clean", "Doanh thu, đơn hợp lệ, xếp hạng tiền hoặc số lượng trên đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; trả unanswerable nếu nhãn trạng thái chưa rõ ảnh hưởng tập đơn hỏi.",
           {"tables": "array", "order_id_col": "string", "date_col": "string", "amount_col": "string",
            "status_col": "string", "return_table": "string", "return_order_id_col": "string",
            "filters": "array", "period": "object",
            "shift": ("object", "string"), "threshold": "number", "variants": "array", "mode": "string",
            "prep": "object", "output_format": "string", "customer_col": "string",
-           "entity_col": "string", "code_col": "string", "entity_type": "string",
+           "entity_col": "string", "code_col": "string", "entity_type": "string", "metric": "object",
            "k": "integer", "sort": "string", "table_columns": "array"},
-          ("tables",), revenue_clean_tool, example='{"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","return_order_id_col":"...","filters":[...],"period":{...},"mode":"revenue|rank|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list","entity_col":"...","entity_type":"customer|item|staff"}'),
+          ("tables",), revenue_clean_tool, example='{"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","return_order_id_col":"...","filters":[...],"period":{...},"mode":"revenue|rank|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list","entity_col":"...","entity_type":"customer|item|staff","metric":{"op":"sum","column":"Số lượng lẻ","number_kind":"qty"}}'),
 )
 
 

@@ -765,7 +765,7 @@ Guide example (placeholders are illustrative):
 
 ## `revenue_clean`
 
-Doanh thu, đơn hợp lệ, xếp hạng doanh thu, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; trả unanswerable nếu nhãn trạng thái chưa rõ ảnh hưởng tập đơn hỏi.
+Doanh thu, đơn hợp lệ, xếp hạng tiền hoặc số lượng trên đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; trả unanswerable nếu nhãn trạng thái chưa rõ ảnh hưởng tập đơn hỏi.
 
 Parameters:
 
@@ -833,6 +833,9 @@ Parameters:
     "entity_type": {
       "type": "string"
     },
+    "metric": {
+      "type": "object"
+    },
     "k": {
       "type": "integer"
     },
@@ -853,5 +856,5 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","return_order_id_col":"...","filters":[...],"period":{...},"mode":"revenue|rank|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list","entity_col":"...","entity_type":"customer|item|staff"}
+{"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","return_order_id_col":"...","filters":[...],"period":{...},"mode":"revenue|rank|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list","entity_col":"...","entity_type":"customer|item|staff","metric":{"op":"sum","column":"Số lượng lẻ","number_kind":"qty"}}
 ```

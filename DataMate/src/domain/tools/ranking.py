@@ -11,7 +11,7 @@ from src.data.data_store import BusinessStore
 from src.domain.tools.errors import ToolDataError, ToolPlanError
 from src.domain.tools.query_engine import (
     _WALKIN_CUSTOMER_FOLDED, _SERVICE_FEE_FOLDED, _aggregate, _base_query,
-    _fold_series, _identity_series, _invalid_money_in_selection, _is_name_label_column,
+    _fold_series, _identity_series, _invalid_money_in_selection, _is_name_label_column, _numeric,
     _pick_canonical_label, _require_column, _unsupported_metric,
 )
 from src.domain.tools.serialization import plain as _plain
@@ -65,6 +65,18 @@ def rank_frame(
     if invalid:
         return {"tool": "rank", "value": None, "evidence": {**evidence, **invalid},
                 "suggested_type": "unanswerable"}
+    if metric.get("op") in {"sum", "avg", "min", "max"} and metric.get("number_kind") == "qty" and not df.empty:
+        quantity_col = _require_column(df, metric.get("column"))
+        missing = _numeric(df[quantity_col], "qty").isna()
+        if missing.any():
+            source_cols = [col for col in ("__source_file__", "__sheet__", "__source_row__", "__dm_row__") if col in df]
+            examples = df.loc[missing, [*source_cols, quantity_col]].head(5)
+            evidence.update({
+                "unanswerable_reason": "invalid_quantity_values",
+                "invalid_quantity_rows": int(missing.sum()),
+                "invalid_quantity_examples": [_plain(record) for record in examples.to_dict("records")],
+            })
+            return {"tool": "rank", "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
 
     if df.empty:
         out_fmt = args.get("output_format", "list")

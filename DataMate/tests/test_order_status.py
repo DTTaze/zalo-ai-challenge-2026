@@ -177,3 +177,43 @@ def test_revenue_rank_excludes_cancelled_returned_and_walkin_orders(tmp_path, ex
                     **args, "mode": "compare_diff", "metric_mode": "rank", "variants": [{}, {}],
                 },
             })
+
+
+def test_revenue_rank_uses_base_quantity_and_checks_selected_rows(tmp_path) -> None:
+    sales = pd.DataFrame({
+        "Mã đơn": ["A", "B", "C", "D", "E"],
+        "Mặt hàng": ["Sữa", "Bánh", "Kẹo", "Trà", "Phí phục vụ"],
+        "Trạng thái": ["Đã giao", "Đã giao", "Huỷ", "Trả hàng", "Đã giao"],
+        "Số lượng lẻ": [10, 2, "không rõ", 40, 100],
+        "Tiền hàng": [100, 500, 100, 100, 100],
+        "__source_file__": ["sales.csv"] * 5,
+        "__sheet__": ["csv"] * 5,
+        "__source_row__": [2, 3, 4, 5, 6],
+    })
+    path = tmp_path / "bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales}, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(path)})
+    args = {
+        "tables": ["sales"], "order_id_col": "Mã đơn", "status_col": "Trạng thái",
+        "entity_col": "Mặt hàng", "entity_type": "item", "mode": "rank",
+        "metric": {"op": "sum", "column": "Số lượng lẻ", "number_kind": "qty"},
+        "output_format": "table", "k": 10,
+    }
+    ranked = execute_tool(store, {"tool": "revenue_clean", "args": args})
+    assert ranked["value"]["rows"] == [["Sữa", 10], ["Bánh", 2]]
+    by_revenue = execute_tool(store, {"tool": "revenue_clean", "args": {
+        **args, "metric": None, "amount_col": "Tiền hàng",
+    }})
+    assert by_revenue["value"]["rows"] == [["Bánh", 500], ["Sữa", 100]]
+
+    sales.loc[1, "Số lượng lẻ"] = "không rõ"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales}, "combined_tables": {}}, stream)
+    unresolved = execute_tool(BusinessStore({"bundle_pkl": str(path)}), {
+        "tool": "revenue_clean", "args": args,
+    })
+    assert unresolved["suggested_type"] == "unanswerable"
+    assert unresolved["evidence"]["unanswerable_reason"] == "invalid_quantity_values"
+    assert unresolved["evidence"]["invalid_quantity_rows"] == 1
+    assert unresolved["evidence"]["invalid_quantity_examples"][0]["__source_row__"] == 3
