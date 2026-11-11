@@ -13,6 +13,7 @@ from src.data.dm_helpers import to_datetime
 from src.data.order_status import order_status
 from src.domain.period_tools import resolve_period
 from src.domain.tools.errors import ToolPlanError
+from src.domain.tools.phone_debt import mapped_phone_debt_as_of
 from src.domain.tools.query_engine import _numeric, _require_column
 from src.domain.tools.serialization import plain
 
@@ -174,6 +175,8 @@ def lot_inventory_as_of_tool(store: BusinessStore, args: dict[str, Any]) -> dict
 
 
 def phone_debt_as_of_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
+    if args.get("contracts_table") or args.get("payments_table"):
+        return mapped_phone_debt_as_of(store, args)
     balances, schedule = phone_debt_as_of(store.read_table, args["as_of_date"])
     if args.get("order_id") is not None:
         key = str(args["order_id"])

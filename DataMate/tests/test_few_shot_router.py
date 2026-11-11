@@ -23,6 +23,9 @@ def test_few_shot_router_retrieval():
     assert matches_cancel[0]["id"] == "cancel_rate"
     assert matches_cancel[0]["exemplar"]["args"]["mode"] == "cancel_rate"
 
+    matches_installment = router.retrieve("hợp đồng trả góp còn nợ và kỳ góp quá hạn", top_k=1)
+    assert matches_installment[0]["id"] == "installment_debt_snapshot"
+
     # Test 4: Prompt rendering
     prompt = router.render_prompt_section("hôm nay có mấy đơn", top_k=1)
     assert "## VÍ DỤ THAM KHẢO TƯƠNG TỰ" in prompt

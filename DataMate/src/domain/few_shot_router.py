@@ -209,6 +209,29 @@ _EXEMPLAR_BANK: list[dict[str, Any]] = [
         "note": "Giá nhập bình quân = tổng (đơn giá × số lượng nhập) chia tổng số lượng nhập; bỏ phiếu huỷ theo rulebook."
     },
     {
+        "id": "installment_debt_snapshot",
+        "query": "Đến ngày hỏi, các hợp đồng trả góp còn nợ bao nhiêu và có mấy kỳ quá hạn?",
+        "keywords": ["kỳ góp quá hạn", "hợp đồng trả góp còn nợ", "sổ góp", "tiền góp quá hạn"],
+        "exemplar": {
+            "mode": "tool",
+            "tool": "phone_debt_as_of",
+            "args": {
+                "as_of_date": "YYYY-MM-DD",
+                "contracts_table": "<bảng_sổ_góp>",
+                "order_id_col": "<cột_mã_hợp_đồng>",
+                "purchase_date_col": "<cột_ngày_mua>",
+                "total_col": "<cột_giá>",
+                "down_payment_col": "<cột_trả_trước>",
+                "payment_date_col": "<cột_ngày_góp>",
+                "payment_amount_col": "<cột_đã_góp>",
+                "installment_count_col": "<cột_số_kỳ>",
+                "installment_amount_col": "<cột_góp_mỗi_kỳ>",
+                "due_day_col": "<cột_ngày_hạn_góp>"
+            }
+        },
+        "note": "Đường bundle chung nhận tên bảng/cột nguồn; khoản trả cùng ngày mua đã nằm trong nợ lúc mua. Chỉ trừ khoản trả sau ngày mua đến mốc hỏi."
+    },
+    {
         "id": "order_count_temporal",
         "query": "Cho tôi biết số đơn hôm qua / hôm nay cửa hàng có bao nhiêu đơn",
         "keywords": ["số đơn hôm qua", "số đơn hôm nay", "hôm nay có bao nhiêu đơn", "hôm qua bán được mấy đơn"],

@@ -693,7 +693,7 @@ Guide example (placeholders are illustrative):
 
 ## `phone_debt_as_of`
 
-Dư nợ điện thoại và các kỳ góp quá hạn tại ngày hỏi.
+Dư nợ điện thoại và các kỳ góp quá hạn tại ngày hỏi; bundle chung nhận mapping sổ hợp đồng/khoản trả. Dùng initial_debt_col hoặc total_col + down_payment_col; lịch góp cần số kỳ, tiền mỗi kỳ và ngày hạn góp.
 
 Parameters:
 
@@ -705,6 +705,48 @@ Parameters:
       "type": "string"
     },
     "order_id": {
+      "type": "string"
+    },
+    "contracts_table": {
+      "type": "string"
+    },
+    "payments_table": {
+      "type": "string"
+    },
+    "order_id_col": {
+      "type": "string"
+    },
+    "payment_order_id_col": {
+      "type": "string"
+    },
+    "purchase_date_col": {
+      "type": "string"
+    },
+    "initial_debt_col": {
+      "type": "string"
+    },
+    "total_col": {
+      "type": "string"
+    },
+    "down_payment_col": {
+      "type": "string"
+    },
+    "payment_date_col": {
+      "type": "string"
+    },
+    "payment_amount_col": {
+      "type": "string"
+    },
+    "ffill_order_id": {
+      "type": "boolean"
+    },
+    "installment_count_col": {
+      "type": "string"
+    },
+    "installment_amount_col": {
+      "type": "string"
+    },
+    "due_day_col": {
       "type": "string"
     }
   },
@@ -718,7 +760,7 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"as_of_date":"YYYY-MM-DD","order_id":"..."}
+{"as_of_date":"YYYY-MM-DD","contracts_table":"...","order_id_col":"...","purchase_date_col":"...","initial_debt_col":"...","payment_date_col":"...","payment_amount_col":"...","installment_count_col":"...","installment_amount_col":"...","due_day_col":"..."}
 ```
 
 ## `revenue_clean`
