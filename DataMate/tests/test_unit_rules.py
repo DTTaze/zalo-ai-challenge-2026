@@ -91,6 +91,7 @@ def test_readme_unit_conversion_rejects_mixed_base_units(tmp_path) -> None:
 
 @pytest.mark.parametrize("quantity_column", [
     "Số lượng quy đổi", "Số lượng lẻ", "SL lẻ", "SL (ĐV cơ bản)",
+    "Quy ra ĐV lẻ", "Quy ra đơn vị lẻ",
 ])
 def test_convert_units_refuses_already_converted_quantity(tmp_path, quantity_column) -> None:
     bundle = tmp_path / "bundle.pkl"
@@ -210,3 +211,12 @@ def test_rank_rejects_unverified_unit_and_ambiguous_table_factor(tmp_path) -> No
     })
     assert ambiguous["suggested_type"] == "unanswerable"
     assert ambiguous["evidence"]["unanswerable_reason"] == "missing_or_conflicting_unit_rule"
+
+    already_base = sales.rename(columns={"Số lượng": "Quy ra ĐV lẻ"})
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": already_base, "rules": rules}, "combined_tables": {}}, stream)
+    base_args = {**args, "metric": {**args["metric"], "column": "Quy ra ĐV lẻ"}}
+    with pytest.raises(ToolPlanError, match="already converted"):
+        execute_tool(BusinessStore({"bundle_pkl": str(bundle)}), {
+            "tool": "revenue_clean", "args": base_args,
+        })

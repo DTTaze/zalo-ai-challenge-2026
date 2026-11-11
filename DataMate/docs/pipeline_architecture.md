@@ -57,7 +57,7 @@ For shops that state product-specific unit equations in their README, the common
 
 Selected rows with an unparseable or missing quantity, or a missing or nonpositive factor, also produce `unanswerable` with source locations and raw values. Filters are applied before this check, so an unrelated bad row does not block a valid result.
 
-The conversion tool rejects a quantity column already expressed in base units, including source headers `Số lượng lẻ`, `SL lẻ`, and `SL (ĐV cơ bản)` documented by train and public shops.
+The conversion tool rejects a quantity column already expressed in base units, including source headers `Số lượng lẻ`, `SL lẻ`, `SL (ĐV cơ bản)`, and `Quy ra ĐV lẻ` documented by train and public shops. Ranked item conversion uses the same guard.
 
 The legacy `lot_inventory_as_of` tool reconstructs inventory from dated receipts and sales. When a lot has a returned quantity without a return date, it reports `missing_return_date` for an affected cutoff and identifies the lot in its evidence. It does not assign a date to that return.
 

@@ -24,6 +24,7 @@ def is_base_quantity_header(column: str) -> bool:
     token = re.sub(r"[^a-z0-9]", "", "".join(char for char in folded if unicodedata.category(char) != "Mn"))
     return any(part in token for part in ("quydoi", "coban", "basequantity", "baseqty")) or token in {
         "soluongle", "slle",
+        "quyradvle", "quyradonvile",
     }
 
 
