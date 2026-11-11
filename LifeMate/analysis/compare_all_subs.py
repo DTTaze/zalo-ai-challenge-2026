@@ -52,10 +52,11 @@ sub001_stat = analyze_file(LM / "submissions" / "sub_001_baseline_slm_score6.290
 sub002_stat = analyze_file(LM / "submissions" / "sub_002_react_slm_score8.33000.jsonl")
 sub003_stat = analyze_file(LM / "submissions" / "sub_003_react_guardrail_score7.71000.jsonl")
 sub004_stat = analyze_file(LM / "submissions" / "sub_004_react_sft_score17.74000.jsonl")
+sub005_stat = analyze_file(LM / "submissions" / "sub_005_react_sft_score29.04000.jsonl")
 
-print("=" * 110)
-print(f"{'Dạng lời giải / Chỉ số':<28} | {'Train':<10} | {'SUB-001 (6.29)':<15} | {'SUB-002 (8.33)':<15} | {'SUB-003 (7.71)':<15} | {'SUB-004 (17.74)':<15}")
-print("=" * 110)
+print("=" * 130)
+print(f"{'Dạng lời giải / Chỉ số':<28} | {'Train':<10} | {'SUB-001 (6.29)':<15} | {'SUB-002 (8.33)':<15} | {'SUB-003 (7.71)':<15} | {'SUB-004 (17.74)':<15} | {'SUB-005 (29.04)':<15}")
+print("=" * 130)
 keys = ["read_then_write", "write_first", "ask_missing_info", "read_only", "empty"]
 labels = {
     "read_then_write": "read -> write",
@@ -72,9 +73,10 @@ for k in keys:
     s2 = f"{sub002_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub002_stat['profiles'].get(k, (0,0))[0]})"
     s3 = f"{sub003_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub003_stat['profiles'].get(k, (0,0))[0]})"
     s4 = f"{sub004_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub004_stat['profiles'].get(k, (0,0))[0]})"
-    print(f"{lbl:<28} | {t:<10} | {s1:<15} | {s2:<15} | {s3:<15} | {s4:<15}")
+    s5 = f"{sub005_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub005_stat['profiles'].get(k, (0,0))[0]})"
+    print(f"{lbl:<28} | {t:<10} | {s1:<15} | {s2:<15} | {s3:<15} | {s4:<15} | {s5:<15}")
 
-print("-" * 110)
-print(f"{'Trung bình call / mẫu':<28} | {train_stat['avg_calls']:<10.2f} | {sub001_stat['avg_calls']:<15.2f} | {sub002_stat['avg_calls']:<15.2f} | {sub003_stat['avg_calls']:<15.2f} | {sub004_stat['avg_calls']:<15.2f}")
-print(f"{'Số mẫu kịch trần (>=6 calls)':<28} | {train_stat['len6_pct']:<9.1f}% | {sub001_stat['len6_pct']:<9.1f}% ({sub001_stat['len6']}) | {sub002_stat['len6_pct']:<9.1f}% ({sub002_stat['len6']}) | {sub003_stat['len6_pct']:<9.1f}% ({sub003_stat['len6']}) | {sub004_stat['len6_pct']:<9.1f}% ({sub004_stat['len6']})")
-print("=" * 110)
+print("-" * 130)
+print(f"{'Trung bình call / mẫu':<28} | {train_stat['avg_calls']:<10.2f} | {sub001_stat['avg_calls']:<15.2f} | {sub002_stat['avg_calls']:<15.2f} | {sub003_stat['avg_calls']:<15.2f} | {sub004_stat['avg_calls']:<15.2f} | {sub005_stat['avg_calls']:<15.2f}")
+print(f"{'Số mẫu kịch trần (>=6 calls)':<28} | {train_stat['len6_pct']:<9.1f}% | {sub001_stat['len6_pct']:<9.1f}% ({sub001_stat['len6']}) | {sub002_stat['len6_pct']:<9.1f}% ({sub002_stat['len6']}) | {sub003_stat['len6_pct']:<9.1f}% ({sub003_stat['len6']}) | {sub004_stat['len6_pct']:<9.1f}% ({sub004_stat['len6']}) | {sub005_stat['len6_pct']:<9.1f}% ({sub005_stat['len6']})")
+print("=" * 130)

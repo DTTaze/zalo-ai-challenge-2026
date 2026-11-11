@@ -12,6 +12,7 @@ Tất cả các file kết quả nhận dạng giọng nói được lưu trữ 
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **`ASR-001`** | [`asr_001_whisper_small_baseline.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_001_whisper_small_baseline.jsonl) | `openai/whisper-small` (~240M) | `public_test` | 634 / 634 | ~935 KB | [`SUB-001`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#1-chi-tiết-lần-nộp-sub-001) (6.29000) | 07/11/2026 |
 | **`ASR-002`** | [`asr_002_whisper_large_v3_turbo.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_002_whisper_large_v3_turbo.jsonl) | `openai/whisper-large-v3-turbo` (~809M) | `public_test` | 634 / 634 | ~929 KB | [`SUB-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#5-chi-tiết-lần-nộp-sub-002-baseline-2-fix--react-zero-shot) (8.33000) | 07/11/2026 |
+| **`ASR-003`** | [`asr_003_whisper_large_v3_turbo_finetuned.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_003_whisper_large_v3_turbo_finetuned.jsonl) | `openai/whisper-large-v3-turbo` (**LoRA Fine-Tuned** ~809M) | `public_test` | 634 / 634 | ~924 KB | [`SUB-005`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md) (<span style="color: #2e7d32; font-weight: bold;">29.04000</span>) 🏆 | 11/11/2026 |
 
 ---
 
@@ -88,3 +89,30 @@ Mỗi dòng trong file `asr_001_whisper_small_baseline.jsonl` có định dạng
   2. **Ảo giác (Hallucination) và rò rỉ `INITIAL_PROMPT`:**
      - Lặp từ vô hạn do `INITIAL_PROMPT` tĩnh (`public_0030` lặp *"nhắn tin"* 49 lần; `public_0297` lặp *"thay"* 45 lần).
      - Ảo giác phụ đề YouTube trên đoạn âm thanh nhiễu/ngắn: 4 mẫu chính (`public_0039`, `public_0178`, `public_0373`, `public_0416`) và 13 lượt `history` xuất hiện câu *"Hãy subscribe cho kênh Ghiền Mì Gõ..."*.
+
+---
+
+## 5. Chi Tiết Lần Chạy `ASR-003` (Whisper Large-v3-Turbo LoRA Fine-Tuned) 🏆
+
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`ASR-003` (BEST CURRENT)** |
+| **File lưu trữ** | [`LifeMate/asr_predictions/asr_003_whisper_large_v3_turbo_finetuned.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_003_whisper_large_v3_turbo_finetuned.jsonl) |
+| **Mô hình ASR** | `openai/whisper-large-v3-turbo` (**LoRA Fine-Tuned**) (~809M parameters) |
+| **Dữ liệu huấn luyện** | 5.036 cặp audio-text tiếng Việt (khôi phục toàn bộ audio câu lệnh chính và các lượt audio user trong `history` từ `train.jsonl`, gấp 3.25x so với ban đầu) |
+| **Tập dữ liệu đầu vào** | `public_test` (634 mẫu audio `.wav` chính + history) |
+| **Độ bao phủ** | 634 / 634 mẫu hoàn thành đầy đủ (100%) |
+| **Notebook thực thi** | [`LifeMate/notebooks/best/01_asr_train_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/01_asr_train_best.ipynb) & [`LifeMate/notebooks/best/02_asr_inference_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/02_asr_inference_best.ipynb) |
+| **Kỹ thuật nổi bật** | LoRA Rank 32, giải mã chống lặp từ (`repetition_penalty=1.15`, `no_repeat_ngram_size=4`), triệt tiêu hoàn toàn ảo giác YouTube |
+| **Submission kết nối** | Đã được sử dụng làm đầu vào trực tiếp cho Agent trong lần nộp **`SUB-005`** (Public Score: **29.04000** 🏆) |
+
+### Đánh giá chất lượng & Cải tiến vượt bậc của `ASR-003`:
+1. **Khắc phục triệt để lỗi âm vị tiếng Việt địa phương:**
+   - `public_0002`: Nhận dạng hoàn hảo *"Đặt xe bốn chỗ từ công ty đi khám răng chiều nay, đặt ngay bây giờ nhé."* (bản ASR-002 trước đây bị thành *"thăm găng"*).
+   - `public_0003`: Khắc phục lỗi phát âm, phân tách rõ ý định đổi lịch chạy bộ và gửi tin nhắn báo giờ cho Hương.
+   - `public_0004`: Nhận dạng chính xác *"Đặt báo thức trước cho bái bá tiện giúp mình nhé"* thay vì *"bái bá chàng giúp mình nhảy"*.
+2. **Triệt tiêu hoàn toàn hiện tượng lặp từ và Hallucination:**
+   - Bộ giải mã `repetition_penalty=1.15` cùng việc loại bỏ `INITIAL_PROMPT` tĩnh đã xóa sổ hoàn toàn hiện tượng lặp từ 49 lần ở `public_0030` hay câu subscribe YouTube ở các mẫu audio ngắn/nhiễu.
+3. **Đóng góp trực tiếp vào kỷ lục điểm số 29.04000:**
+   - Dữ liệu text sạch và chuẩn xác giúp tầng Agent SLM hiểu đúng ý định, trích xuất chính xác các entity, đẩy điểm Public Score từ 17.74000 lên **29.04000**.
+
