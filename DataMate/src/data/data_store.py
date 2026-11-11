@@ -35,6 +35,7 @@ class BusinessStore:
         self.path = self.bundle_path.with_name("query.duckdb")
         self.schema_stamp = biz_meta.get("schema_stamp", "legacy")
         self.schema_manifest = biz_meta.get("schema_manifest", {})
+        self.readme_text = biz_meta.get("readme_text", "")
 
     def ensure_ready(self) -> None:
         stamp = f"v3:{self.schema_stamp}:{self.bundle_path.stat().st_mtime_ns}:{self.bundle_path.stat().st_size}"

@@ -129,3 +129,84 @@ def test_convert_units_reports_bad_source_rows_and_respects_filter(tmp_path) -> 
         **base, "filters": [{"column": "Mã", "op": "eq", "value": "A"}],
     }})
     assert valid["value"] == 10
+
+
+def test_rank_uses_table_rules_and_verified_base_unit_fallback(tmp_path) -> None:
+    sales = pd.DataFrame({
+        "Mã đơn": ["A", "B", "C"], "Tên sản phẩm": ["Sữa A", "Sữa A", "Nước B"],
+        "Đơn vị tính": ["lốc", "hộp", "chai"], "Số lượng": [2, 3, 1],
+        "Trạng thái": ["Đã giao"] * 3,
+        "__source_file__": ["sales.csv"] * 3, "__sheet__": ["csv"] * 3,
+        "__source_row__": [2, 3, 4],
+    })
+    rules = pd.DataFrame({
+        "Tên sản phẩm": ["Sữa A", "Hàng khác", "Hàng khác"],
+        "Đơn vị quy đổi": ["lốc", "thùng", "thùng"],
+        "Tỉ lệ quy đổi": [6, 10, 12], "Đơn vị cơ bản": ["hộp", "cái", "cái"],
+    })
+    bundle = tmp_path / "bundle.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales, "rules": rules}, "combined_tables": {}}, stream)
+    meta = {"bundle_pkl": str(bundle), "readme_text": "Bảng quy đổi chỉ có mặt hàng có đơn vị lớn."}
+    args = {
+        "tables": ["sales"], "order_id_col": "Mã đơn", "status_col": "Trạng thái",
+        "entity_col": "Tên sản phẩm", "entity_type": "item", "mode": "rank",
+        "metric": {"op": "sum", "column": "Số lượng", "number_kind": "qty", "unit_conversion": {
+            "rules_table": "rules", "product_column": "Tên sản phẩm", "unit_column": "Đơn vị tính",
+            "rule_product_column": "Tên sản phẩm", "rule_unit_column": "Đơn vị quy đổi",
+            "factor_column": "Tỉ lệ quy đổi", "base_unit_column": "Đơn vị cơ bản",
+        }},
+        "output_format": "table", "k": 10,
+    }
+    ranked = execute_tool(BusinessStore(meta), {"tool": "revenue_clean", "args": args})
+    assert ranked["value"]["rows"] == [["Sữa A", 15], ["Nước B", 1]]
+    assert ranked["evidence"]["matched_rule_rows"] == 1
+    assert ranked["evidence"]["known_base_unit_rows"] == 1
+    assert ranked["evidence"]["unlisted_base_unit_rows"] == 1
+
+    no_readme = execute_tool(BusinessStore({"bundle_pkl": str(bundle)}), {
+        "tool": "revenue_clean", "args": args,
+    })
+    assert no_readme["suggested_type"] == "unanswerable"
+    assert no_readme["evidence"]["unanswerable_reason"] == "missing_or_conflicting_unit_rule"
+    assert no_readme["evidence"]["unresolved_unit_examples"][0]["product"] == "Nước B"
+
+
+def test_rank_rejects_unverified_unit_and_ambiguous_table_factor(tmp_path) -> None:
+    sales = pd.DataFrame({
+        "Mã đơn": ["A"], "Tên sản phẩm": ["Sữa A"], "Đơn vị tính": ["thùng"],
+        "Số lượng": [2], "Trạng thái": ["Đã giao"],
+        "__source_file__": ["sales.csv"], "__sheet__": ["csv"], "__source_row__": [2],
+    })
+    rules = pd.DataFrame({
+        "Tên sản phẩm": ["Sữa A"], "Đơn vị quy đổi": ["lốc"],
+        "Tỉ lệ quy đổi": [6], "Đơn vị cơ bản": ["hộp"],
+    })
+    bundle = tmp_path / "bundle.pkl"
+    args = {
+        "tables": ["sales"], "order_id_col": "Mã đơn", "status_col": "Trạng thái",
+        "entity_col": "Tên sản phẩm", "entity_type": "item", "mode": "rank",
+        "metric": {"op": "sum", "column": "Số lượng", "number_kind": "qty", "unit_conversion": {
+            "rules_table": "rules", "product_column": "Tên sản phẩm", "unit_column": "Đơn vị tính",
+            "rule_product_column": "Tên sản phẩm", "rule_unit_column": "Đơn vị quy đổi",
+            "factor_column": "Tỉ lệ quy đổi", "base_unit_column": "Đơn vị cơ bản",
+        }},
+    }
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales, "rules": rules}, "combined_tables": {}}, stream)
+    missing = execute_tool(BusinessStore({"bundle_pkl": str(bundle)}), {
+        "tool": "revenue_clean", "args": args,
+    })
+    assert missing["suggested_type"] == "unanswerable"
+    assert missing["evidence"]["unresolved_unit_examples"][0]["row"] == 2
+
+    sales.loc[0, "Đơn vị tính"] = "lốc"
+    rules["Tỉ lệ quy đổi"] = rules["Tỉ lệ quy đổi"].astype(object)
+    rules.loc[0, "Tỉ lệ quy đổi"] = "1.000"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": sales, "rules": rules}, "combined_tables": {}}, stream)
+    ambiguous = execute_tool(BusinessStore({"bundle_pkl": str(bundle)}), {
+        "tool": "revenue_clean", "args": args,
+    })
+    assert ambiguous["suggested_type"] == "unanswerable"
+    assert ambiguous["evidence"]["unanswerable_reason"] == "missing_or_conflicting_unit_rule"

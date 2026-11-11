@@ -19,7 +19,15 @@ def unit_key(value: Any) -> str:
     return " ".join(unicodedata.normalize("NFC", str(value)).strip().casefold().split())
 
 
-def _factor(token: str) -> Decimal | None:
+def is_base_quantity_header(column: str) -> bool:
+    folded = unicodedata.normalize("NFD", column.casefold()).replace("đ", "d")
+    token = re.sub(r"[^a-z0-9]", "", "".join(char for char in folded if unicodedata.category(char) != "Mn"))
+    return any(part in token for part in ("quydoi", "coban", "basequantity", "baseqty")) or token in {
+        "soluongle", "slle",
+    }
+
+
+def parse_unit_factor(token: str) -> Decimal | None:
     if _AMBIGUOUS_FACTOR.fullmatch(token) or token.count(",") + token.count(".") > 1:
         return None
     try:
@@ -41,7 +49,7 @@ def parse_readme_unit_rules(readme: str) -> dict[str, list[dict[str, Any]]]:
             continue
         product, unit, token, base = (part.strip().rstrip(".") for part in match.groups())
         key = (unit_key(product), unit_key(unit))
-        factor = _factor(token)
+        factor = parse_unit_factor(token)
         if not all(key) or not unit_key(base) or factor is None:
             rejected.append({
                 "product": product, "unit": unit, "factor": token,

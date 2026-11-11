@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from typing import Any
 
 import pandas as pd
 
 from src.data.data_store import BusinessStore
-from src.data.unit_rules import unit_key
+from src.data.unit_rules import is_base_quantity_header, unit_key
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
@@ -103,13 +101,7 @@ def convert_units_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
     if df.empty:
         raise ToolPlanError("No rows match the unit-conversion query")
     qty_col = _require_column(df, args.get("quantity_column"))
-    folded_qty = unicodedata.normalize("NFD", qty_col.casefold()).replace("đ", "d")
-    qty_token = re.sub(r"[^a-z0-9]", "", "".join(
-        char for char in folded_qty if unicodedata.category(char) != "Mn"
-    ))
-    if any(token in qty_token for token in ("quydoi", "coban", "basequantity", "baseqty")) or qty_token in {
-        "soluongle", "slle",
-    }:
+    if is_base_quantity_header(qty_col):
         raise ToolPlanError("Quantity column is already converted; use aggregate instead")
     quantities = _numeric(df[qty_col], "qty")
     if args.get("factor_column"):

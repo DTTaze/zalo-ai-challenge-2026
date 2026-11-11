@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 
 from src.data.data_store import BusinessStore
+from src.domain.tools.base_quantity import table_base_quantities
 from src.domain.tools.errors import ToolDataError, ToolPlanError
 from src.domain.tools.query_engine import (
     _WALKIN_CUSTOMER_FOLDED, _SERVICE_FEE_FOLDED, _aggregate, _base_query,
@@ -61,6 +62,19 @@ def rank_frame(
             df = df[~ent_folded.isin(_WALKIN_CUSTOMER_FOLDED)]
         elif entity_type == "item":
             df = df[~ent_folded.isin(_SERVICE_FEE_FOLDED)]
+    conversion = metric.get("unit_conversion")
+    if conversion is not None:
+        if entity_type != "item" or metric.get("op") != "sum" or metric.get("number_kind") != "qty":
+            raise ToolPlanError("unit_conversion requires item ranking by summed quantity")
+        if not isinstance(conversion, dict) or _require_column(df, conversion.get("product_column")) != entity_col:
+            raise ToolPlanError("unit_conversion product_column must match the ranked item column")
+        if not df.empty:
+            quantity_col = _require_column(df, metric.get("column"))
+            converted, unit_evidence = table_base_quantities(store, df, quantity_col, conversion)
+            df = df.copy()
+            df["__dm_rank_base_quantity__"] = converted
+            evidence.update(unit_evidence)
+        metric = {**metric, "column": "__dm_rank_base_quantity__"}
     invalid = _invalid_money_in_selection(store, df, args["tables"], metric, args.get("join"))
     if invalid:
         return {"tool": "rank", "value": None, "evidence": {**evidence, **invalid},
