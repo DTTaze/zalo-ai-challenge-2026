@@ -142,8 +142,21 @@ def convert_units_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
         evidence["readme_lines"] = sorted({line for rule in matched if rule is not None
                                            for line in rule.get("source_lines", [rule["source_line"]])})
         factors = pd.Series([rule["factor"] for rule in matched], index=df.index, dtype="float64")
-    if quantities.isna().any() or factors.isna().any() or (factors <= 0).any():
-        raise ToolPlanError("Unit conversion has missing quantities or invalid factors")
+    invalid = quantities.isna() | factors.isna() | factors.le(0)
+    if invalid.any():
+        evidence["unanswerable_reason"] = "invalid_unit_conversion_input"
+        evidence["invalid_unit_rows"] = int(invalid.sum())
+        evidence["invalid_unit_examples"] = [
+            {
+                "file": _plain(row.get("__source_file__")),
+                "sheet": _plain(row.get("__sheet__")),
+                "row": _plain(row.get("__source_row__")),
+                "quantity": _plain(row[qty_col]),
+                "factor": _plain(row[factor_col]) if args.get("factor_column") else _plain(factor),
+            }
+            for (_, row), factor in zip(df.loc[invalid].head(5).iterrows(), factors.loc[invalid].head(5))
+        ]
+        return {"tool": tool, "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
     value = round_half_up(float((quantities * factors).sum()), int(args.get("round_decimals", 2)))
     return {"tool": tool, "value": value, "evidence": evidence}
 

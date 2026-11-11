@@ -47,6 +47,8 @@ Period and part fragments are grouped by column names populated in the source. C
 
 For shops that state product-specific unit equations in their README, the common compiler stores resolved rules and source line numbers in the manifest. `convert_units` can use these rules from product, unit, and quantity columns, or continue using an explicit factor column. Missing, conflicting, or incompatible rules produce `unanswerable` evidence.
 
+Selected rows with an unparseable or missing quantity, or a missing or nonpositive factor, also produce `unanswerable` with source locations and raw values. Filters are applied before this check, so an unrelated bad row does not block a valid result.
+
 The legacy `lot_inventory_as_of` tool reconstructs inventory from dated receipts and sales. When a lot has a returned quantity without a return date, it reports `missing_return_date` for an affected cutoff and identifies the lot in its evidence. It does not assign a date to that return.
 
 The same tool now accepts explicit source table and column mappings for lot receipts and sales movements on the common bundle. Receipt, sale, and return dates and order status can come from a directly mapped column or a lookup table with a unique key to value mapping. Optional mappings add returns, SKU, expiry date, and unit cost. It checks dates and quantities used at the cutoff, unlinked movements and negative balances; unresolved source facts yield `unanswerable` evidence. The legacy mapping remains available for previously exported public bundles.

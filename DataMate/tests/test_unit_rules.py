@@ -100,3 +100,29 @@ def test_convert_units_refuses_already_converted_quantity(tmp_path) -> None:
         execute_tool(BusinessStore({"bundle_pkl": str(bundle)}), {"tool": "convert_units", "args": {
             "tables": ["sales"], "quantity_column": "Số lượng quy đổi", "factor_column": "Hệ số",
         }})
+
+
+def test_convert_units_reports_bad_source_rows_and_respects_filter(tmp_path) -> None:
+    bundle = tmp_path / "bundle.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"sales": pd.DataFrame({
+            "Mã": ["A", "B", "C"], "Số lượng": [2, "không rõ", 3],
+            "Hệ số": [5, 5, -1], "__source_file__": ["sales.csv"] * 3,
+            "__sheet__": ["csv"] * 3, "__source_row__": [2, 3, 4],
+        })}, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(bundle)})
+    base = {"tables": ["sales"], "quantity_column": "Số lượng", "factor_column": "Hệ số"}
+
+    unresolved = execute_tool(store, {"tool": "convert_units", "args": base})
+    assert unresolved["suggested_type"] == "unanswerable"
+    assert unresolved["evidence"]["unanswerable_reason"] == "invalid_unit_conversion_input"
+    assert unresolved["evidence"]["invalid_unit_rows"] == 2
+    assert unresolved["evidence"]["invalid_unit_examples"] == [
+        {"file": "sales.csv", "sheet": "csv", "row": 3, "quantity": "không rõ", "factor": 5},
+        {"file": "sales.csv", "sheet": "csv", "row": 4, "quantity": "3", "factor": -1},
+    ]
+
+    valid = execute_tool(store, {"tool": "convert_units", "args": {
+        **base, "filters": [{"column": "Mã", "op": "eq", "value": "A"}],
+    }})
+    assert valid["value"] == 10
