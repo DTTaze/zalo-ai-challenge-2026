@@ -5,11 +5,12 @@ from __future__ import annotations
 import pickle
 
 import pandas as pd
+import pytest
 
 from src.data.common_normalizer import normalize_common_tables
 from src.data.data_store import BusinessStore
 from src.data.order_status import order_status
-from src.data.query_tools import execute_tool
+from src.data.query_tools import ToolPlanError, execute_tool
 
 
 def test_order_status_keeps_unfamiliar_labels_unresolved() -> None:
@@ -132,3 +133,47 @@ def test_revenue_keeps_status_evidence_when_order_id_is_missing(tmp_path) -> Non
         pickle.dump({"tables": {"sales": frame}, "combined_tables": {}}, stream)
     cancelled = execute_tool(BusinessStore({"bundle_pkl": str(path)}), {"tool": "revenue_clean", "args": args})
     assert cancelled["value"] == 100
+
+
+@pytest.mark.parametrize("explicit_code", [False, True])
+def test_revenue_rank_excludes_cancelled_returned_and_walkin_orders(tmp_path, explicit_code) -> None:
+    orders = pd.DataFrame({
+        "Mã đơn": ["A", "B", "C", "D", "E"],
+        "Mã KH": ["C1", "C1", "C2", "C3", None],
+        "Khách hàng": ["An", "An", "Bình", "Cẩm", "Khách lẻ"],
+        "Tình trạng đơn": ["Đã giao", "Huỷ", "Đã giao", "Chờ giao", "Đã giao"],
+        "Tiền hàng": [100, 500, 300, 150, 1000],
+    })
+    returns = pd.DataFrame({"Mã đơn trả": ["C"]})
+    tables, manifest = normalize_common_tables({"orders": orders, "returns": returns})
+    path = tmp_path / "bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": tables, "combined_tables": {}}, stream)
+    args = {
+        "tables": ["orders"], "order_id_col": "Mã đơn",
+        "amount_col": "Tiền hàng", "return_table": "returns",
+        "return_order_id_col": "Mã đơn trả",
+        "entity_col": "Khách hàng", "entity_type": "customer",
+        "mode": "rank", "output_format": "table", "k": 10,
+    }
+    if explicit_code:
+        args["code_col"] = "Mã KH"
+        args["status_col"] = "Tình trạng đơn"
+    result = execute_tool(BusinessStore({"bundle_pkl": str(path), "schema_manifest": manifest}), {
+        "tool": "revenue_clean", "args": args,
+    })
+    assert result["value"]["rows"] == [["Cẩm", 150], ["An", 100]]
+    assert result["evidence"]["valid_orders"] == 3
+    assert result["evidence"]["total_entities"] == 2
+    assert result["evidence"]["excluded_uncoded_customer_rows"] == 1
+    if explicit_code:
+        with pytest.raises(ToolPlanError, match="does not support comparison variants"):
+            execute_tool(BusinessStore({"bundle_pkl": str(path), "schema_manifest": manifest}), {
+                "tool": "revenue_clean", "args": {**args, "variants": [{"filters": []}]},
+            })
+        with pytest.raises(ToolPlanError, match="comparisons require numeric modes"):
+            execute_tool(BusinessStore({"bundle_pkl": str(path), "schema_manifest": manifest}), {
+                "tool": "revenue_clean", "args": {
+                    **args, "mode": "compare_diff", "metric_mode": "rank", "variants": [{}, {}],
+                },
+            })

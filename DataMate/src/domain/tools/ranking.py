@@ -24,6 +24,13 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
     df, evidence = _base_query(store, args)
     if evidence.get("outside_data_range"):
         return {"tool": "rank", "value": None, "evidence": evidence, "suggested_type": "unanswerable"}
+    return rank_frame(store, df, evidence, args)
+
+
+def rank_frame(
+    store: BusinessStore, df: pd.DataFrame, evidence: dict[str, Any], args: dict[str, Any],
+) -> dict[str, Any]:
+    """Rank an already selected frame, preserving the shared entity rules."""
     entity_col = _require_column(df, args.get("entity_col"))
     entity_type = args.get("entity_type", "general")
     metric = args.get("metric")

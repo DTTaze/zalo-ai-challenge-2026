@@ -28,6 +28,7 @@ def build_tool_guide() -> str:
         "3. GIÁ NHẬP BÌNH QUÂN: dùng weighted_avg với [đơn giá, số lượng nhập] sau khi loại phiếu huỷ; không lấy trung bình cộng các đơn giá.",
         "4. Chỉ dùng tên bảng/cột có trong danh mục. Không bịa đặt.",
         "5. Sau kết quả tool: nếu đủ dữ liệu trả mode=final; nếu thiếu bằng chứng gọi tool khác hoặc mode=python.",
+        "6. TOP khách/mặt hàng/nhân viên theo doanh thu (§1, §3): dùng revenue_clean mode=rank với entity_col, amount_col, status_col, order_id_col và return_table nếu có; rank thường chỉ cộng các dòng đã chọn, không tự loại đơn huỷ/trả hàng.",
     ))
     return "\n".join(lines)
 

@@ -450,7 +450,7 @@ Guide example (placeholders are illustrative):
 
 ## `rank`
 
-Xếp hạng khách, sản phẩm hoặc nhân viên; tự gom biến thể tên theo entity_type.
+Xếp hạng metric trên các dòng đã chọn và gom biến thể tên theo entity_type; câu hỏi doanh thu theo rulebook dùng revenue_clean mode=rank để loại cả đơn huỷ/trả.
 
 Parameters:
 
@@ -765,7 +765,7 @@ Guide example (placeholders are illustrative):
 
 ## `revenue_clean`
 
-Doanh thu, đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; trả unanswerable nếu nhãn trạng thái chưa rõ ảnh hưởng tập đơn hỏi.
+Doanh thu, đơn hợp lệ, xếp hạng doanh thu, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; trả unanswerable nếu nhãn trạng thái chưa rõ ảnh hưởng tập đơn hỏi.
 
 Parameters:
 
@@ -789,6 +789,9 @@ Parameters:
       "type": "string"
     },
     "return_table": {
+      "type": "string"
+    },
+    "return_order_id_col": {
       "type": "string"
     },
     "filters": {
@@ -820,6 +823,24 @@ Parameters:
     },
     "customer_col": {
       "type": "string"
+    },
+    "entity_col": {
+      "type": "string"
+    },
+    "code_col": {
+      "type": "string"
+    },
+    "entity_type": {
+      "type": "string"
+    },
+    "k": {
+      "type": "integer"
+    },
+    "sort": {
+      "type": "string"
+    },
+    "table_columns": {
+      "type": "array"
     }
   },
   "required": [
@@ -832,5 +853,5 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","filters":[...],"period":{...},"shift":{...},"threshold":0,"variants":[...],"mode":"revenue|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list"}
+{"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","return_order_id_col":"...","filters":[...],"period":{...},"mode":"revenue|rank|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list","entity_col":"...","entity_type":"customer|item|staff"}
 ```

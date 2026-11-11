@@ -11,6 +11,7 @@ from src.data.dm_helpers import parse_datetime_scalar, to_datetime
 from src.data.order_status import order_status
 from src.domain.sanitizer import round_half_up
 from src.domain.tools.errors import ToolPlanError
+from src.domain.tools.ranking import rank_frame
 from src.domain.tools.query_engine import (
     _CANCEL_PATTERNS, _RETURN_PATTERNS, _STATUS_COL_CANDIDATES,
     _apply_filters, _apply_period, _apply_shift, _invalid_money_in_selection, _load_tables, _numeric,
@@ -24,7 +25,7 @@ _REVENUE_CLEAN_MODES = {
     "compare_percent", "compare_diff",
     "peak_day", "lowest_day",
     "count_days_gte", "count_days_gt", "count_days_lte", "count_days_lt",
-    "list",
+    "list", "rank",
 }
 
 
@@ -43,6 +44,8 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
             mode = "revenue"
     if mode not in _REVENUE_CLEAN_MODES:
         raise ToolPlanError(f"Unsupported revenue_clean mode {mode!r}")
+    if mode == "rank" and args.get("variants"):
+        raise ToolPlanError("revenue_clean mode='rank' does not support comparison variants")
 
     prep = dict(args.get("prep") or {})
     if order_id_col and not prep.get("ffill_group_by"):
@@ -75,9 +78,13 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
     if order_id_col:
         order_id_col = _require_column(df_all, order_id_col)
     if not status_col:
-        found_st = [c for c in df_all.columns if c.strip().lower() in _STATUS_COL_CANDIDATES]
-        if found_st:
-            status_col = found_st[0]
+        status_col = df_all.attrs.get("column_aliases", {}).get("trang_thai_don_hang")
+        if status_col:
+            status_col = _require_column(df_all, status_col)
+        else:
+            found_st = [c for c in df_all.columns if c.strip().lower() in _STATUS_COL_CANDIDATES]
+            if found_st:
+                status_col = found_st[0]
     elif status_col:
         status_col = _require_column(df_all, status_col)
     if date_col:
@@ -171,6 +178,16 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
 
         if slice_mode == "order_count":
             return valid_orders, ev
+
+        if slice_mode == "rank":
+            ranked = rank_frame(store, valid, ev, {
+                **slice_args,
+                "metric": {"op": "sum", "column": amount_col, "number_kind": "money"},
+            })
+            if ranked.get("suggested_type") == "unanswerable":
+                return None, ranked["evidence"]
+            ev["total_entities"] = ranked["total_entities"]
+            return ranked["value"], ev
 
         if slice_mode in {"peak_day", "lowest_day", "count_days_gte", "count_days_gt", "count_days_lte", "count_days_lt"}:
             d_col = date_col or (period_spec.get("column") if isinstance(period_spec, dict) else None)
@@ -286,6 +303,8 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
         if not isinstance(variants, list) or len(variants) != 2 or not all(isinstance(v, dict) for v in variants):
             raise ToolPlanError("revenue_clean comparison requires variants with exactly 2 objects")
         base_metric_mode = args.get("metric_mode", "revenue")
+        if base_metric_mode == "rank" or any(var.get("metric_mode") == "rank" for var in variants):
+            raise ToolPlanError("revenue_clean comparisons require numeric modes")
         parts = []
         for var in variants:
             merged_filters = (args.get("filters") or []) + (var.get("filters") or [])
