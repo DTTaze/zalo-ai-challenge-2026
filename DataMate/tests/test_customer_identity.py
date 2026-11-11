@@ -36,6 +36,22 @@ def test_aggregate_groups_spelling_variants_without_merging_distinct_accents(tmp
     assert grouped["Nguyễn Văn A"] == 100
 
 
+def test_rank_keeps_distinct_accented_names_without_customer_codes(tmp_path) -> None:
+    sales = pd.DataFrame({
+        "Khách hàng": ["Tống An", "Tông An", "TỐNG, AN", "Tong An", "Nguyễn Văn A", "Nguyen Van A"],
+        "Tổng tiền": [100, 200, 50, 25, 30, 70],
+    })
+    result = execute_tool(_store(tmp_path, {"sales": sales}), {"tool": "rank", "args": {
+        "tables": ["sales"], "entity_col": "Khách hàng", "entity_type": "customer",
+        "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+        "output_format": "table", "k": 10,
+    }})
+    assert result["total_entities"] == 4
+    assert result["value"]["rows"] == [
+        ["Tông An", 200], ["Tống An", 150], ["Nguyễn Văn A", 100], ["Tong An", 25],
+    ]
+
+
 def test_debt_counts_distinct_accented_names_without_codes(tmp_path) -> None:
     orders = pd.DataFrame({
         "Mã đơn": ["A", "B"],

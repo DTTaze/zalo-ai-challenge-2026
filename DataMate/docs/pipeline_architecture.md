@@ -57,7 +57,7 @@ When a tool cannot represent the calculation, the tool agent calls the Python ag
 
 `src/app/checkpoints.py` writes predictions and traces so a run can resume. Evaluation references are used by the post-run summary when present, and are not passed to the agent's shop bundle or prompts. For an offline competition run, configure a local model backend; ChatGPT Web and Groq are development backends.
 
-Text grouping in `aggregate` and customer grouping without customer codes in `debt_flow` preserve Vietnamese diacritics. Case, whitespace, and punctuation variants share an identity; an unaccented spelling joins an accented identity only if there is exactly one accented candidate. Exact and substring filters on name columns reject an ambiguous unaccented spelling instead of selecting multiple distinct names. Customer codes remain the primary identity where present; code, number, and status filters keep their existing normalization.
+Text grouping in `aggregate`, name ranking in `rank`, and customer grouping without customer codes in `debt_flow` preserve Vietnamese diacritics. Case, whitespace, and punctuation variants share an identity; an unaccented spelling joins an accented identity only if there is exactly one accented candidate. Exact and substring filters on name columns reject an ambiguous unaccented spelling instead of selecting multiple distinct names. Customer codes remain the primary identity where present; code, number, and status filters keep their existing normalization.
 
 `debt_flow` also applies that name identity to its `customer_filter`. A lookup name that maps to multiple customer codes is rejected as ambiguous, and a customer filter without an order customer column is rejected instead of being ignored.
 

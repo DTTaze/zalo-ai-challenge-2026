@@ -11,7 +11,8 @@ from src.data.data_store import BusinessStore
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
     _WALKIN_CUSTOMER_FOLDED, _SERVICE_FEE_FOLDED, _aggregate, _base_query,
-    _fold_series, _invalid_money_in_selection, _pick_canonical_label, _require_column, _unsupported_metric,
+    _fold_series, _identity_series, _invalid_money_in_selection, _is_name_label_column,
+    _pick_canonical_label, _require_column, _unsupported_metric,
 )
 from src.domain.tools.serialization import plain as _plain
 
@@ -64,8 +65,11 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
             rows.append({"entity": _plain(ent_val), "code": str(code_val), "value": val})
     else:
         sub_df = df.copy()
-        sub_df["__dm_fold_key__"] = _fold_series(sub_df[entity_col])
-        for fkey, part in sub_df.groupby("__dm_fold_key__", dropna=False, sort=False):
+        name_entity = entity_type in {"customer", "item", "staff"} or _is_name_label_column(entity_col)
+        sub_df["__dm_entity_key__"] = (
+            _identity_series(sub_df[entity_col]) if name_entity else _fold_series(sub_df[entity_col])
+        )
+        for fkey, part in sub_df.groupby("__dm_entity_key__", dropna=False, sort=False):
             if pd.isna(fkey) or fkey == "":
                 continue
             ent_val = _pick_canonical_label(part[entity_col])
