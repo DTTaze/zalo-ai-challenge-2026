@@ -100,6 +100,7 @@ def base_quantities(
 
     unlisted_is_base = bool(_LARGE_UNITS_ONLY.search(getattr(store, "readme_text", "")))
     factors: list[float] = []
+    selected_base_units: set[str] = set()
     counts = {"matched_rule_rows": 0, "known_base_unit_rows": 0, "unlisted_base_unit_rows": 0}
     unresolved: list[dict[str, Any]] = []
     unresolved_count = 0
@@ -124,17 +125,20 @@ def base_quantities(
                 factors.append(float("nan"))
                 continue
             factors.append(float(factor))
+            selected_base_units.add(base)
             counts["matched_rule_rows"] += 1
         elif product in products_with_rule:
             bases = base_by_product.get(product, set())
             if len(bases) == 1 and unit in bases:
                 factors.append(1.0)
+                selected_base_units.add(unit)
                 counts["known_base_unit_rows"] += 1
             else:
                 record_unresolved(row)
                 factors.append(float("nan"))
         elif unlisted_is_base and product not in blocked_products:
             factors.append(1.0)
+            selected_base_units.add(unit)
             counts["unlisted_base_unit_rows"] += 1
         else:
             record_unresolved(row)
@@ -148,4 +152,5 @@ def base_quantities(
 
     converted = parsed * pd.Series(factors, index=frame.index, dtype="float64")
     return converted, {"unit_rule_table": rule_source, **counts,
+                       "base_units": sorted(selected_base_units),
                        "unlisted_base_evidence": unlisted_is_base}

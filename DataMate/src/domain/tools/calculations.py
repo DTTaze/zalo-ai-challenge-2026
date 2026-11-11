@@ -9,6 +9,7 @@ import pandas as pd
 from src.data.data_store import BusinessStore
 from src.data.unit_rules import is_base_quantity_header, unit_key
 from src.domain.sanitizer import round_half_up
+from src.domain.tools.base_quantity import base_quantities
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
     _aggregate, _base_query, _fold_series, _identity_series, _invalid_money_in_selection,
@@ -103,6 +104,18 @@ def convert_units_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
     qty_col = _require_column(df, args.get("quantity_column"))
     if is_base_quantity_header(qty_col):
         raise ToolPlanError("Quantity column is already converted; use aggregate instead")
+    if args.get("unit_conversion") is not None:
+        if args.get("factor_column") or args.get("product_column") or args.get("unit_column"):
+            raise ToolPlanError("unit_conversion cannot be combined with legacy conversion arguments")
+        converted, unit_evidence = base_quantities(store, df, qty_col, args["unit_conversion"])
+        evidence.update(unit_evidence)
+        if len(unit_evidence["base_units"]) != 1:
+            evidence["unanswerable_reason"] = "incompatible_base_units"
+            return {"tool": tool, "value": None, "evidence": evidence,
+                    "suggested_type": "unanswerable"}
+        evidence["base_unit"] = unit_evidence["base_units"][0]
+        value = round_half_up(float(converted.sum()), int(args.get("round_decimals", 2)))
+        return {"tool": tool, "value": value, "evidence": evidence}
     quantities = _numeric(df[qty_col], "qty")
     if args.get("factor_column"):
         factor_col = _require_column(df, args["factor_column"])

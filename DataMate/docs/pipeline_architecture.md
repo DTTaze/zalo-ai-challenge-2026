@@ -55,6 +55,8 @@ Period and part fragments are grouped by column names populated in the source. C
 
 For shops that state product-specific unit equations in their README, the common compiler stores resolved rules and source line numbers in the manifest. `convert_units` can use these rules from product, unit, and quantity columns, or continue using an explicit factor column. Missing, conflicting, or incompatible rules produce `unanswerable` evidence.
 
+`convert_units` also accepts `unit_conversion` with the same verified table or README mapping as item ranking. It sums only when selected rows share one base unit; mixed base units yield `unanswerable` and list those units. This lets callers use the conversion table directly without a lossy join or an assumed factor for unmatched base-unit rows.
+
 Selected rows with an unparseable or missing quantity, or a missing or nonpositive factor, also produce `unanswerable` with source locations and raw values. Filters are applied before this check, so an unrelated bad row does not block a valid result.
 
 The conversion tool rejects a quantity column already expressed in base units, including source headers `Số lượng lẻ`, `SL lẻ`, `SL (ĐV cơ bản)`, and `Quy ra ĐV lẻ` documented by train and public shops. Ranked item conversion uses the same guard.

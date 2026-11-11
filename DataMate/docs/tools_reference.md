@@ -374,7 +374,7 @@ Guide example (placeholders are illustrative):
 
 ## `convert_units`
 
-Nhân số lượng với hệ số trong cột hoặc quy tắc sản phẩm/đơn vị từ README; báo thiếu hay mâu thuẫn quy tắc.
+Quy đổi số lượng theo hệ số trên dòng, quy tắc README hoặc unit_conversion trỏ tới bảng sản phẩm + đơn vị; chỉ cộng khi mọi dòng cùng đơn vị cơ bản, báo thiếu hay mâu thuẫn quy tắc.
 
 Parameters:
 
@@ -396,6 +396,9 @@ Parameters:
     },
     "unit_column": {
       "type": "string"
+    },
+    "unit_conversion": {
+      "type": "object"
     },
     "filters": {
       "type": "array"

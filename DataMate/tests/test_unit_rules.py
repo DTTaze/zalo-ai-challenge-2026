@@ -222,6 +222,17 @@ def test_rank_uses_table_rules_and_verified_base_unit_fallback(tmp_path) -> None
     assert ranked["evidence"]["known_base_unit_rows"] == 1
     assert ranked["evidence"]["unlisted_base_unit_rows"] == 1
 
+    direct_args = {"tables": ["sales"], "quantity_column": "Số lượng",
+                   "unit_conversion": args["metric"]["unit_conversion"]}
+    direct = execute_tool(BusinessStore(meta), {"tool": "convert_units", "args": {
+        **direct_args, "filters": [{"column": "Tên sản phẩm", "op": "eq", "value": "Sữa A"}],
+    }})
+    assert direct["value"] == 15
+    assert direct["evidence"]["base_unit"] == "hộp"
+    mixed = execute_tool(BusinessStore(meta), {"tool": "convert_units", "args": direct_args})
+    assert mixed["suggested_type"] == "unanswerable"
+    assert mixed["evidence"]["unanswerable_reason"] == "incompatible_base_units"
+
     no_readme = execute_tool(BusinessStore({"bundle_pkl": str(bundle)}), {
         "tool": "revenue_clean", "args": args,
     })
