@@ -160,6 +160,10 @@ def balance_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
         df, evidence = _base_query(store, term_args)
         if evidence.get("outside_data_range"):
             raise ToolPlanError("Balance term lies wholly outside its data range")
+        invalid = _invalid_money_in_selection(store, df, term_args["tables"], metric, term_args.get("join"))
+        if invalid:
+            return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": {**evidence, **invalid}}],
+                    "suggested_type": "unanswerable"}
         amount = _aggregate(df, metric)
         if not isinstance(amount, (int, float)):
             raise ToolPlanError("Balance terms must produce numbers")
@@ -193,6 +197,10 @@ def _comparison_tool(store: BusinessStore, args: dict[str, Any], tool: str) -> d
         df, evidence = _base_query(store, merged)
         if evidence.get("outside_data_range"):
             return {"tool": tool, "value": None, "parts": results + [{"value": None, "evidence": evidence}],
+                    "suggested_type": "unanswerable"}
+        invalid = _invalid_money_in_selection(store, df, merged["tables"], metric, merged.get("join"))
+        if invalid:
+            return {"tool": tool, "value": None, "parts": results + [{"value": None, "evidence": {**evidence, **invalid}}],
                     "suggested_type": "unanswerable"}
         results.append({"value": _aggregate(df, metric), "evidence": evidence})
     left, right = results[0]["value"], results[1]["value"]

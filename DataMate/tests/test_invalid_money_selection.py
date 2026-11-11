@@ -45,6 +45,32 @@ def test_aggregate_scopes_failed_money_parse_to_selected_rows(tmp_path) -> None:
     assert bad_variant["parts"][0]["value"] == 50_000
     assert bad_variant["parts"][1]["evidence"]["unanswerable_reason"] == "invalid_money_values"
 
+    variants = [
+        {"filters": [{"column": "Mã", "op": "eq", "value": "A"}]},
+        {"filters": [{"column": "Mã", "op": "eq", "value": "B"}]},
+    ]
+    for tool in ("compare", "ratio"):
+        result = execute_tool(store, {"tool": tool, "args": {**base["args"], "variants": variants}})
+        assert result["suggested_type"] == "unanswerable"
+        assert result["parts"][0]["value"] == 50_000
+        assert result["parts"][1]["evidence"]["invalid_money_examples"][0]["row"] == 3
+
+    balance = execute_tool(store, {"tool": "balance", "args": {"terms": [
+        {"sign": 1, "query": {**base["args"], "filters": variants[0]["filters"]}},
+        {"sign": -1, "query": {**base["args"], "filters": variants[1]["filters"]}},
+    ]}})
+    assert balance["suggested_type"] == "unanswerable"
+    assert balance["parts"][1]["evidence"]["invalid_money_examples"][0]["row"] == 3
+
+    rank_args = {**base["args"], "entity_col": "Mã", "entity_type": "general"}
+    rank = execute_tool(store, {"tool": "rank", "args": rank_args})
+    assert rank["suggested_type"] == "unanswerable"
+    assert rank["evidence"]["invalid_money_examples"][0]["row"] == 3
+    clean_rank = execute_tool(store, {"tool": "rank", "args": {
+        **rank_args, "filters": [{"column": "Mã", "op": "in", "value": ["A", "C"]}],
+    }})
+    assert clean_rank["value"][0] == "A"
+
 
 def test_revenue_uses_invalid_money_guard_only_for_amount_modes(tmp_path) -> None:
     split = tmp_path / "private_test"

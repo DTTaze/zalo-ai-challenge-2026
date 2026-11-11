@@ -11,7 +11,7 @@ from src.data.data_store import BusinessStore
 from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.query_engine import (
     _WALKIN_CUSTOMER_FOLDED, _SERVICE_FEE_FOLDED, _aggregate, _base_query,
-    _fold_series, _pick_canonical_label, _require_column,
+    _fold_series, _invalid_money_in_selection, _pick_canonical_label, _require_column,
 )
 from src.domain.tools.serialization import plain as _plain
 
@@ -37,6 +37,11 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
             df = df[~ent_folded.isin(_WALKIN_CUSTOMER_FOLDED)]
         elif entity_type == "item":
             df = df[~ent_folded.isin(_SERVICE_FEE_FOLDED)]
+
+    invalid = _invalid_money_in_selection(store, df, args["tables"], metric, args.get("join"))
+    if invalid:
+        return {"tool": "rank", "value": None, "evidence": {**evidence, **invalid},
+                "suggested_type": "unanswerable"}
 
     if df.empty:
         out_fmt = args.get("output_format", "list")
