@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import ast
+import inspect
+
 import pytest
 import pandas as pd
 
@@ -31,7 +34,8 @@ def test_tool_registry_matches_model_contract():
     names = tool_names()
     assert names == decision_json_schema()["properties"]["tool"]["enum"]
     guide = build_tool_guide()
-    assert f'"tool":"{"|".join(names)}"' in guide
+    assert '"mode":"tool","tool":"catalog","args":{}' in guide
+    assert "Tên tool hợp lệ: " + ", ".join(names) in guide
     for name, spec in TOOL_REGISTRY.items():
         assert spec.name == name
         assert callable(spec.handler)
@@ -41,6 +45,23 @@ def test_tool_registry_matches_model_contract():
         assert set(spec.required) <= set(spec.parameters)
         assert guide.count(f"- `{name}`:") == 1
     assert legacy_base_query is _base_query
+
+
+def test_registered_parameters_cover_handler_inputs():
+    """The model-facing contract must expose every direct handler argument."""
+    for name, spec in TOOL_REGISTRY.items():
+        tree = ast.parse(inspect.getsource(spec.handler))
+        used = set()
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "get" and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "args" and node.args
+                    and isinstance(node.args[0], ast.Constant)):
+                used.add(node.args[0].value)
+            if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)
+                    and node.value.id == "args" and isinstance(node.slice, ast.Constant)):
+                used.add(node.slice.value)
+        assert used <= set(spec.parameters), f"{name} hides handler args: {used - set(spec.parameters)}"
 
 
 def test_dispatch_uses_registered_discovery_and_legacy_handlers():

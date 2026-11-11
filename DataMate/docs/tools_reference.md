@@ -405,6 +405,9 @@ Parameters:
     },
     "period": {
       "type": "object"
+    },
+    "round_decimals": {
+      "type": "integer"
     }
   },
   "required": [
@@ -568,20 +571,38 @@ Parameters:
     "status_col": {
       "type": "string"
     },
+    "channel_col": {
+      "type": "string"
+    },
     "customer_col": {
+      "type": "string"
+    },
+    "customer_code_col": {
       "type": "string"
     },
     "customer_name_col": {
       "type": "string"
     },
+    "customer_lookup": {
+      "type": "object"
+    },
     "customer_filter": {
       "type": "string"
+    },
+    "debt_method_values": {
+      "type": "array"
     },
     "period": {
       "type": "object"
     },
     "cutoff_date": {
       "type": "string"
+    },
+    "as_of_date": {
+      "type": "string"
+    },
+    "round_decimals": {
+      "type": "integer"
     },
     "mode": {
       "type": "string"
@@ -598,7 +619,13 @@ Parameters:
   },
   "required": [
     "order_table",
-    "payment_table"
+    "payment_table",
+    "order_id_col",
+    "payment_order_id_col",
+    "order_total_col",
+    "payment_amount_col",
+    "order_date_col",
+    "payment_date_col"
   ],
   "additionalProperties": true
 }
@@ -607,7 +634,7 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"order_table":"...","payment_table":"...","order_id_col":"...","payment_order_id_col":"...","order_date_col":"...","payment_date_col":"...","order_total_col":"...","payment_amount_col":"...","customer_col":"...","period":{...},"cutoff_date":"...","mode":"both|debt_added|repayment|total_outstanding|debtor_count|outstanding_top_k"}
+{"order_table":"...","payment_table":"...","order_id_col":"...","payment_order_id_col":"...","order_date_col":"...","payment_date_col":"...","order_total_col":"...","payment_amount_col":"...","customer_col":"...","period":{"kind":"this_month","as_of_date":"YYYY-MM-DD"},"mode":"debt_added"}
 ```
 
 ## `lot_inventory_as_of`
@@ -820,6 +847,18 @@ Parameters:
     },
     "mode": {
       "type": "string"
+    },
+    "metric_mode": {
+      "type": "string"
+    },
+    "compare_mode": {
+      "type": "string"
+    },
+    "dedupe_exact": {
+      "type": "boolean"
+    },
+    "round_decimals": {
+      "type": "integer"
     },
     "prep": {
       "type": "object"
