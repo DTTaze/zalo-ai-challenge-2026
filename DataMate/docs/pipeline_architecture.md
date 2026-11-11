@@ -41,7 +41,7 @@ For shops that state product-specific unit equations in their README, the common
 
 The legacy `lot_inventory_as_of` tool reconstructs inventory from dated receipts and sales. When a lot has a returned quantity without a return date, it reports `missing_return_date` for an affected cutoff and identifies the lot in its evidence. It does not assign a date to that return.
 
-The same tool now accepts explicit source table and column mappings for lot receipts and sales movements on the common bundle. Optional mappings add returns, order status, SKU, expiry date, and unit cost. It checks dates and quantities used at the cutoff, unlinked movements and negative balances; unresolved source facts yield `unanswerable` evidence. The legacy mapping remains available for previously exported public bundles.
+The same tool now accepts explicit source table and column mappings for lot receipts and sales movements on the common bundle. Receipt, sale, and return dates and order status can come from a directly mapped column or a lookup table with a unique key to value mapping. Optional mappings add returns, SKU, expiry date, and unit cost. It checks dates and quantities used at the cutoff, unlinked movements and negative balances; unresolved source facts yield `unanswerable` evidence. The legacy mapping remains available for previously exported public bundles.
 
 ## Answering a question
 

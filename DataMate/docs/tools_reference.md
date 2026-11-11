@@ -656,6 +656,18 @@ Parameters:
     "status_col": {
       "type": "string"
     },
+    "receipt_date_lookup": {
+      "type": "object"
+    },
+    "sale_date_lookup": {
+      "type": "object"
+    },
+    "return_date_lookup": {
+      "type": "object"
+    },
+    "status_lookup": {
+      "type": "object"
+    },
     "sku_col": {
       "type": "string"
     },

@@ -59,3 +59,29 @@ def test_generic_lot_balance_rejects_unlinked_and_negative_movements(tmp_path):
     assert unlinked["evidence"]["unanswerable_reason"] == "unlinked_lot_movements"
     negative = execute_tool(_store(tmp_path, lots, moves.iloc[:1]), {"tool": "lot_inventory_as_of", "args": args})
     assert negative["evidence"]["unanswerable_reason"] == "negative_lot_balance"
+
+
+def test_generic_lot_dates_resolve_through_unique_reference_tables(tmp_path):
+    lots = pd.DataFrame({"Lot": ["L1"], "Receipt": ["R1"], "Qty": [10]})
+    moves = pd.DataFrame({"Lot": ["L1"], "Order": ["O1"], "SoldQty": [3], "ReturnedQty": [1]})
+    receipts = pd.DataFrame({"Receipt": ["R1"], "Received": ["2026-01-01"]})
+    orders = pd.DataFrame({"Order": ["O1"], "SoldOn": ["2026-01-02"], "Status": ["completed"]})
+    returns = pd.DataFrame({"Order": ["O1"], "ReturnedOn": ["2026-01-05"]})
+    path = tmp_path / "lookup_bundle.pkl"
+    with path.open("wb") as stream:
+        pickle.dump({"tables": {
+            "receipts": lots, "sales_lots": moves, "receipt_headers": receipts,
+            "orders": orders, "returns": returns,
+        }, "combined_tables": {}}, stream)
+    store = BusinessStore({"bundle_pkl": str(path)})
+    args = {
+        "as_of_date": "2026-01-06", "lots_table": "receipts", "movements_table": "sales_lots",
+        "lot_id_col": "Lot", "received_quantity_col": "Qty", "movement_lot_id_col": "Lot",
+        "sold_quantity_col": "SoldQty", "return_quantity_col": "ReturnedQty",
+        "receipt_date_lookup": {"table": "receipt_headers", "left_on": "Receipt", "right_on": "Receipt", "column": "Received"},
+        "sale_date_lookup": {"table": "orders", "left_on": "Order", "right_on": "Order", "column": "SoldOn"},
+        "status_lookup": {"table": "orders", "left_on": "Order", "right_on": "Order", "column": "Status"},
+        "return_date_lookup": {"table": "returns", "left_on": "Order", "right_on": "Order", "column": "ReturnedOn"},
+    }
+    result = execute_tool(store, {"tool": "lot_inventory_as_of", "args": args})
+    assert result["value"] == {"lots": 1, "quantity": 8, "cost": None}
