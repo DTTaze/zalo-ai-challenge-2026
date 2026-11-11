@@ -52,6 +52,38 @@ def test_rank_keeps_distinct_accented_names_without_customer_codes(tmp_path) -> 
     ]
 
 
+def test_rank_keeps_rows_without_codes_and_attaches_only_unique_names(tmp_path) -> None:
+    sales = pd.DataFrame({
+        "Mã KH": ["C1", None, "C2", None],
+        "Khách hàng": ["Nguyễn Văn A", "Nguyen Van A", "Tống An", "Tông An"],
+        "Tổng tiền": [100, 50, 200, 25],
+    })
+    result = execute_tool(_store(tmp_path, {"sales": sales}), {"tool": "rank", "args": {
+        "tables": ["sales"], "entity_col": "Khách hàng", "code_col": "Mã KH",
+        "entity_type": "customer", "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+        "output_format": "table", "k": 10,
+    }})
+    assert result["value"]["rows"] == [["Tống An", 200], ["Nguyễn Văn A", 150], ["Tông An", 25]]
+    assert result["total_entities"] == 3
+    assert result["evidence"]["missing_code_rows"] == 2
+    assert result["evidence"]["resolved_missing_code_rows"] == 1
+
+
+def test_rank_reports_name_shared_by_multiple_codes_when_code_is_missing(tmp_path) -> None:
+    sales = pd.DataFrame({
+        "Mã KH": ["C1", "C2", None],
+        "Khách hàng": ["Nguyễn Văn A", "Nguyễn Văn A", "Nguyen Van A"],
+        "Tổng tiền": [100, 200, 50],
+    })
+    result = execute_tool(_store(tmp_path, {"sales": sales}), {"tool": "rank", "args": {
+        "tables": ["sales"], "entity_col": "Khách hàng", "code_col": "Mã KH",
+        "entity_type": "customer", "metric": {"op": "sum", "column": "Tổng tiền", "number_kind": "money"},
+    }})
+    assert result["suggested_type"] == "unanswerable"
+    assert result["evidence"]["unanswerable_reason"] == "ambiguous_missing_entity_code"
+    assert result["evidence"]["candidate_codes"] == ["C1", "C2"]
+
+
 def test_debt_counts_distinct_accented_names_without_codes(tmp_path) -> None:
     orders = pd.DataFrame({
         "Mã đơn": ["A", "B"],

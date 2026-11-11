@@ -6,6 +6,8 @@ Ngày khảo sát 10/11/2026. Trạng thái: đang triển khai kế hoạch h�
 
 ## Trạng thái triển khai
 
+P3 đã sửa `rank` khi có cột mã nhưng một số dòng thiếu mã: không bỏ các dòng có tên và metric; nếu tên chuẩn khớp duy nhất một mã đã thấy thì nối vào mã đó, còn tên chưa có mã giữ thành nhóm riêng. Tên khớp nhiều mã trả `unanswerable` với các mã ứng viên thay vì gán tùy ý. `code_col` được kiểm tra qua alias như các cột khác. Ca hồi quy xác nhận tổng top có cả dòng thiếu mã, không gộp hai tên khác dấu và báo mơ hồ khi cần.
+
 P3 đã sửa `rank` dùng cùng khóa định danh giữ dấu với `aggregate` cho tên khách, mặt hàng và nhân viên khi không có mã thực thể. “Tống An” và “Tông An” không còn bị cộng chung; khác biệt hoa/thường, dấu câu được gom, còn tên không dấu chỉ nối với tên có dấu khi có đúng một ứng viên. Ca hồi quy kiểm tra thứ hạng và giá trị của cả bốn nhóm tên trên dữ liệu có va chạm dấu.
 
 P3 đã áp dụng cảnh báo cột snapshot trong manifest theo từng phép truy vấn của `aggregate.variants`, `compare`, `ratio`, `balance` và `rank`. Trước đây chỉ `aggregate` đơn lẻ kiểm tra ngày snapshot, nên một biến thể hoặc xếp hạng có thể dùng số dư của ngày khác. Ca hồi quy tạo cột nợ chỉ có tại 24/06/2026 và xác nhận mọi đường trả `unanswerable` khi hỏi 25/06, đồng thời giữ phần kết quả hợp lệ của biến thể trước trong bằng chứng.

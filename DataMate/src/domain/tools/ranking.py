@@ -8,7 +8,7 @@ from typing import Any
 import pandas as pd
 
 from src.data.data_store import BusinessStore
-from src.domain.tools.errors import ToolPlanError
+from src.domain.tools.errors import ToolDataError, ToolPlanError
 from src.domain.tools.query_engine import (
     _WALKIN_CUSTOMER_FOLDED, _SERVICE_FEE_FOLDED, _aggregate, _base_query,
     _fold_series, _identity_series, _invalid_money_in_selection, _is_name_label_column,
@@ -31,7 +31,7 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
         raise ToolPlanError("rank requires a metric object")
 
     if entity_type == "customer" and {"Là khách lẻ", "Định danh khách"}.issubset(df.columns):
-        df = df.loc[df["Là khách lẻ"].eq(0) & df["Định danh khách"].notna()]
+        df = df.loc[df["Là khách lẻ"].eq(0)]
     if entity_type == "item" and "Là mặt hàng" in df:
         df = df.loc[df["Là mặt hàng"].eq(1)]
     df = df[df[entity_col].notna() & (df[entity_col].astype(str).str.strip() != "")]
@@ -56,26 +56,44 @@ def rank_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
     if entity_type == "customer" and "Định danh khách" in df:
         code_col = "Định danh khách"
     rows = []
-    if code_col and code_col in df.columns:
-        sub_df = df[df[code_col].notna() & (df[code_col].astype(str).str.strip() != "")].copy()
-        sub_df["__dm_code_key__"] = sub_df[code_col].astype(str).str.strip()
-        for code_val, part in sub_df.groupby("__dm_code_key__", dropna=False, sort=False):
-            ent_val = _pick_canonical_label(part[entity_col])
-            val = _aggregate(part, metric)
-            rows.append({"entity": _plain(ent_val), "code": str(code_val), "value": val})
+    sub_df = df.copy()
+    name_entity = entity_type in {"customer", "item", "staff"} or _is_name_label_column(entity_col)
+    sub_df["__dm_entity_key__"] = (
+        _identity_series(sub_df[entity_col]) if name_entity else _fold_series(sub_df[entity_col])
+    )
+    if code_col:
+        code_col = _require_column(sub_df, code_col)
+        codes = sub_df[code_col].astype("string").str.strip()
+        codes = codes.mask(codes.str.casefold().isin({"", "nan", "none", "null", "-"}))
+        candidate_codes = {
+            key: set(part[code_col].astype("string").str.strip().dropna())
+            for key, part in sub_df.loc[codes.notna()].groupby("__dm_entity_key__", sort=False)
+        }
+        resolved_codes = codes.copy()
+        missing_codes = codes.isna()
+        for key in sub_df.loc[missing_codes, "__dm_entity_key__"].dropna().unique():
+            candidates = candidate_codes.get(key, set())
+            if len(candidates) > 1:
+                raise ToolDataError("ambiguous_missing_entity_code", {
+                    "entity": _pick_canonical_label(sub_df.loc[sub_df["__dm_entity_key__"].eq(key), entity_col]),
+                    "candidate_codes": sorted(candidates),
+                })
+            if candidates:
+                resolved_codes.loc[missing_codes & sub_df["__dm_entity_key__"].eq(key)] = next(iter(candidates))
+        evidence["missing_code_rows"] = int(missing_codes.sum())
+        evidence["resolved_missing_code_rows"] = int((missing_codes & resolved_codes.notna()).sum())
     else:
-        sub_df = df.copy()
-        name_entity = entity_type in {"customer", "item", "staff"} or _is_name_label_column(entity_col)
-        sub_df["__dm_entity_key__"] = (
-            _identity_series(sub_df[entity_col]) if name_entity else _fold_series(sub_df[entity_col])
-        )
-        for fkey, part in sub_df.groupby("__dm_entity_key__", dropna=False, sort=False):
-            if pd.isna(fkey) or fkey == "":
-                continue
-            ent_val = _pick_canonical_label(part[entity_col])
-            val = _aggregate(part, metric)
-            tie_code = unicodedata.normalize("NFC", str(ent_val)).casefold()
-            rows.append({"entity": _plain(ent_val), "code": tie_code, "value": val})
+        resolved_codes = pd.Series(pd.NA, index=sub_df.index, dtype="string")
+    sub_df["__dm_rank_key__"] = [
+        f"code:{code}" if pd.notna(code) else f"name:{name}"
+        for code, name in zip(resolved_codes, sub_df["__dm_entity_key__"])
+    ]
+    for _, part in sub_df.groupby("__dm_rank_key__", sort=False):
+        ent_val = _pick_canonical_label(part[entity_col])
+        val = _aggregate(part, metric)
+        group_codes = resolved_codes.loc[part.index].dropna()
+        tie_code = str(group_codes.iloc[0]) if not group_codes.empty else unicodedata.normalize("NFC", str(ent_val)).casefold()
+        rows.append({"entity": _plain(ent_val), "code": tie_code, "value": val})
 
     desc = args.get("sort", "desc") == "desc"
     def sort_key(row: dict[str, Any]) -> tuple[Any, str]:
