@@ -324,7 +324,13 @@ def compile_business_bundle(
     for tkey, df in ({} if normalized else tables).items():
         if tkey in collided_keys:
             continue
-        real_cols = tuple(c for c in df.columns if not c.startswith("__"))
+        # Source column order and entirely empty extra columns do not change
+        # a fragment. Use pre-parse emptiness: an invalid money cell may become
+        # null after parsing but its source column still has evidence to retain.
+        source_empty = set(manifest["tables"][tkey]["empty_columns"])
+        real_cols = tuple(sorted(
+            c for c in df.columns if not c.startswith("__") and c not in source_empty
+        ))
         source_family = _fragment_family(tkey, df)
         if source_family and real_cols and len(df) > 0:
             schema_groups[source_family, real_cols].append(tkey)
@@ -357,7 +363,7 @@ def compile_business_bundle(
             if not normalized:
                 manifest.setdefault("combined_tables", {})[cname] = {
                     "source_tables": list(tkeys), "rows": len(concat_df),
-                    "grouping_evidence": "period_or_part_fragment_with_identical_columns",
+                    "grouping_evidence": "period_or_part_fragment_with_matching_populated_source_columns",
                 }
             grouped_keys.update(tkeys)
             info = _summarize_df(concat_df, compact=use_compact)

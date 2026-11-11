@@ -329,13 +329,22 @@ def test_compiler_combines_only_tables_from_same_source_family(tmp_path) -> None
     business = split / "data" / "arbitrary_shop"
     business.mkdir(parents=True)
     (business / "sales_1.csv").write_text("Mã,Tiền,Qty\nS1,100,2\n", encoding="utf-8")
-    (business / "sales_2.csv").write_text("Mã,Tiền,Qty\nS2,200,3\n", encoding="utf-8")
+    (business / "sales_2.csv").write_text("Qty,Ghi chú,Tiền,Mã\n3,,200,S2\n", encoding="utf-8")
+    (business / "sales_3.csv").write_text("Mã,Tiền,Qty,Ghi chú\nS3,300,4,priority\n", encoding="utf-8")
     (business / "refunds.csv").write_text("Mã,Tiền\nR1,50\n", encoding="utf-8")
     (split / "rulebook.md").write_text("Quy tắc riêng", encoding="utf-8")
 
     meta = compile_business_bundle(split, "arbitrary_shop", tmp_path / "cache")
 
     assert meta["combined_keys"] == ["sales__ALL"]
+    assert meta["schema_manifest"]["combined_tables"]["sales__ALL"]["grouping_evidence"] == (
+        "period_or_part_fragment_with_matching_populated_source_columns"
+    )
+    assert "sales_3" in meta["table_keys"]
+    with open(meta["bundle_pkl"], "rb") as stream:
+        combined = pickle.load(stream)["combined_tables"]["sales__ALL"]
+    assert combined["Mã"].tolist() == ["S1", "S2"]
+    assert combined["Ghi chú"].isna().all()
     assert "refunds" in meta["table_keys"]
     assert "TABLES['refunds']" in meta["columns_directory"]
     mapping = execute_tool(BusinessStore(meta), {"tool": "column_mapping", "args": {"table": "sales__ALL"}})
@@ -365,6 +374,35 @@ def test_compiler_groups_period_sheets_but_keeps_returns_separate(tmp_path) -> N
         "orders__T01_2026", "orders__T02_2026",
     ]
     assert "TABLES['orders__Returns']" in meta["columns_directory"]
+
+
+def test_period_sheet_order_does_not_change_combined_totals(tmp_path) -> None:
+    split = tmp_path / "new_split"
+    for shop, months in (("first", (1, 2)), ("reordered", (2, 1))):
+        business = split / "data" / shop
+        business.mkdir(parents=True)
+        workbook = openpyxl.Workbook()
+        workbook.remove(workbook.active)
+        for month in months:
+            sheet = workbook.create_sheet(f"T{month:02d}_2026")
+            if month == 1:
+                sheet.append(["Mã", "Tiền"])
+                sheet.append(["A", 100])
+            else:
+                sheet.append(["Tiền", "Mã"])
+                sheet.append([200, "B"])
+        workbook.save(business / "orders.xlsx")
+
+    totals = []
+    for shop in ("first", "reordered"):
+        meta = compile_business_bundle(split, shop, tmp_path / "cache")
+        assert meta["combined_keys"] == ["orders__ALL"]
+        result = execute_tool(BusinessStore(meta), {"tool": "aggregate", "args": {
+            "tables": ["orders__ALL"],
+            "metric": {"op": "sum", "column": "Tiền", "number_kind": "money"},
+        }})
+        totals.append(result["value"])
+    assert totals == [300, 300]
 
 
 def test_compiler_keeps_sources_with_colliding_table_names(tmp_path) -> None:

@@ -37,6 +37,8 @@ The cache stamp includes the selected normalization mode's version, the schema v
 
 When querying a source fragment, negative quantity return rows can affect sibling fragments only when `combined_tables.source_tables` links them in the manifest. This prevents an unrelated table with the same column names and order IDs from changing revenue. Bundles predating source group manifests retain a compatibility lookup.
 
+Period and part fragments are grouped by column names populated in the source. Column order and entirely empty extra source columns do not change the grouping; a column whose values fail parsing still counts as populated so its error provenance survives. Populated extra columns keep a fragment separate.
+
 For shops that state product-specific unit equations in their README, the common compiler stores resolved rules and source line numbers in the manifest. `convert_units` can use these rules from product, unit, and quantity columns, or continue using an explicit factor column. Missing, conflicting, or incompatible rules produce `unanswerable` evidence.
 
 The legacy `lot_inventory_as_of` tool reconstructs inventory from dated receipts and sales. When a lot has a returned quantity without a return date, it reports `missing_return_date` for an affected cutoff and identifies the lot in its evidence. It does not assign a date to that return.
