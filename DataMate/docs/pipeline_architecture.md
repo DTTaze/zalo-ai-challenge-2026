@@ -57,6 +57,8 @@ Text grouping in `aggregate` and customer grouping without customer codes in `de
 
 ## Current validation and remaining work
 
+`aggregate.weighted_avg` computes quantity weighted receipt prices from explicitly mapped unit price and quantity columns. Receipt status filters must exclude cancelled receipts; selected rows with missing prices or nonpositive or missing quantities raise a plan error instead of silently changing the denominator.
+
 - `python -m pytest -q` checks readers, normalization, tool queries, provider adapters, pipeline resume, budget behavior, and output contracts. Targeted tests live in `tests/test_profiler_ingestion.py`, `tests/test_query_tools.py`, `tests/test_question_budget.py`, and `tests/test_pipeline.py`.
 - `python -m scripts.generate_tools_reference --check` verifies that the tool reference matches the registry.
 - `python -m scripts.benchmark.audit_ingestion --output benchmarks/ingestion_audit.json` cold compiles all 30 train and 14 public shops in a temporary cache, checks row accounting and public normalization audit, confirms warm cache reuse, and builds each query catalog. The latest report has 44/44 shops passing, zero unaccounted source rows, and zero unresolved public normalization rows. Its timing totals cover compile and cache lookup separately; catalog build time is recorded per shop.

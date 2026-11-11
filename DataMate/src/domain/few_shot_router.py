@@ -198,12 +198,15 @@ _EXEMPLAR_BANK: list[dict[str, Any]] = [
             "tool": "aggregate",
             "args": {
                 "tables": ["<bảng_nhập_hàng>"],
-                "filters": [{"column": "<cột_tên_hàng>", "op": "contains", "value": "tên sản phẩm"}],
+                "filters": [
+                    {"column": "<cột_tên_hàng>", "op": "contains", "value": "tên sản phẩm"},
+                    {"column": "<cột_trạng_thái_phiếu>", "op": "not_contains", "value": "huỷ"},
+                ],
                 "period": {"column": "<cột_ngày>", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
-                "metric": {"op": "avg", "column": "<cột_đơn_giá>", "number_kind": "money", "round_decimals": 0}
+                "metric": {"op": "weighted_avg", "columns": ["<cột_đơn_giá>", "<cột_số_lượng_nhập>"], "number_kind": "money", "second_number_kind": "qty", "round_decimals": 0}
             }
         },
-        "note": "Đơn giá bình quân = dùng metric op='avg' trên cột Đơn giá (hoặc tổng tiền chia tổng số lượng)."
+        "note": "Giá nhập bình quân = tổng (đơn giá × số lượng nhập) chia tổng số lượng nhập; bỏ phiếu huỷ theo rulebook."
     },
     {
         "id": "order_count_temporal",

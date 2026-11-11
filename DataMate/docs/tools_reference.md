@@ -64,7 +64,7 @@ Guide example (placeholders are illustrative):
 
 ## `aggregate`
 
-Tổng hợp số, đếm, trung bình hoặc nhóm; hỗ trợ filter, period, join, prep và variants.
+Tổng hợp số, đếm, trung bình, bình quân gia quyền hoặc nhóm; hỗ trợ filter, period, join, prep và variants.
 
 Parameters:
 
@@ -123,7 +123,7 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"tables":["..."],"prep":{"ffill_group_by":"mã_đơn","ffill":["ngày","trạng_thái"],"dedupe_exact":true},"join":{"table":"...","left_on":"...","right_on":"...","columns":["..."]},"filters":[{"column":"...","op":"eq|neq|in|contains|not_contains|gt|gte|lt|lte|is_null|not_null","value":"..."}],"period":{"column":"...","from":"YYYY-MM-DD","to":"YYYY-MM-DD"},"metric":{"op":"sum|count_rows|count_distinct|avg|min|max|sum_product|sum_difference","column":"...","number_kind":"money|qty|plain"},"group_by":["..."],"sort":"desc","limit":10}
+{"tables":["..."],"prep":{"ffill_group_by":"mã_đơn","ffill":["ngày","trạng_thái"],"dedupe_exact":true},"join":{"table":"...","left_on":"...","right_on":"...","columns":["..."]},"filters":[{"column":"...","op":"eq|neq|in|contains|not_contains|gt|gte|lt|lte|is_null|not_null","value":"..."}],"period":{"column":"...","from":"YYYY-MM-DD","to":"YYYY-MM-DD"},"metric":{"op":"sum|count_rows|count_distinct|avg|weighted_avg|min|max|sum_product|sum_difference","column":"...","columns":["đơn_giá","số_lượng"],"number_kind":"money|qty|plain"},"group_by":["..."],"sort":"desc","limit":10}
 ```
 
 ## `compare`

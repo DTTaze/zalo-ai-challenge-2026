@@ -18,7 +18,7 @@ from src.domain.tools.errors import ToolPlanError
 from src.domain.tools.serialization import plain as _plain
 
 
-_METRICS = {"count_rows", "count_distinct", "sum", "avg", "min", "max", "sum_product", "sum_difference"}
+_METRICS = {"count_rows", "count_distinct", "sum", "avg", "weighted_avg", "min", "max", "sum_product", "sum_difference"}
 _FILTERS = {"eq", "neq", "in", "not_in", "nin", "contains", "not_contains", "gt", "gte", "lt", "lte", "is_null", "not_null", "shift", "between"}
 
 
@@ -792,6 +792,23 @@ def _aggregate(df: pd.DataFrame, metric: dict[str, Any]) -> Any:
         return len(df)
     if op == "count_distinct":
         return int(df[_require_column(df, metric.get("column"))].nunique(dropna=True))
+    if op == "weighted_avg":
+        columns = metric.get("columns")
+        if not isinstance(columns, list) or len(columns) != 2:
+            raise ToolPlanError("weighted_avg needs price and quantity columns")
+        prices = _numeric(df[_require_column(df, columns[0])], metric.get("number_kind", "money"))
+        weights = _numeric(df[_require_column(df, columns[1])], metric.get("second_number_kind", "qty"))
+        if prices.isna().any() or weights.isna().any() or weights.le(0).any():
+            raise ToolPlanError("weighted_avg requires valid prices and positive quantities on every selected row")
+        if weights.empty:
+            raise ToolPlanError("weighted_avg has no selected rows")
+        result = float((prices * weights).sum() / weights.sum())
+        decimals = metric.get("round_decimals")
+        if decimals is not None:
+            if not isinstance(decimals, int) or decimals not in {0, 1, 2, 3, 4}:
+                raise ToolPlanError("round_decimals must be an integer from 0 to 4")
+            return round_half_up(result, decimals)
+        return _plain(result)
     values = _metric_series(df, metric).dropna()
     if values.empty:
         raise ToolPlanError("Metric column has no valid numeric values after filtering")
@@ -831,9 +848,9 @@ def _invalid_money_in_selection(
 ) -> dict[str, Any] | None:
     """Find source cells whose failed money parse survives the query filters."""
     op = metric.get("op")
-    if op not in {"sum", "avg", "min", "max", "sum_product", "sum_difference"}:
+    if op not in {"sum", "avg", "weighted_avg", "min", "max", "sum_product", "sum_difference"}:
         return None
-    raw_columns = metric.get("columns") if op in {"sum_product", "sum_difference"} else [metric.get("column")]
+    raw_columns = metric.get("columns") if op in {"sum_product", "sum_difference", "weighted_avg"} else [metric.get("column")]
     if not isinstance(raw_columns, list):
         return None
     money_columns = [

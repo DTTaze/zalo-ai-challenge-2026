@@ -25,7 +25,7 @@ def build_tool_guide() -> str:
         "Quy tắc bắt buộc:",
         "1. BÁN CHẠY NHẤT / BÁN NHIỀU NHẤT (Rulebook §3): Xếp theo SỐ LƯỢNG (cột 'Quy ra ĐV lẻ', 'so_luong', 'Số lượng sản phẩm'), TUYỆT ĐỐI KHÔNG xếp theo Doanh thu / Thành tiền trừ khi hỏi rõ 'doanh thu cao nhất'.",
         "2. BẢNG CÔNG NỢ / TOP KHÁCH NỢ: Cột 1 LUÔN LẤY TÊN KHÁCH HÀNG (từ cột Tên/Đối tác/Bên mua), chỉ dùng mã khách nếu hoàn toàn không có cột tên.",
-        "3. ĐƠN GIÁ BÌNH QUÂN / GIÁ NHẬP BÌNH QUÂN: Lấy tổng tiền chia tổng số lượng, không lấy sum(Thành tiền).",
+        "3. GIÁ NHẬP BÌNH QUÂN: dùng weighted_avg với [đơn giá, số lượng nhập] sau khi loại phiếu huỷ; không lấy trung bình cộng các đơn giá.",
         "4. Chỉ dùng tên bảng/cột có trong danh mục. Không bịa đặt.",
         "5. Sau kết quả tool: nếu đủ dữ liệu trả mode=final; nếu thiếu bằng chứng gọi tool khác hoặc mode=python.",
     ))
