@@ -89,16 +89,19 @@ def test_readme_unit_conversion_rejects_mixed_base_units(tmp_path) -> None:
     assert result["evidence"]["unanswerable_reason"] == "incompatible_base_units"
 
 
-def test_convert_units_refuses_already_converted_quantity(tmp_path) -> None:
+@pytest.mark.parametrize("quantity_column", [
+    "Số lượng quy đổi", "Số lượng lẻ", "SL lẻ", "SL (ĐV cơ bản)",
+])
+def test_convert_units_refuses_already_converted_quantity(tmp_path, quantity_column) -> None:
     bundle = tmp_path / "bundle.pkl"
     with bundle.open("wb") as stream:
         pickle.dump({"tables": {"sales": pd.DataFrame({
-            "Số lượng quy đổi": [24], "Hệ số": [24],
+            quantity_column: [24], "Hệ số": [24],
         })}, "combined_tables": {}}, stream)
 
     with pytest.raises(ToolPlanError, match="already converted"):
         execute_tool(BusinessStore({"bundle_pkl": str(bundle)}), {"tool": "convert_units", "args": {
-            "tables": ["sales"], "quantity_column": "Số lượng quy đổi", "factor_column": "Hệ số",
+            "tables": ["sales"], "quantity_column": quantity_column, "factor_column": "Hệ số",
         }})
 
 

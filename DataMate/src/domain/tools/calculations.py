@@ -107,7 +107,9 @@ def convert_units_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
     qty_token = re.sub(r"[^a-z0-9]", "", "".join(
         char for char in folded_qty if unicodedata.category(char) != "Mn"
     ))
-    if any(token in qty_token for token in ("quydoi", "coban", "basequantity", "baseqty")):
+    if any(token in qty_token for token in ("quydoi", "coban", "basequantity", "baseqty")) or qty_token in {
+        "soluongle", "slle",
+    }:
         raise ToolPlanError("Quantity column is already converted; use aggregate instead")
     quantities = _numeric(df[qty_col], "qty")
     if args.get("factor_column"):

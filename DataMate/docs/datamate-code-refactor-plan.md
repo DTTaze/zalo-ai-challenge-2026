@@ -6,7 +6,7 @@ Ngày khảo sát 10/11/2026. Trạng thái: đang triển khai kế hoạch h�
 
 ## Trạng thái triển khai
 
-P3 đã đổi `convert_units` để các dòng sau filter có số lượng thiếu/không parse được hoặc hệ số thiếu/không dương trả `unanswerable` với số dòng và ví dụ file/sheet/dòng nguồn, thay vì ném lỗi kế hoạch không có bằng chứng. Khi filter bỏ dòng lỗi, phép quy đổi vẫn chạy trên tập hợp lệ. Ca hồi quy giữ nguyên dạng giá trị nguồn trong evidence và xác nhận cả hai đường.
+P3 đã đổi `convert_units` để các dòng sau filter có số lượng thiếu/không parse được hoặc hệ số thiếu/không dương trả `unanswerable` với số dòng và ví dụ file/sheet/dòng nguồn, thay vì ném lỗi kế hoạch không có bằng chứng. Khi filter bỏ dòng lỗi, phép quy đổi vẫn chạy trên tập hợp lệ. Ca hồi quy giữ nguyên dạng giá trị nguồn trong evidence và xác nhận cả hai đường. Tool còn từ chối nhân hệ số thêm với `Số lượng lẻ`, `SL lẻ`, `SL (ĐV cơ bản)` vì README train/public ghi các cột này đã ở đơn vị cơ bản.
 
 P2/P3 đã nhận diện các header trạng thái chung `Trạng thái`, `Tình trạng`, `Xử lý`, `Status` là trạng thái đơn khi bảng có vai trò bán/đơn/hoá đơn; ở bảng khác manifest ghi `order_status_role_not_verified`. Header trùng vai trò tiếp tục được ghi conflict. Nguồn thực `biz_110/danh_sach_hoa_don.csv` xác nhận `Status` là trạng thái đơn; 15 dòng `Chờ giao` nay được xếp `đang giao` theo bốn trạng thái của rulebook, không còn nhãn chưa xác định trong profile. `dev_010/don_hang.csv` xác nhận alias `Xử lý`. Đã tăng phiên bản cache cả đường common và legacy vì classifier trạng thái dùng chung.
 
