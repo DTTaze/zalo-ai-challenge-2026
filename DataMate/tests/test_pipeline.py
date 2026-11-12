@@ -103,6 +103,10 @@ def test_finalize_fills_only_selected_missing_questions(tmp_path):
     store.load(resume=False)
     store.finalize([{"id": "a"}, {"id": "b"}], {}, fill_ids={"b"})
     assert json.loads(store.output.read_text()) == {"id": "b", "type": "abstain"}
+    trace = json.loads((store.logs / "b.json").read_text(encoding="utf-8"))
+    assert trace["answer"] == {"type": "abstain"}
+    assert isinstance(trace["elapsed_ms"], int)
+    assert all(key in trace for key in ("thinking", "code", "output"))
 
 
 @pytest.mark.asyncio
@@ -232,6 +236,27 @@ async def test_budget_exhaustion_abstains_without_stopping_batch(dataset):
     trace = json.loads((logs / "q0.json").read_text(encoding="utf-8"))
     assert trace["status"] == "abstained_on_budget"
     assert trace["model_calls"] == 1
+    assert trace["answer"] == {"type": "abstain"}
+    assert isinstance(trace["elapsed_ms"], int)
+    assert all(key in trace for key in ("thinking", "code", "output"))
+
+
+@pytest.mark.asyncio
+async def test_unexpected_solver_error_still_writes_submission_trace_schema(dataset):
+    split, output, logs = dataset
+
+    async def solve(question, **kwargs):
+        raise RuntimeError("solver failed")
+
+    await BatchPipeline(FakeFactory(solve)).run(
+        split, output, logs, replace(DataMateConfig(), llm_backend="local_vllm"),
+        question_ids={"q0"}, resume=False,
+    )
+
+    trace = json.loads((logs / "q0.json").read_text(encoding="utf-8"))
+    assert trace["answer"] == {"type": "abstain"}
+    assert isinstance(trace["elapsed_ms"], int)
+    assert all(key in trace for key in ("thinking", "code", "output"))
 
 
 @pytest.mark.asyncio

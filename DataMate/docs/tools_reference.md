@@ -64,7 +64,7 @@ Guide example (placeholders are illustrative):
 
 ## `aggregate`
 
-Tổng hợp số, đếm, trung bình hoặc nhóm; hỗ trợ filter, period, join, prep và variants.
+Tổng hợp số, đếm, trung bình, bình quân gia quyền hoặc nhóm; hỗ trợ filter, period, join (khóa đơn hoặc 1–3 cột song song), prep và variants.
 
 Parameters:
 
@@ -123,7 +123,7 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"tables":["..."],"prep":{"ffill_group_by":"mã_đơn","ffill":["ngày","trạng_thái"],"dedupe_exact":true},"join":{"table":"...","left_on":"...","right_on":"...","columns":["..."]},"filters":[{"column":"...","op":"eq|neq|in|contains|not_contains|gt|gte|lt|lte|is_null|not_null","value":"..."}],"period":{"column":"...","from":"YYYY-MM-DD","to":"YYYY-MM-DD"},"metric":{"op":"sum|count_rows|count_distinct|avg|min|max|sum_product|sum_difference","column":"...","number_kind":"money|qty|plain"},"group_by":["..."],"sort":"desc","limit":10}
+{"tables":["..."],"prep":{"ffill_group_by":"mã_đơn","ffill":["ngày","trạng_thái"],"dedupe_exact":true},"join":{"table":"...","left_on":"...","right_on":"...","columns":["..."]},"filters":[{"column":"...","op":"eq|neq|in|contains|not_contains|gt|gte|lt|lte|is_null|not_null","value":"..."}],"period":{"column":"...","from":"YYYY-MM-DD","to":"YYYY-MM-DD"},"metric":{"op":"sum|count_rows|count_distinct|avg|weighted_avg|min|max|sum_product|sum_difference","column":"...","columns":["đơn_giá","số_lượng"],"number_kind":"money|qty|plain"},"group_by":["..."],"sort":"desc","limit":10}
 ```
 
 ## `compare`
@@ -250,7 +250,7 @@ Guide example (placeholders are illustrative):
 
 ## `lookup`
 
-Xem vài dòng của các cột đã chọn sau lọc.
+Xem vài dòng của các cột đã chọn sau lọc; join có thể dùng left_on/right_on là danh sách khóa cùng thứ tự.
 
 Parameters:
 
@@ -374,7 +374,7 @@ Guide example (placeholders are illustrative):
 
 ## `convert_units`
 
-Nhân số lượng với hệ số quy đổi và cộng tổng.
+Quy đổi số lượng theo hệ số trên dòng, quy tắc README hoặc unit_conversion trỏ tới bảng sản phẩm + đơn vị; chỉ cộng khi mọi dòng cùng đơn vị cơ bản, báo thiếu hay mâu thuẫn quy tắc.
 
 Parameters:
 
@@ -391,17 +391,28 @@ Parameters:
     "factor_column": {
       "type": "string"
     },
+    "product_column": {
+      "type": "string"
+    },
+    "unit_column": {
+      "type": "string"
+    },
+    "unit_conversion": {
+      "type": "object"
+    },
     "filters": {
       "type": "array"
     },
     "period": {
       "type": "object"
+    },
+    "round_decimals": {
+      "type": "integer"
     }
   },
   "required": [
     "tables",
-    "quantity_column",
-    "factor_column"
+    "quantity_column"
   ],
   "additionalProperties": true
 }
@@ -410,7 +421,7 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"tables":["..."],"quantity_column":"...","factor_column":"..."}
+{"tables":["..."],"quantity_column":"...","product_column":"...","unit_column":"..."}
 ```
 
 ## `balance`
@@ -445,7 +456,7 @@ Guide example (placeholders are illustrative):
 
 ## `rank`
 
-Xếp hạng khách, sản phẩm hoặc nhân viên; tự gom biến thể tên theo entity_type.
+Xếp hạng metric trên các dòng đã chọn và gom biến thể tên theo entity_type; topping_split tách món và topping ghi chung ô khi README xác nhận; câu hỏi doanh thu theo rulebook dùng revenue_clean mode=rank để loại cả đơn huỷ/trả.
 
 Parameters:
 
@@ -494,6 +505,9 @@ Parameters:
         "object",
         "string"
       ]
+    },
+    "topping_split": {
+      "type": "object"
     },
     "output_format": {
       "type": "string"
@@ -557,20 +571,38 @@ Parameters:
     "status_col": {
       "type": "string"
     },
+    "channel_col": {
+      "type": "string"
+    },
     "customer_col": {
+      "type": "string"
+    },
+    "customer_code_col": {
       "type": "string"
     },
     "customer_name_col": {
       "type": "string"
     },
+    "customer_lookup": {
+      "type": "object"
+    },
     "customer_filter": {
       "type": "string"
+    },
+    "debt_method_values": {
+      "type": "array"
     },
     "period": {
       "type": "object"
     },
     "cutoff_date": {
       "type": "string"
+    },
+    "as_of_date": {
+      "type": "string"
+    },
+    "round_decimals": {
+      "type": "integer"
     },
     "mode": {
       "type": "string"
@@ -587,7 +619,13 @@ Parameters:
   },
   "required": [
     "order_table",
-    "payment_table"
+    "payment_table",
+    "order_id_col",
+    "payment_order_id_col",
+    "order_total_col",
+    "payment_amount_col",
+    "order_date_col",
+    "payment_date_col"
   ],
   "additionalProperties": true
 }
@@ -596,12 +634,12 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"order_table":"...","payment_table":"...","order_id_col":"...","payment_order_id_col":"...","order_date_col":"...","payment_date_col":"...","order_total_col":"...","payment_amount_col":"...","customer_col":"...","period":{...},"cutoff_date":"...","mode":"both|debt_added|repayment|total_outstanding|debtor_count|outstanding_top_k"}
+{"order_table":"...","payment_table":"...","order_id_col":"...","payment_order_id_col":"...","order_date_col":"...","payment_date_col":"...","order_total_col":"...","payment_amount_col":"...","customer_col":"...","period":{"kind":"this_month","as_of_date":"YYYY-MM-DD"},"mode":"debt_added"}
 ```
 
 ## `lot_inventory_as_of`
 
-Tồn lô tại ngày hỏi; có thể lọc SKU và số ngày tới hạn dùng.
+Tồn lô tại ngày hỏi từ bảng đã chuẩn hóa hoặc mapping bảng lô và chuyển động tường minh; báo dữ liệu sự kiện thiếu.
 
 Parameters:
 
@@ -617,6 +655,60 @@ Parameters:
     },
     "sku": {
       "type": "string"
+    },
+    "lots_table": {
+      "type": "string"
+    },
+    "movements_table": {
+      "type": "string"
+    },
+    "lot_id_col": {
+      "type": "string"
+    },
+    "received_date_col": {
+      "type": "string"
+    },
+    "received_quantity_col": {
+      "type": "string"
+    },
+    "movement_lot_id_col": {
+      "type": "string"
+    },
+    "sale_date_col": {
+      "type": "string"
+    },
+    "sold_quantity_col": {
+      "type": "string"
+    },
+    "return_quantity_col": {
+      "type": "string"
+    },
+    "return_date_col": {
+      "type": "string"
+    },
+    "status_col": {
+      "type": "string"
+    },
+    "receipt_date_lookup": {
+      "type": "object"
+    },
+    "sale_date_lookup": {
+      "type": "object"
+    },
+    "return_date_lookup": {
+      "type": "object"
+    },
+    "status_lookup": {
+      "type": "object"
+    },
+    "sku_col": {
+      "type": "string"
+    },
+    "expiry_date_col": {
+      "type": "string"
+    },
+    "unit_cost_col": {
+      "type": "string"
     }
   },
   "required": [
@@ -629,12 +721,12 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"as_of_date":"YYYY-MM-DD","expiry_days":30,"sku":"..."}
+{"as_of_date":"YYYY-MM-DD","lots_table":"...","movements_table":"...","lot_id_col":"...","received_date_col":"...","received_quantity_col":"...","movement_lot_id_col":"...","sale_date_col":"...","sold_quantity_col":"...","return_quantity_col":"...","return_date_col":"..."}
 ```
 
 ## `phone_debt_as_of`
 
-Dư nợ điện thoại và các kỳ góp quá hạn tại ngày hỏi.
+Dư nợ điện thoại và các kỳ góp quá hạn tại ngày hỏi; bundle chung nhận mapping sổ hợp đồng/khoản trả. Dùng initial_debt_col hoặc total_col + down_payment_col; lịch góp cần số kỳ, tiền mỗi kỳ và ngày hạn góp.
 
 Parameters:
 
@@ -647,6 +739,48 @@ Parameters:
     },
     "order_id": {
       "type": "string"
+    },
+    "contracts_table": {
+      "type": "string"
+    },
+    "payments_table": {
+      "type": "string"
+    },
+    "order_id_col": {
+      "type": "string"
+    },
+    "payment_order_id_col": {
+      "type": "string"
+    },
+    "purchase_date_col": {
+      "type": "string"
+    },
+    "initial_debt_col": {
+      "type": "string"
+    },
+    "total_col": {
+      "type": "string"
+    },
+    "down_payment_col": {
+      "type": "string"
+    },
+    "payment_date_col": {
+      "type": "string"
+    },
+    "payment_amount_col": {
+      "type": "string"
+    },
+    "ffill_order_id": {
+      "type": "boolean"
+    },
+    "installment_count_col": {
+      "type": "string"
+    },
+    "installment_amount_col": {
+      "type": "string"
+    },
+    "due_day_col": {
+      "type": "string"
     }
   },
   "required": [
@@ -659,12 +793,12 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"as_of_date":"YYYY-MM-DD","order_id":"..."}
+{"as_of_date":"YYYY-MM-DD","contracts_table":"...","order_id_col":"...","purchase_date_col":"...","initial_debt_col":"...","payment_date_col":"...","payment_amount_col":"...","installment_count_col":"...","installment_amount_col":"...","due_day_col":"..."}
 ```
 
 ## `revenue_clean`
 
-Doanh thu, đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy.
+Doanh thu, đơn hợp lệ, xếp hạng tiền hoặc số lượng cơ bản trên đơn hợp lệ, tỷ lệ hủy và so sánh sau khử trùng/loại trả hủy; rank có thể dùng topping_split cho món ghép và metric.unit_conversion cho số lượng thô; trả unanswerable nếu trạng thái hoặc hệ số cần dùng chưa rõ.
 
 Parameters:
 
@@ -690,6 +824,9 @@ Parameters:
     "return_table": {
       "type": "string"
     },
+    "return_order_id_col": {
+      "type": "string"
+    },
     "filters": {
       "type": "array"
     },
@@ -711,6 +848,18 @@ Parameters:
     "mode": {
       "type": "string"
     },
+    "metric_mode": {
+      "type": "string"
+    },
+    "compare_mode": {
+      "type": "string"
+    },
+    "dedupe_exact": {
+      "type": "boolean"
+    },
+    "round_decimals": {
+      "type": "integer"
+    },
     "prep": {
       "type": "object"
     },
@@ -719,6 +868,30 @@ Parameters:
     },
     "customer_col": {
       "type": "string"
+    },
+    "entity_col": {
+      "type": "string"
+    },
+    "code_col": {
+      "type": "string"
+    },
+    "entity_type": {
+      "type": "string"
+    },
+    "metric": {
+      "type": "object"
+    },
+    "topping_split": {
+      "type": "object"
+    },
+    "k": {
+      "type": "integer"
+    },
+    "sort": {
+      "type": "string"
+    },
+    "table_columns": {
+      "type": "array"
     }
   },
   "required": [
@@ -731,5 +904,5 @@ Parameters:
 Guide example (placeholders are illustrative):
 
 ```text
-{"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","filters":[...],"period":{...},"shift":{...},"threshold":0,"variants":[...],"mode":"revenue|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list"}
+{"tables":["..."],"order_id_col":"...","date_col":"...","amount_col":"...","status_col":"...","return_table":"...","return_order_id_col":"...","filters":[...],"period":{...},"mode":"revenue|rank|order_count|avg_order_value|cancel_rate|compare_percent|compare_diff|peak_day|lowest_day|count_days_gte|list","entity_col":"...","entity_type":"customer|item|staff","metric":{"op":"sum","column":"Số lượng lẻ","number_kind":"qty"}}
 ```

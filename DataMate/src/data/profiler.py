@@ -196,6 +196,7 @@ def compile_business_bundle(
 ) -> dict[str, Any]:
     """Compile and cache all files of one business into fast pickle + prompt schema digest."""
     from src.data.common_normalizer import COMMON_VERSION, normalize_common_tables
+    from src.data.unit_rules import parse_readme_unit_rules
     from src.data.column_lineage import attach_source_candidates
     from src.data.row_lineage import audit_normalized_source_rows
     from src.data.schema_normalizer import SCHEMA_VERSION, NORMALIZER_VERSION, normalize_business_tables
@@ -212,7 +213,8 @@ def compile_business_bundle(
             with source.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256")
             fingerprint.update(digest.digest())
-    stamp = f"{normalization_mode}:{SCHEMA_VERSION}:{NORMALIZER_VERSION}:common-{COMMON_VERSION}:{fingerprint.hexdigest()}"
+    mode_version = f"legacy-{NORMALIZER_VERSION}" if normalized else f"common-{COMMON_VERSION}"
+    stamp = f"{normalization_mode}:{SCHEMA_VERSION}:{mode_version}:{fingerprint.hexdigest()}"
     out_dir = cache_root / split_dir.name / business_id
     meta_pkl = out_dir / "meta.pkl"
     if not force_rebuild and meta_pkl.is_file():
@@ -308,6 +310,7 @@ def compile_business_bundle(
         sqlite_files = {name: str(normalized_sqlite.resolve()) for name in sqlite_names}
     else:
         tables, manifest = normalize_common_tables(tables)
+        manifest["unit_rules"] = parse_readme_unit_rules(readme_text)
         manifest["dropped_summary_rows"] = dropped_notes
         _normalize_workshop_tables(tables)
         for table, frame in tables.items():
@@ -321,7 +324,13 @@ def compile_business_bundle(
     for tkey, df in ({} if normalized else tables).items():
         if tkey in collided_keys:
             continue
-        real_cols = tuple(c for c in df.columns if not c.startswith("__"))
+        # Source column order and entirely empty extra columns do not change
+        # a fragment. Use pre-parse emptiness: an invalid money cell may become
+        # null after parsing but its source column still has evidence to retain.
+        source_empty = set(manifest["tables"][tkey]["empty_columns"])
+        real_cols = tuple(sorted(
+            c for c in df.columns if not c.startswith("__") and c not in source_empty
+        ))
         source_family = _fragment_family(tkey, df)
         if source_family and real_cols and len(df) > 0:
             schema_groups[source_family, real_cols].append(tkey)
@@ -354,7 +363,7 @@ def compile_business_bundle(
             if not normalized:
                 manifest.setdefault("combined_tables", {})[cname] = {
                     "source_tables": list(tkeys), "rows": len(concat_df),
-                    "grouping_evidence": "period_or_part_fragment_with_identical_columns",
+                    "grouping_evidence": "period_or_part_fragment_with_matching_populated_source_columns",
                 }
             grouped_keys.update(tkeys)
             info = _summarize_df(concat_df, compact=use_compact)

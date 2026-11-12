@@ -26,6 +26,20 @@ from src.domain.rulebook import CalendarResolver, ParsedRulebook
 logger = logging.getLogger("datamate.pipeline")
 
 
+def _complete_submission_trace(
+    prediction: dict[str, Any], trace: dict[str, Any], elapsed_sec: float,
+) -> dict[str, Any]:
+    """Keep every persisted trace usable even when the solver fails early."""
+    trace["id"] = prediction["id"]
+    trace["answer"] = {key: value for key, value in prediction.items() if key != "id"}
+    if not isinstance(trace.get("elapsed_ms"), int):
+        trace["elapsed_ms"] = int(round(elapsed_sec * 1000))
+    for key in ("thinking", "code", "output"):
+        trace.setdefault(key, None)
+    trace.setdefault("final_answer", prediction)
+    return trace
+
+
 class BatchPipeline:
     """Coordinate a batch with replaceable backend and checkpoint dependencies.
 
@@ -198,6 +212,9 @@ class BatchPipeline:
 
                 trace_log["model_calls"] = budget.model_calls
                 trace_log["question_budget"] = budget.summary()
+                trace_log = _complete_submission_trace(
+                    pred, trace_log, budget.summary()["elapsed_sec"],
+                )
 
                 async with write_lock:
                     existing_preds[q_item["id"]] = pred

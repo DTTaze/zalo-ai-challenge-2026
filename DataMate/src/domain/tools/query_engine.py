@@ -14,11 +14,11 @@ from src.data.data_store import BusinessStore
 from src.data.dm_helpers import parse_datetime_scalar, to_datetime, to_money, to_qty
 from src.domain.period_tools import resolve_period
 from src.domain.sanitizer import round_half_up
-from src.domain.tools.errors import ToolPlanError
+from src.domain.tools.errors import ToolDataError, ToolPlanError
 from src.domain.tools.serialization import plain as _plain
 
 
-_METRICS = {"count_rows", "count_distinct", "sum", "avg", "min", "max", "sum_product", "sum_difference"}
+_METRICS = {"count_rows", "count_distinct", "sum", "avg", "weighted_avg", "min", "max", "sum_product", "sum_difference"}
 _FILTERS = {"eq", "neq", "in", "not_in", "nin", "contains", "not_contains", "gt", "gte", "lt", "lte", "is_null", "not_null", "shift", "between"}
 
 
@@ -64,6 +64,18 @@ def _require_column(df: pd.DataFrame, name: Any) -> str:
     raise ToolPlanError(f"Column {name!r} is not present. Available: {list(df.columns)}")
 
 
+def _join_columns(df: pd.DataFrame, names: Any) -> list[str]:
+    """Resolve one or several ordered join columns without dropping key parts."""
+    if isinstance(names, str):
+        names = [names]
+    if not isinstance(names, list) or not 1 <= len(names) <= 3 or not all(isinstance(name, str) for name in names):
+        raise ToolPlanError("Join keys must be a column or a list of 1 to 3 columns")
+    resolved = [_require_column(df, name) for name in names]
+    if len(set(resolved)) != len(resolved):
+        raise ToolPlanError("Join key columns must be distinct")
+    return resolved
+
+
 def _numeric(series: pd.Series, kind: str) -> pd.Series:
     if kind not in {"money", "qty", "plain"}:
         raise ToolPlanError("number_kind must be money, qty, or plain")
@@ -89,6 +101,77 @@ def _fold_series(series: pd.Series) -> pd.Series:
     uniq = s_str.dropna().unique()
     mapping = {val: _fold_text_scalar(val) for val in uniq}
     return s_str.map(mapping)
+
+
+def _identity_scalar(value: Any) -> str:
+    """Ignore case, whitespace, and punctuation without losing Vietnamese letters."""
+    if pd.isna(value):
+        return ""
+    normalized = unicodedata.normalize("NFC", str(value)).casefold()
+    return "".join(
+        char for char in normalized
+        if not char.isspace() and not unicodedata.category(char).startswith("P")
+    )
+
+
+def _identity_series(series: pd.Series) -> pd.Series:
+    """Attach an unaccented spelling only when it has one accented candidate."""
+    s_str = series.astype("string")
+    keys = {value: _identity_scalar(value) for value in s_str.dropna().unique()}
+    accented_by_fold: dict[str, set[str]] = {}
+    for key in keys.values():
+        folded = _fold_text_scalar(key)
+        if key != folded:
+            accented_by_fold.setdefault(folded, set()).add(key)
+    mapping = {}
+    for value, key in keys.items():
+        candidates = accented_by_fold.get(_fold_text_scalar(key), set())
+        mapping[value] = next(iter(candidates)) if key == _fold_text_scalar(key) and len(candidates) == 1 else key
+    return s_str.map(mapping)
+
+
+def _identity_value_mask(series: pd.Series, values: list[Any]) -> pd.Series:
+    """Resolve spelling variants without selecting two different accented names."""
+    identities = _identity_series(series)
+    available = set(identities.dropna().unique())
+    targets = []
+    for value in values:
+        key = _identity_scalar(value)
+        if key in available:
+            targets.append(key)
+            continue
+        folded = _fold_text_scalar(key)
+        candidates = [candidate for candidate in available if _fold_text_scalar(candidate) == folded]
+        if len(candidates) > 1:
+            raise ToolPlanError(f"Ambiguous spelling {value!r}; use a name with exact Vietnamese diacritics")
+        targets.append(candidates[0] if candidates else key)
+    return identities.isin(targets)
+
+
+def _identity_contains_mask(series: pd.Series, value: Any) -> pd.Series:
+    identities = _identity_series(series)
+    target = _identity_scalar(value)
+    exact = identities.str.contains(target, regex=False, na=False)
+    if exact.any():
+        return exact
+    folded = identities.map(_fold_text_scalar)
+    candidate = folded.str.contains(_fold_text_scalar(target), regex=False, na=False)
+    matched = identities.loc[candidate].dropna().unique()
+    by_fold: dict[str, set[str]] = {}
+    for key in matched:
+        by_fold.setdefault(_fold_text_scalar(key), set()).add(key)
+    if any(len(keys) > 1 for keys in by_fold.values()):
+        raise ToolPlanError(f"Ambiguous spelling {value!r}; use a name with exact Vietnamese diacritics")
+    return candidate
+
+
+def _is_name_label_column(column: str) -> bool:
+    header = re.sub(r"[^a-z0-9]+", " ", _fold_text_scalar(column).replace("_", " ")).strip()
+    words = set(header.split())
+    if words.intersection({"ma", "id", "code", "sku", "so"}):
+        return False
+    return bool(words.intersection({"khach", "customer", "client", "ten", "name", "nhom", "group", "category"})
+                or any(phrase in header for phrase in ("san pham", "mat hang", "hang ban", "ten goi")))
 
 
 def _pick_canonical_label(series: pd.Series) -> Any:
@@ -203,6 +286,7 @@ def _filters_request_negative_qty(filters: Any, qty_col: str) -> bool:
 def _global_negative_return_orders(
     store: BusinessStore | None,
     catalog: dict[str, dict[str, Any]] | None,
+    source_table: str,
     oid_col: str,
     qty_col: str,
 ) -> set[Any]:
@@ -210,22 +294,32 @@ def _global_negative_return_orders(
     if store is None or not catalog:
         return set()
     cache_attr = "_dm_neg_orders_cache"
-    neg_cache: dict[tuple[str, str], set[Any]] = getattr(store, cache_attr, {})
-    cache_key = (oid_col, qty_col)
+    neg_cache: dict[tuple[str, str, str], set[Any]] = getattr(store, cache_attr, {})
+    cache_key = (source_table, oid_col, qty_col)
     if cache_key in neg_cache:
         return neg_cache[cache_key]
 
     neg_oids: set[Any] = set()
-    # Prefer COMBINED tables first; if none match, check individual tables with both columns
-    combined_keys = [
-        k for k, v in catalog.items()
-        if k.startswith("COMBINED") and oid_col in v.get("columns", []) and qty_col in v.get("columns", [])
+    # A manifest-backed combined table proves which fragments belong together.
+    related_groups = [
+        key for key, details in catalog.items()
+        if source_table in details.get("source_tables", [])
+        and oid_col in details.get("columns", []) and qty_col in details.get("columns", [])
     ]
-    target_keys = combined_keys or [
-        k for k, v in catalog.items()
-        if not k.startswith("COMBINED") and oid_col in v.get("columns", []) and qty_col in v.get("columns", [])
-    ]
-    if len(target_keys) > 1 or combined_keys:
+    if related_groups:
+        target_keys = related_groups
+    elif store.schema_manifest.get("pipeline") == "common":
+        # Without grouping evidence, another table's matching column names are
+        # insufficient reason to propagate its return status into this table.
+        target_keys = []
+    else:
+        # Bundles created before provenance manifests had no group membership.
+        target_keys = [
+            key for key, details in catalog.items()
+            if key != source_table
+            and oid_col in details.get("columns", []) and qty_col in details.get("columns", [])
+        ]
+    if target_keys:
         for tkey in target_keys:
             try:
                 tdf = store.read_table(tkey, catalog)
@@ -247,6 +341,7 @@ def _strip_negative_return_log_rows(
     filters: Any = None,
     store: BusinessStore | None = None,
     catalog: dict[str, dict[str, Any]] | None = None,
+    source_table: str = "",
 ) -> pd.DataFrame:
     """Handle negative-quantity return log lines (e.g. biz_105, biz_117) per Rulebook §1 & §8.
 
@@ -275,7 +370,7 @@ def _strip_negative_return_log_rows(
     qty_vals = _numeric(frame[qty_col], "qty")
     neg_mask = (qty_vals < 0).fillna(False)
     local_neg_orders = set(frame.loc[neg_mask, oid_col].dropna().astype(str).str.strip().unique()) if neg_mask.any() else set()
-    global_neg_orders = _global_negative_return_orders(store, catalog, oid_col, qty_col)
+    global_neg_orders = _global_negative_return_orders(store, catalog, source_table, oid_col, qty_col)
     neg_orders = local_neg_orders | global_neg_orders
 
     if not neg_mask.any() and not neg_orders:
@@ -344,7 +439,8 @@ def _load_tables(store: BusinessStore, args: dict[str, Any]) -> pd.DataFrame:
                 frame[col] = frame.groupby(source_cols + [eff_gk], sort=False, dropna=False)[col].ffill()
         if not prep.get("keep_negative_return_rows"):
             frame = _strip_negative_return_log_rows(
-                frame, group_key=eff_gk, filters=args.get("filters"), store=store, catalog=catalog
+                frame, group_key=eff_gk, filters=args.get("filters"), store=store,
+                catalog=catalog, source_table=name,
             )
         frame["__dm_table__"] = name
         parts.append(frame)
@@ -378,34 +474,41 @@ def _load_tables(store: BusinessStore, args: dict[str, Any]) -> pd.DataFrame:
             raise ToolPlanError("Each join must be an object")
         right_name = join.get("table")
         right = store.read_table(right_name, catalog)
-        left_on = _require_column(df, join.get("left_on"))
-        right_on = _require_column(right, join.get("right_on"))
+        left_on = _join_columns(df, join.get("left_on"))
+        right_on = _join_columns(right, join.get("right_on"))
+        if len(left_on) != len(right_on):
+            raise ToolPlanError("Join sides must have the same number of key columns")
         right_cols = join.get("columns") or []
         if (not isinstance(right_cols, list) or len(right_cols) > 15
                 or not all(isinstance(c, str) for c in right_cols)
                 or len(set(right_cols)) != len(right_cols)):
             raise ToolPlanError("join.columns must contain at most 15 columns")
         resolved = {col: _require_column(right, col) for col in right_cols}
-        right = right[list(dict.fromkeys([right_on, *resolved.values()]))].copy()
-        right = right.dropna(subset=[right_on])
+        right = right[list(dict.fromkeys([*right_on, *resolved.values()]))].copy()
+        right = right.dropna(subset=right_on)
         source_lookup_rows = len(right)
         right = right.drop_duplicates()
-        if right[right_on].duplicated().any():
+        if right.duplicated(subset=right_on).any():
             raise ToolPlanError("Join key is not unique in the lookup table; would multiply rows")
         output_cols = [f"dim__{c}" for c in right_cols]
         if set(output_cols).intersection(df.columns):
             raise ToolPlanError("Join output column already exists; repeated dimensions need distinct columns")
-        key_name = f"__dm_join_key_{join_index}__"
-        lookup = pd.DataFrame({key_name: right[right_on], **{f"dim__{col}": right[actual] for col, actual in resolved.items()}})
+        key_names = [f"__dm_join_key_{join_index}_{part}__" for part in range(len(right_on))]
+        lookup = pd.DataFrame({
+            **{key: right[column] for key, column in zip(key_names, right_on)},
+            **{f"dim__{col}": right[actual] for col, actual in resolved.items()},
+        })
         left_rows = len(df)
-        left_non_null = int(df[left_on].notna().sum())
-        df = df.merge(lookup, how="left", left_on=left_on, right_on=key_name, validate="many_to_one")
-        matched = int(df[key_name].notna().sum())
+        left_non_null = int(df[left_on].notna().all(axis=1).sum())
+        df = df.merge(lookup, how="left", left_on=left_on, right_on=key_names, validate="many_to_one")
+        matched = int(df[key_names[0]].notna().sum())
         if len(df) != left_rows:
             raise ToolPlanError("Join changed the number of source rows")
-        df = df.drop(columns=[key_name])
+        df = df.drop(columns=key_names)
         join_evidence.append({
-            "table": right_name, "left_on": left_on, "right_on": right_on,
+            "table": right_name,
+            "left_on": left_on[0] if len(left_on) == 1 else left_on,
+            "right_on": right_on[0] if len(right_on) == 1 else right_on,
             "source_rows": left_rows, "lookup_rows": len(right),
             "duplicate_lookup_rows_removed": source_lookup_rows - len(right),
             "null_left_rows": left_rows - left_non_null,
@@ -521,9 +624,12 @@ def _apply_filters(df: pd.DataFrame, filters: Any) -> pd.DataFrame:
             if not isinstance(value, list) or len(value) > 100:
                 raise ToolPlanError(f"{op} filter needs a list of at most 100 values")
             use_exact_accents = bool(item.get("exact_accents", False))
-            norm_s = _norm_ws_series(s) if use_exact_accents else _fold_series(s)
-            norm_fn = _norm_ws_scalar if use_exact_accents else _fold_text_scalar
-            mask = norm_s.isin([norm_fn(x) for x in value])
+            if use_exact_accents:
+                mask = _norm_ws_series(s).isin([_norm_ws_scalar(x) for x in value])
+            elif _is_name_label_column(col) and not pd.api.types.is_numeric_dtype(s.dtype):
+                mask = _identity_value_mask(s, value)
+            else:
+                mask = _fold_series(s).isin([_fold_text_scalar(x) for x in value])
             if op in {"not_in", "nin"}:
                 mask = ~mask
         elif op in {"eq", "neq", "contains", "not_contains"}:
@@ -564,14 +670,22 @@ def _apply_filters(df: pd.DataFrame, filters: Any) -> pd.DataFrame:
                         pass
             if not date_handled:
                 use_exact_accents = bool(item.get("exact_accents", False))
-                norm_s = _norm_ws_series(s) if use_exact_accents else _fold_series(s)
-                norm_fn = _norm_ws_scalar if use_exact_accents else _fold_text_scalar
                 if op in {"contains", "not_contains"}:
-                    mask = norm_s.str.contains(norm_fn(value), regex=False, na=False)
+                    if use_exact_accents:
+                        mask = _norm_ws_series(s).str.contains(_norm_ws_scalar(value), regex=False, na=False)
+                    elif _is_name_label_column(col) and not pd.api.types.is_numeric_dtype(s.dtype):
+                        mask = _identity_contains_mask(s, value)
+                    else:
+                        mask = _fold_series(s).str.contains(_fold_text_scalar(value), regex=False, na=False)
                     if op == "not_contains":
                         mask = ~mask
                 else:
-                    mask = norm_s == norm_fn(value)
+                    if use_exact_accents:
+                        mask = _norm_ws_series(s).eq(_norm_ws_scalar(value))
+                    elif _is_name_label_column(col) and not pd.api.types.is_numeric_dtype(s.dtype):
+                        mask = _identity_value_mask(s, [value])
+                    else:
+                        mask = _fold_series(s).eq(_fold_text_scalar(value))
                     if op == "neq":
                         mask = ~mask
         elif op == "between":
@@ -697,6 +811,40 @@ def _aggregate(df: pd.DataFrame, metric: dict[str, Any]) -> Any:
         return len(df)
     if op == "count_distinct":
         return int(df[_require_column(df, metric.get("column"))].nunique(dropna=True))
+    if op == "weighted_avg":
+        columns = metric.get("columns")
+        if not isinstance(columns, list) or len(columns) != 2:
+            raise ToolPlanError("weighted_avg needs price and quantity columns")
+        price_col = _require_column(df, columns[0])
+        quantity_col = _require_column(df, columns[1])
+        prices = _numeric(df[price_col], metric.get("number_kind", "money"))
+        weights = _numeric(df[quantity_col], metric.get("second_number_kind", "qty"))
+        if df.empty:
+            raise ToolDataError("no_weighted_average_rows", {"price_column": price_col, "quantity_column": quantity_col})
+        missing_price = prices.isna()
+        missing_quantity = weights.isna()
+        nonpositive_quantity = weights.le(0).fillna(False)
+        bad_rows = missing_price | missing_quantity | nonpositive_quantity
+        if bad_rows.any():
+            source_cols = [
+                name for name in ("__source_file__", "__sheet__", "__source_row__", "Nguồn file", "Nguồn sheet", "Dòng nguồn")
+                if name in df
+            ]
+            examples = df.loc[bad_rows, list(dict.fromkeys([*source_cols, price_col, quantity_col]))].head(5)
+            raise ToolDataError("invalid_weighted_average_input", {
+                "price_column": price_col, "quantity_column": quantity_col,
+                "missing_price_rows": int(missing_price.sum()),
+                "missing_quantity_rows": int(missing_quantity.sum()),
+                "nonpositive_quantity_rows": int(nonpositive_quantity.sum()),
+                "examples": [_plain(record) for record in examples.to_dict("records")],
+            })
+        result = float((prices * weights).sum() / weights.sum())
+        decimals = metric.get("round_decimals")
+        if decimals is not None:
+            if not isinstance(decimals, int) or decimals not in {0, 1, 2, 3, 4}:
+                raise ToolPlanError("round_decimals must be an integer from 0 to 4")
+            return round_half_up(result, decimals)
+        return _plain(result)
     values = _metric_series(df, metric).dropna()
     if values.empty:
         raise ToolPlanError("Metric column has no valid numeric values after filtering")
@@ -728,6 +876,110 @@ def _base_query(store: BusinessStore, args: dict[str, Any]) -> tuple[pd.DataFram
         _plain(record) for record in df[source_cols].head(5).to_dict("records")
     ]
     return df, evidence
+
+
+def _invalid_money_in_selection(
+    store: BusinessStore, df: pd.DataFrame, tables: list[str] | str,
+    metric: dict[str, Any], joins: Any = None,
+) -> dict[str, Any] | None:
+    """Find source cells whose failed money parse survives the query filters."""
+    op = metric.get("op")
+    if op not in {"sum", "avg", "weighted_avg", "min", "max", "sum_product", "sum_difference"}:
+        return None
+    raw_columns = metric.get("columns") if op in {"sum_product", "sum_difference", "weighted_avg"} else [metric.get("column")]
+    if not isinstance(raw_columns, list):
+        return None
+    money_columns = [
+        _require_column(df, name) for index, name in enumerate(raw_columns)
+        if (metric.get("number_kind", "money") if index == 0 else
+            metric.get("second_number_kind", metric.get("number_kind", "money"))) == "money"
+    ]
+    if not money_columns:
+        return None
+    manifest = store.schema_manifest
+    profiles = manifest.get("tables", {})
+    combined = manifest.get("combined_tables", {})
+    if isinstance(tables, str):
+        tables = [tables]
+    source_cols = ("__source_file__", "__sheet__", "__source_row__")
+    has_locators = all(column in df for column in source_cols)
+    examples: list[dict[str, Any]] = []
+    total = 0
+    join_specs = [joins] if isinstance(joins, dict) else joins if isinstance(joins, list) else []
+    for column in money_columns:
+        if not column.startswith("dim__"):
+            continue
+        for join in join_specs:
+            if not isinstance(join, dict) or column not in [f"dim__{name}" for name in (join.get("columns") or [])]:
+                continue
+            right_name = join["table"]
+            members = combined.get(right_name, {}).get("source_tables", [right_name])
+            right = store.read_table(right_name)
+            right_col = _require_column(right, column.removeprefix("dim__"))
+            invalid = [
+                {**record, "column": right_col, "table": member, "join_table": right_name}
+                for member in members
+                for record in profiles.get(member, {}).get("invalid_money_rows", {}).get(right_col, [])
+            ]
+            if not invalid:
+                continue
+            left_on = _join_columns(df, join["left_on"])
+            right_on = _join_columns(right, join["right_on"])
+            selected_keys = set(df[left_on].dropna().itertuples(index=False, name=None))
+            if not selected_keys:
+                continue
+            if all(name in right for name in source_cols):
+                wanted_locs = {
+                    (str(record.get("file")), str(record.get("sheet")), str(record.get("row")))
+                    for record in invalid
+                }
+                key_by_loc: dict[tuple[str, str, str], set[tuple[Any, ...]]] = {}
+                for values in right[[*source_cols, *right_on]].itertuples(index=False, name=None):
+                    file, sheet, row = map(str, values[:3])
+                    key = tuple(values[3:])
+                    if (file, sheet, row) in wanted_locs and all(pd.notna(part) for part in key):
+                        key_by_loc.setdefault((file, sheet, row), set()).add(key)
+                matched = [
+                    record for record in invalid
+                    if key_by_loc.get((str(record.get("file")), str(record.get("sheet")), str(record.get("row"))), set())
+                    & selected_keys
+                ]
+            else:
+                right_keys = set(right[right_on].dropna().itertuples(index=False, name=None))
+                matched = invalid if right_keys & selected_keys else []
+            total += len(matched)
+            examples.extend(matched[:max(0, 5 - len(examples))])
+    for table in tables:
+        selected = df[df["__dm_table__"].eq(table)] if "__dm_table__" in df else df
+        if selected.empty:
+            continue
+        members = combined.get(table, {}).get("source_tables", [table])
+        for column in money_columns:
+            if column.startswith("dim__"):
+                continue
+            invalid = [
+                {**record, "column": column, "table": member}
+                for member in members
+                for record in profiles.get(member, {}).get("invalid_money_rows", {}).get(column, [])
+            ]
+            if not invalid:
+                continue
+            if has_locators:
+                selected_locs = set(zip(*(selected[name].map(str) for name in source_cols)))
+                matched = [record for record in invalid if (
+                    str(record.get("file")), str(record.get("sheet")), str(record.get("row"))
+                ) in selected_locs]
+            else:
+                matched = invalid  # Without row locators the error cannot be scoped safely.
+            total += len(matched)
+            examples.extend(matched[:max(0, 5 - len(examples))])
+    if not total:
+        return None
+    return {
+        "unanswerable_reason": "invalid_money_values",
+        "invalid_money_rows": total,
+        "invalid_money_examples": examples,
+    }
 
 
 def _unsupported_metric(store: BusinessStore, args: dict[str, Any]) -> str | None:

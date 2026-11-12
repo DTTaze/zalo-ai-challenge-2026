@@ -35,6 +35,7 @@ class BusinessStore:
         self.path = self.bundle_path.with_name("query.duckdb")
         self.schema_stamp = biz_meta.get("schema_stamp", "legacy")
         self.schema_manifest = biz_meta.get("schema_manifest", {})
+        self.readme_text = biz_meta.get("readme_text", "")
 
     def ensure_ready(self) -> None:
         stamp = f"v3:{self.schema_stamp}:{self.bundle_path.stat().st_mtime_ns}:{self.bundle_path.stat().st_size}"
@@ -108,6 +109,8 @@ class BusinessStore:
                 "semantic_aliases": semantic,
                 "semantic_conflicts": details.get("semantic_conflicts", {}),
                 "semantic_review": details.get("semantic_review", {}),
+                "status_profile": details.get("status_profile", {}),
+                "payment_method_profile": details.get("payment_method_profile", {}),
                 "empty_columns": details.get("empty_columns", []),
                 "money_columns": details.get("money_columns", []),
                 "money_role_review": details.get("money_role_review", {}),

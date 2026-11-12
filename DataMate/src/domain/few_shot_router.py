@@ -18,20 +18,22 @@ _EXEMPLAR_BANK: list[dict[str, Any]] = [
         "keywords": ["bán chạy nhất", "bán nhiều nhất", "top hàng bán chạy", "món bán chạy", "sp bán chạy"],
         "exemplar": {
             "mode": "tool",
-            "tool": "rank",
+            "tool": "revenue_clean",
             "args": {
                 "tables": ["<tên_bảng_bán_hàng>"],
-                "prep": {"ffill_group_by": "<cột_mã_đơn>", "ffill": ["<cột_ngày>", "<cột_trạng_thái>"], "dedupe_exact": True},
-                "filters": [{"column": "<cột_trạng_thái>", "op": "neq", "value": "Đã hủy"}],
+                "order_id_col": "<cột_mã_đơn>",
+                "date_col": "<cột_ngày>",
+                "status_col": "<cột_trạng_thái>",
                 "period": {"column": "<cột_ngày>", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
+                "mode": "rank",
                 "entity_col": "<cột_tên_hàng>",
                 "entity_type": "item",
-                "metric": {"op": "sum", "column": "Quy ra ĐV lẻ", "number_kind": "qty"},
+                "metric": {"op": "sum", "column": "<cột_số_lượng_đơn_vị_cơ_bản>", "number_kind": "qty"},
                 "k": 1,
                 "sort": "desc"
             }
         },
-        "note": "Rulebook §3: Bán chạy nhất BẮT BUỘC xếp theo SỐ LƯỢNG (cột Quy ra ĐV lẻ / so_luong), KHÔNG xếp theo Doanh thu / Thành tiền."
+        "note": "Rulebook §3: xếp theo lượng đã quy về đơn vị cơ bản trên đơn hợp lệ. Nếu chỉ có lượng thô, dùng metric.unit_conversion từ bảng quy đổi hoặc README; tool loại cả đơn huỷ và trả."
     },
     {
         "id": "revenue_period",
@@ -198,12 +200,38 @@ _EXEMPLAR_BANK: list[dict[str, Any]] = [
             "tool": "aggregate",
             "args": {
                 "tables": ["<bảng_nhập_hàng>"],
-                "filters": [{"column": "<cột_tên_hàng>", "op": "contains", "value": "tên sản phẩm"}],
+                "filters": [
+                    {"column": "<cột_tên_hàng>", "op": "contains", "value": "tên sản phẩm"},
+                    {"column": "<cột_trạng_thái_phiếu>", "op": "not_contains", "value": "huỷ"},
+                ],
                 "period": {"column": "<cột_ngày>", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
-                "metric": {"op": "avg", "column": "<cột_đơn_giá>", "number_kind": "money", "round_decimals": 0}
+                "metric": {"op": "weighted_avg", "columns": ["<cột_đơn_giá>", "<cột_số_lượng_nhập>"], "number_kind": "money", "second_number_kind": "qty", "round_decimals": 0}
             }
         },
-        "note": "Đơn giá bình quân = dùng metric op='avg' trên cột Đơn giá (hoặc tổng tiền chia tổng số lượng)."
+        "note": "Giá nhập bình quân = tổng (đơn giá × số lượng nhập) chia tổng số lượng nhập; bỏ phiếu huỷ theo rulebook."
+    },
+    {
+        "id": "installment_debt_snapshot",
+        "query": "Đến ngày hỏi, các hợp đồng trả góp còn nợ bao nhiêu và có mấy kỳ quá hạn?",
+        "keywords": ["kỳ góp quá hạn", "hợp đồng trả góp còn nợ", "sổ góp", "tiền góp quá hạn"],
+        "exemplar": {
+            "mode": "tool",
+            "tool": "phone_debt_as_of",
+            "args": {
+                "as_of_date": "YYYY-MM-DD",
+                "contracts_table": "<bảng_sổ_góp>",
+                "order_id_col": "<cột_mã_hợp_đồng>",
+                "purchase_date_col": "<cột_ngày_mua>",
+                "total_col": "<cột_giá>",
+                "down_payment_col": "<cột_trả_trước>",
+                "payment_date_col": "<cột_ngày_góp>",
+                "payment_amount_col": "<cột_đã_góp>",
+                "installment_count_col": "<cột_số_kỳ>",
+                "installment_amount_col": "<cột_góp_mỗi_kỳ>",
+                "due_day_col": "<cột_ngày_hạn_góp>"
+            }
+        },
+        "note": "Đường bundle chung nhận tên bảng/cột nguồn; khoản trả cùng ngày mua đã nằm trong nợ lúc mua. Chỉ trừ khoản trả sau ngày mua đến mốc hỏi."
     },
     {
         "id": "order_count_temporal",

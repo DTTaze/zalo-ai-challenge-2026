@@ -5,12 +5,16 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 
+import httpx
 import pytest
 
 from src.agents.agent import solve_question
 from src.agents.question_budget import BudgetedClient, QuestionBudget, QuestionBudgetExceeded
 from src.agents.tool_agent import solve_question_tool_first
+from src.app.backends import CountingClient
 from src.app.config import DataMateConfig
+from src.providers.groq_pool import GroqKeyPool
+from src.providers.local_vllm import LocalVLLMClient
 
 
 class FakeRulebook:
@@ -80,6 +84,45 @@ async def test_budgeted_client_keeps_provider_lifecycle_and_deadline():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("backend", ["groq", "local_vllm"])
+async def test_provider_http_retry_consumes_question_model_budget(backend):
+    for max_calls in (1, 2):
+        requests = []
+
+        def respond(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            if len(requests) == 1:
+                return httpx.Response(400, text="reasoning_effort or guided_json unsupported")
+            return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+        if backend == "groq":
+            provider = GroqKeyPool(["test-key"], base_url="https://example.invalid/v1")
+            kwargs = {}
+        else:
+            provider = LocalVLLMClient(base_url="https://example.invalid/v1")
+            kwargs = {"guided_json": {"type": "object"}}
+        provider._client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
+        budget = QuestionBudget(max_steps=1, max_model_calls=max_calls, timeout_sec=10)
+        try:
+            counted = CountingClient(provider)
+            client = BudgetedClient(counted, budget)
+            if max_calls == 1:
+                with pytest.raises(QuestionBudgetExceeded, match="model-call"):
+                    await client.chat_completion([{"role": "user", "content": "test"}], **kwargs)
+                assert len(requests) == 1
+            else:
+                result = await client.chat_completion([{"role": "user", "content": "test"}], **kwargs)
+                assert result["content"] == "ok"
+                assert len(requests) == 2
+            assert budget.model_calls == len(requests)
+            assert counted.calls == 1
+            if backend == "groq":
+                assert all(key.in_flight == 0 for key in provider.keys)
+        finally:
+            await provider.close()
+
+
+@pytest.mark.asyncio
 async def test_tool_fallback_does_not_reset_step_budget():
     client = FakeClient()
     config = replace(DataMateConfig(), max_question_steps=1, max_model_calls=1)
@@ -142,3 +185,57 @@ async def test_tool_agent_accepts_provider_without_session_or_guided_json():
     assert pred["type"] == "abstain"
     assert client.calls == 1
     assert trace["question_budget"]["model_calls"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool,value,answer", [
+    ("phone_debt_as_of", {"outstanding": 150, "overdue_periods": 1}, 150),
+    ("lot_inventory_as_of", {"lots": 2, "quantity": 8, "cost": None}, 8),
+])
+async def test_tool_agent_accepts_numeric_field_from_new_tool_result(monkeypatch, tool, value, answer):
+    class SequenceClient:
+        def __init__(self):
+            self.calls = []
+
+        async def chat_completion(self, messages, **kwargs):
+            self.calls.append((messages, kwargs))
+            if len(self.calls) == 1:
+                return {"content": f'{{"mode":"tool","tool":"{tool}","args":{{"as_of_date":"2026-11-10"}}}}'}
+            return {"content": f'{{"mode":"final","type":"number","answer":{answer}}}'}
+
+    client = SequenceClient()
+    monkeypatch.setattr("src.agents.tool_agent.execute_tool", lambda store, plan: {
+        "tool": tool, "value": value,
+    })
+    question = {**QUESTION, "question": "Giá trị tại ngày hỏi là bao nhiêu?"}
+    pred, trace = await solve_question_tool_first(
+        question, biz_meta=META, rulebook=FakeRulebook(), calendar=FakeCalendar(),
+        calendar_csv_path="unused.csv", llm_client=client,
+        config=replace(DataMateConfig(), llm_backend="local_vllm"),
+    )
+    assert pred == {"id": "q1", "type": "number", "answer": answer}
+    assert trace["agent_mode"] == "tools"
+    assert len(client.calls) == 2
+    prompt, kwargs = client.calls[0]
+    assert tool in prompt[0]["content"]
+    assert tool in kwargs["guided_json"]["properties"]["tool"]["enum"]
+
+
+@pytest.mark.asyncio
+async def test_local_slm_prompt_keeps_full_train_column_directory():
+    columns = "\n".join(f"table_{index}: cot_{index}" for index in range(220))
+
+    class CaptureClient:
+        async def chat_completion(self, messages, **kwargs):
+            self.messages = messages
+            return {"content": '{"mode":"python"}'}
+
+    client = CaptureClient()
+    await solve_question_tool_first(
+        QUESTION, biz_meta={**META, "columns_directory": columns},
+        rulebook=FakeRulebook(), calendar=FakeCalendar(),
+        calendar_csv_path="unused.csv", llm_client=client,
+        config=replace(DataMateConfig(), llm_backend="local_vllm", max_question_steps=1, max_model_calls=1),
+    )
+    assert len(columns) > 2800
+    assert columns in client.messages[1]["content"]

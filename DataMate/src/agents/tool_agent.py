@@ -98,6 +98,19 @@ def _parse_decision(text: str) -> dict[str, Any] | None:
     return None
 
 
+def _numeric_tool_values(value: Any) -> list[int | float]:
+    """Collect numeric values from a tool's value, including named result fields."""
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, (int, float)):
+        return [value]
+    if isinstance(value, dict):
+        return [number for item in value.values() for number in _numeric_tool_values(item)]
+    if isinstance(value, list):
+        return [number for item in value for number in _numeric_tool_values(item)]
+    return []
+
+
 _DECISION_JSON_SCHEMA: dict[str, Any] = decision_json_schema()
 
 
@@ -174,8 +187,8 @@ async def solve_question_tool_first(
 
     readme_full = _smart_readme(biz_meta.get("prompt_readme", ""), max_chars=1600)
     cols_dir = biz_meta.get("columns_directory", "")
-    if len(cols_dir) > 2800:
-        cols_dir = cols_dir[:2800].rsplit("\n", 1)[0]
+    if len(cols_dir) > 9000:
+        cols_dir = cols_dir[:9000].rsplit("\n", 1)[0] + "\n...[danh mục còn lại: gọi catalog để xem]"
     schema_digest = biz_meta.get("schema_digest", "")[:600]
     date_ctx_str = json.dumps(context, ensure_ascii=False)[:500]
 
@@ -190,17 +203,18 @@ async def solve_question_tool_first(
         "Hãy trả JSON kế hoạch tool đầu tiên; nếu phép tính phức tạp hơn tool cho phép, chọn mode=python."
     )
 
-    # Hard cap prompt size at 11,000 chars (~6,500 tokens, well below 8,192 limit)
+    # Prefer the complete column directory on the packaged 16k-context SLM.
+    prompt_char_budget = 20000 if config.llm_backend in {"local_vllm", "vllm"} else 11000
     total_prompt_chars = len(system) + len(user)
-    if total_prompt_chars > 11000:
-        excess = total_prompt_chars - 11000
+    if total_prompt_chars > prompt_char_budget:
+        excess = total_prompt_chars - prompt_char_budget
         if len(relevant_rules) > 1200:
             cut = min(len(relevant_rules) - 1200, excess)
             relevant_rules = relevant_rules[:-cut].rsplit("\n", 1)[0]
             system_parts[-1] = "## RULEBOOK LIÊN QUAN\n" + relevant_rules
             system = "\n\n".join(system_parts)
             total_prompt_chars = len(system) + len(user)
-            excess = max(0, total_prompt_chars - 11000)
+            excess = max(0, total_prompt_chars - prompt_char_budget)
         if excess > 0:
             readme_full = _smart_readme(readme_full, max_chars=max(500, len(readme_full) - excess))
             user = (
@@ -304,15 +318,13 @@ async def solve_question_tool_first(
             scalar = last_result.get("value") if last_result else None
 
             numeric_scalars = [
-                r["value"] for r in tool_results if isinstance(r.get("value"), (int, float))
+                number for result in tool_results
+                for number in _numeric_tool_values(result.get("value"))
             ]
 
             if pred.get("type") in {"number", "percent"}:
                 answer_value = pred.get("answer")
-                has_numeric_evidence = bool(numeric_scalars) or any(
-                    isinstance(r.get("value"), list) and len(r["value"]) > 0 for r in tool_results
-                )
-                if not has_numeric_evidence and not isinstance(scalar, (int, float)):
+                if not numeric_scalars:
                     logger.warning("%s: numeric answer has no aggregate evidence; using fallback", qid)
                     break
                 if not isinstance(answer_value, (int, float)):

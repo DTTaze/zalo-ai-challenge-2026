@@ -11,10 +11,14 @@ import pandas as pd
 
 from src.data.dm_helpers import parse_datetime_scalar, to_money, to_qty
 from src.data.money_columns import normalize_money_columns
+from src.data.order_status import order_status
+from src.data.payment_method import payment_method
+from src.data.sales_channel import is_marketplace_channel
 from src.data.schema_columns import project_columns, prune_empty_columns
+from src.data.toppings import split_toppings as split_composite_toppings
 
 SCHEMA_VERSION = 7
-NORMALIZER_VERSION = 14
+NORMALIZER_VERSION = 16
 SUPPORTED = {f"dev_{i:03}" for i in range(1, 15)}
 PROVENANCE = ("Nguồn file", "Nguồn sheet", "Dòng nguồn")
 
@@ -123,40 +127,6 @@ def group_rows(frame: pd.DataFrame, anchor: pd.Series, attributes: str) -> pd.Da
     return result
 
 
-def order_status(value: Any) -> str | None:
-    s = folded(value)
-    if not s:
-        return None
-    if re.search(r"\b(?:huy|cancel|void)|khong giao duoc", s):
-        return "huỷ"
-    if re.search(r"tra (?:hang|lai|may)|^khach tra$|khach mang tra|returned|return|doi tra|hoan (?:hang|tra)|hang tra ve", s):
-        return "trả hàng"
-    if re.search(r"dang giao|dang van chuyen|dang ship|dang xu ly|shipping|delivering|in.transit|chua giao", s):
-        return "đang giao"
-    if re.search(r"hoan thanh|hoan tat|thanh cong|completed|complete|delivered|fulfilled|paid|da giao|da ban|da xu ly|da lay|da xong|^xong$|^ok$|^done$|^success$", s):
-        return "hoàn thành"
-    return None
-
-
-def payment_method(value: Any) -> str | None:
-    s = folded(value)
-    if not s:
-        return None
-    if "cod" in s:
-        return "COD"
-    if re.search(r"ghi no|debt|credit|tra gop|mua chiu|^no$", s):
-        return "Ghi nợ"
-    if re.search(r"chuyen khoan|transfer|^ck$", s):
-        return "Chuyển khoản"
-    if re.search(r"tien mat|cash|^tm$", s):
-        return "Tiền mặt"
-    if re.search(r"ewallet|vi dien tu|momo|zalopay", s):
-        return "Ví điện tử"
-    if re.search(r"card|^the$", s):
-        return "Thẻ"
-    return None
-
-
 def annotate_orders(frame: pd.DataFrame, order: str, status: str, *, returned: set[str] | None = None) -> None:
     frame["Khóa đơn"] = ids(values(frame, order))
     raw_status = values(frame, status or "Ghi chú")
@@ -174,11 +144,11 @@ def annotate_orders(frame: pd.DataFrame, order: str, status: str, *, returned: s
     frame["Đơn hợp lệ"] = frame["Trạng thái chuẩn"].isin(["hoàn thành", "đang giao"]).astype("Int64").where(group_priority.notna())
     frame["Là dòng đầu đơn"] = (~frame["Khóa đơn"].duplicated() & frame["Khóa đơn"].notna()).astype("Int64")
     frame["Hình thức thanh toán chuẩn"] = values(frame, "Hình thức thanh toán|Thanh toán bằng|Phương thức TT|PhuongThucTT").map(payment_method)
-    channel = values(frame, "Kênh|Kênh bán|Kênh đặt|KenhBanHang|Nguồn").map(folded)
+    marketplace = values(frame, "Kênh|Kênh bán|Kênh đặt|KenhBanHang|Nguồn").map(is_marketplace_channel)
     frame["Được tính công nợ"] = (
         frame["Trạng thái chuẩn"].ne("huỷ")
         & frame["Hình thức thanh toán chuẩn"].ne("COD")
-        & ~channel.str.contains(r"shopee|tiktok|lazada|tiki|sendo", regex=True)
+        & ~marketplace
     ).astype("Int64").where(group_priority.notna())
 
 
@@ -276,25 +246,7 @@ def quantities(frame: pd.DataFrame, item: str, qty: str, unit: str, rules: dict,
 
 
 def split_toppings(frame: pd.DataFrame, product: str, qty: str, amount: str) -> pd.DataFrame:
-    output = []
-    for row in frame.to_dict("records"):
-        main, *parts = str(row[product]).split(" + ")
-        row.update({"Tên món gốc": re.sub(r"\s*\([ML]\)$", "", main, flags=re.I), "Loại mục": "Món chính", "Là dòng đầu mục": 1})
-        size = re.search(r"\(([ML])\)$", main, re.I)
-        row["Size"] = size[1].upper() if size else None
-        toppings = []
-        for part in parts:
-            match = re.fullmatch(r"(?:(\d+)\s+)?(.+?)\s*\(([\d.,]+\s*(?:đ|₫|k|tr)?)\)", part.strip())
-            if not match:
-                raise ValueError(f"Unrecognized topping: {part}")
-            cost = to_money(match[3])
-            toppings.append({**row, product: match[2], qty: int(match[1] or 1), amount: cost,
-                "Đơn vị tính": "phần", "Size": None, "Tên món gốc": match[2], "Loại mục": "Topping", "Là dòng đầu mục": 0})
-        if toppings:
-            row[product] = main
-            row[amount] = to_money(row[amount]) - sum(t[amount] for t in toppings)
-        output.extend([row, *toppings])
-    return pd.DataFrame(output)
+    return split_composite_toppings(frame, product, qty, amount)
 
 
 def order_table(sales: pd.DataFrame) -> pd.DataFrame:

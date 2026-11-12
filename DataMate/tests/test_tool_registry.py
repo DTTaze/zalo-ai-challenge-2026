@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import ast
+import inspect
+
 import pytest
 import pandas as pd
 
@@ -31,7 +34,8 @@ def test_tool_registry_matches_model_contract():
     names = tool_names()
     assert names == decision_json_schema()["properties"]["tool"]["enum"]
     guide = build_tool_guide()
-    assert f'"tool":"{"|".join(names)}"' in guide
+    assert '"mode":"tool","tool":"catalog","args":{}' in guide
+    assert "Tên tool hợp lệ: " + ", ".join(names) in guide
     for name, spec in TOOL_REGISTRY.items():
         assert spec.name == name
         assert callable(spec.handler)
@@ -41,6 +45,23 @@ def test_tool_registry_matches_model_contract():
         assert set(spec.required) <= set(spec.parameters)
         assert guide.count(f"- `{name}`:") == 1
     assert legacy_base_query is _base_query
+
+
+def test_registered_parameters_cover_handler_inputs():
+    """The model-facing contract must expose every direct handler argument."""
+    for name, spec in TOOL_REGISTRY.items():
+        tree = ast.parse(inspect.getsource(spec.handler))
+        used = set()
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "get" and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "args" and node.args
+                    and isinstance(node.args[0], ast.Constant)):
+                used.add(node.args[0].value)
+            if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)
+                    and node.value.id == "args" and isinstance(node.slice, ast.Constant)):
+                used.add(node.slice.value)
+        assert used <= set(spec.parameters), f"{name} hides handler args: {used - set(spec.parameters)}"
 
 
 def test_dispatch_uses_registered_discovery_and_legacy_handlers():
@@ -74,6 +95,27 @@ def test_extracted_as_of_tools_keep_numeric_results_and_filters():
         "as_of_date": "2026-02-02", "sku": "other",
     }})
     assert filtered["value"]["lots"] == 0
+
+    returned_moves = moves.assign(**{"Số lượng trả": [1]})
+    returned_store = _TableStore({"LoHang_ChiTiet": lots, "DonHang_Lo": returned_moves})
+    unknown = execute_tool(returned_store, {"tool": "lot_inventory_as_of", "args": {
+        "as_of_date": "2026-02-02",
+    }})
+    assert unknown["suggested_type"] == "unanswerable"
+    assert unknown["evidence"]["unanswerable_reason"] == "missing_return_date"
+    assert unknown["evidence"]["sample_lot_codes"] == ["L1"]
+    later = execute_tool(returned_store, {"tool": "lot_inventory_as_of", "args": {
+        "as_of_date": "2026-06-01",
+    }})
+    assert later["evidence"]["unanswerable_reason"] == "missing_return_date"
+    unrelated_sku = execute_tool(returned_store, {"tool": "lot_inventory_as_of", "args": {
+        "as_of_date": "2026-06-01", "sku": "other",
+    }})
+    assert unrelated_sku["value"]["lots"] == 0
+    before_order = execute_tool(returned_store, {"tool": "lot_inventory_as_of", "args": {
+        "as_of_date": "2026-01-31",
+    }})
+    assert before_order["value"]["quantity"] == 10
 
     contracts = pd.DataFrame({
         "Ngày mua chuẩn": ["2026-01-01"], "Được tính công nợ": [1],
