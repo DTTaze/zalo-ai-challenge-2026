@@ -12,7 +12,8 @@ Tất cả các file kết quả nhận dạng giọng nói được lưu trữ 
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **`ASR-001`** | [`asr_001_whisper_small_baseline.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_001_whisper_small_baseline.jsonl) | `openai/whisper-small` (~240M) | `public_test` | 634 / 634 | ~935 KB | [`SUB-001`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#1-chi-tiết-lần-nộp-sub-001) (6.29000) | 07/11/2026 |
 | **`ASR-002`** | [`asr_002_whisper_large_v3_turbo.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_002_whisper_large_v3_turbo.jsonl) | `openai/whisper-large-v3-turbo` (~809M) | `public_test` | 634 / 634 | ~929 KB | [`SUB-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#5-chi-tiết-lần-nộp-sub-002-baseline-2-fix--react-zero-shot) (8.33000) | 07/11/2026 |
-| **`ASR-003`** | [`asr_003_whisper_large_v3_turbo_finetuned.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_003_whisper_large_v3_turbo_finetuned.jsonl) | `openai/whisper-large-v3-turbo` (**LoRA Fine-Tuned** ~809M) | `public_test` | 634 / 634 | ~924 KB | [`SUB-005`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#8-chi-tiết-lần-nộp-sub-005-kỷ-lục-mới-2904000-) (29.04000), [`SUB-006`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#9-chi-tiết-lần-nộp-sub-006-kỷ-lục-mới-3486000-) (<span style="color: #2e7d32; font-weight: bold;">34.86000</span>) 🏆 | 11/11/2026 |
+| **`ASR-003`** | [`asr_003_whisper_large_v3_turbo_finetuned.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_003_whisper_large_v3_turbo_finetuned.jsonl) | `openai/whisper-large-v3-turbo` (**LoRA Fine-Tuned** ~809M) | `public_test` | 634 / 634 | ~924 KB | [`SUB-005`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#8-chi-tiết-lần-nộp-sub-005-2904000-điểm) (29.04000), [`SUB-006`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#9-chi-tiết-lần-nộp-sub-006-kỷ-lục-3486000) (34.86000) | 11/11/2026 |
+| **`ASR-004`** | [`asr_004_whisper_turbo_experiment.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_004_whisper_turbo_experiment.jsonl) | `openai/whisper-large-v3-turbo` (**Clean LoRA / Zero Positional Drift** ~809M) | `public_test` | 634 / 634 (+1.299 history turns) | ~972 KB | [`SUB-007`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#10-chi-tiết-lần-nộp-sub-007-kỷ-lục-mới-4206000-) (<span style="color: #2e7d32; font-weight: bold;">42.06000</span>) 🏆 | 12/11/2026 |
 
 ---
 
@@ -92,19 +93,18 @@ Mỗi dòng trong file `asr_001_whisper_small_baseline.jsonl` có định dạng
 
 ---
 
-## 5. Chi Tiết Lần Chạy `ASR-003` (Whisper Large-v3-Turbo LoRA Fine-Tuned) 🏆
+## 5. Chi Tiết Lần Chạy `ASR-003` (Whisper Large-v3-Turbo LoRA Fine-Tuned)
 
 | Thuộc tính | Chi tiết |
 | :--- | :--- |
-| **Mã định danh nội bộ** | **`ASR-003` (BEST CURRENT)** |
+| **Mã định danh nội bộ** | **`ASR-003`** |
 | **File lưu trữ** | [`LifeMate/asr_predictions/asr_003_whisper_large_v3_turbo_finetuned.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_003_whisper_large_v3_turbo_finetuned.jsonl) |
 | **Mô hình ASR** | `openai/whisper-large-v3-turbo` (**LoRA Fine-Tuned**) (~809M parameters) |
 | **Dữ liệu huấn luyện** | 5.036 cặp audio-text tiếng Việt (khôi phục toàn bộ audio câu lệnh chính và các lượt audio user trong `history` từ `train.jsonl`, gấp 3.25x so với ban đầu) |
 | **Tập dữ liệu đầu vào** | `public_test` (634 mẫu audio `.wav` chính + history) |
 | **Độ bao phủ** | 634 / 634 mẫu hoàn thành đầy đủ (100%) |
-| **Notebook thực thi** | [`LifeMate/notebooks/best/01_asr_train_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/01_asr_train_best.ipynb) & [`LifeMate/notebooks/best/02_asr_inference_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/02_asr_inference_best.ipynb) |
 | **Kỹ thuật nổi bật** | LoRA Rank 32, giải mã chống lặp từ (`repetition_penalty=1.15`, `no_repeat_ngram_size=4`), triệt tiêu hoàn toàn ảo giác YouTube |
-| **Submission kết nối** | Đã được sử dụng làm đầu vào trực tiếp cho Agent trong lần nộp **`SUB-005`** (Public Score: **29.04000** 🏆) |
+| **Submission kết nối** | Đã được sử dụng làm đầu vào cho Agent trong **`SUB-005`** (`29.04000`) và **`SUB-006`** (`34.86000`) |
 
 ### Đánh giá chất lượng & Cải tiến vượt bậc của `ASR-003`:
 1. **Khắc phục triệt để lỗi âm vị tiếng Việt địa phương:**
@@ -113,6 +113,31 @@ Mỗi dòng trong file `asr_001_whisper_small_baseline.jsonl` có định dạng
    - `public_0004`: Nhận dạng chính xác *"Đặt báo thức trước cho bái bá tiện giúp mình nhé"* thay vì *"bái bá chàng giúp mình nhảy"*.
 2. **Triệt tiêu hoàn toàn hiện tượng lặp từ và Hallucination:**
    - Bộ giải mã `repetition_penalty=1.15` cùng việc loại bỏ `INITIAL_PROMPT` tĩnh đã xóa sổ hoàn toàn hiện tượng lặp từ 49 lần ở `public_0030` hay câu subscribe YouTube ở các mẫu audio ngắn/nhiễu.
-3. **Đóng góp trực tiếp vào kỷ lục điểm số 29.04000:**
-   - Dữ liệu text sạch và chuẩn xác giúp tầng Agent SLM hiểu đúng ý định, trích xuất chính xác các entity, đẩy điểm Public Score từ 17.74000 lên **29.04000**.
+3. **Đóng góp trực tiếp vào mốc điểm `29.04000` và `34.86000`:**
+   - Dữ liệu text sạch và chuẩn xác giúp tầng Agent SLM hiểu đúng ý định, trích xuất chính xác các entity, đẩy điểm Public Score từ 17.74000 lên **29.04000** và **34.86000**.
+
+---
+
+## 6. Chi Tiết Lần Chạy `ASR-004` (Clean Whisper Large-v3-Turbo — Zero Positional Drift) 🏆
+
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`ASR-004` (BEST CURRENT 🏆)** |
+| **File lưu trữ** | [`LifeMate/asr_predictions/asr_004_whisper_turbo_experiment.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_004_whisper_turbo_experiment.jsonl) |
+| **Mô hình ASR** | `openai/whisper-large-v3-turbo` (~809M parameters, `seed=42`, greedy decoding) |
+| **Tập dữ liệu đầu vào** | `public_test` (634 mẫu audio `.wav` chính + 1.299 lượt audio `user` trong `history`) |
+| **Độ bao phủ** | 634 / 634 mẫu hoàn thành đầy đủ (100%, 0 mẫu thiếu audio) |
+| **Notebook thực thi** | [`LifeMate/notebooks/best/01_asr_train_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/01_asr_train_best.ipynb) & [`LifeMate/notebooks/best/02_asr_inference_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/02_asr_inference_best.ipynb) |
+| **Kỹ thuật nổi bật** | Chuẩn hóa cắt token `<|startoftranscript|>` (`50258`) trước Loss trong training; loại bỏ hoàn toàn `prompt_ids` gây lệch Positional Embedding khi inference; greedy decoding (`do_sample=False`) kèm deterministic anti-loop fallback (`repetition_penalty=1.2`, `no_repeat_ngram_size=3`) |
+| **Submission kết nối** | Đầu vào trực tiếp cho Agent trong lần nộp **`SUB-007`** (Public Score: **42.06000** 🏆) |
+
+### Đánh giá chất lượng & Cải tiến của `ASR-004`:
+1. **Xóa bỏ hoàn toàn lỗi lệch Positional Embedding (`prompt_ids`):**
+   - Loại bỏ hàm chèn `prompt_ids` tiếng Anh/từ khóa rời rạc vào decoder giúp Whisper giải mã mượt mà toàn bộ ngữ điệu tiếng Việt tự nhiên mà không bị trôi vị trí.
+2. **Sửa lỗi đọc key audio và chuẩn hóa Training Token `50258`:**
+   - Notebook `02` đọc chính xác `sample.get("audio") or sample.get("audio_path")` kèm cache audio theo đường dẫn, nhận dạng trọn vẹn 634 audio chính và **1.299 lượt `history` user turns**.
+   - Notebook `01` sửa triệt để việc cắt token `<|startoftranscript|>` (`50258`) trước khi tính loss (kèm sanity assertion `_first_lbl != 50258`), sử dụng cosine LR và BF16/FP16 tự động.
+3. **Cải thiện rõ rệt các câu lệnh đa ý định phức tạp:**
+   - `public_0003`: Nhận dạng chuẩn *"Nếu máy mới thì dời chạy bộ sáng mai mùng hai tiếng, nhắn SMS báo giờ mới cho Hương nhé, không mới thì thôi."* (khôi phục hoàn hảo *"dời chạy bộ"* và *"nhắn SMS báo giờ mới cho Hương nhé"*, thay vì *"nhắn ảnh ảnh bảo giờ mở"* như `ASR-003`).
+   - Kết hợp cùng Qwen3-4B Agent tạo bước nhảy vọt lên **42.06000 điểm** (`SUB-007`).
 
