@@ -18,11 +18,11 @@ Khi đã mount Google Drive tại Colab qua lệnh `drive.mount('/content/drive'
 | **5** | **Thư viện zaic_tools** | `/content/drive/MyDrive/zaic-2026/lifemate/train+public_test/public_test/` | Nơi chứa module `zaic_tools` (`ToolEnv`, `schema_validate`, `state_hash`). |
 | **6** | **Thư mục Audio** | `/content/drive/MyDrive/zaic-2026/lifemate/train+public_test/public_test/audio/` | Chứa các file âm thanh `.wav` phục vụ nhận dạng giọng nói. |
 | **7** | **ASR Output Dir** | `/content/drive/MyDrive/zaic-2026/lifemate/asr_inference/` | Thư mục xuất kết quả của bước ASR Inference. |
-| **8** | **File Output ASR** | `/content/drive/MyDrive/zaic-2026/lifemate/asr_inference/asr_004_whisper_turbo_experiment.jsonl` | File JSONL lưu văn bản nhận dạng sạch (`ASR-004`, gồm 634 câu chính + 1.299 lượt history). |
+| **8** | **File Output ASR** | `/content/drive/MyDrive/zaic-2026/lifemate/asr_inference/asr_005_whisper_turbo_experiment.jsonl` | File JSONL lưu văn bản nhận dạng sạch (`ASR-005`, gồm 634 câu chính + 1.299 lượt history, Beam Search num_beams=3 + Normalizer). |
 | **9** | **ASR Checkpoint** | `/content/drive/MyDrive/zaic-2026/lifemate/whisper_turbo_lora/` (hoặc `whisper_turbo_lora_exp/`) | Trọng số LoRA Whisper Large-v3-Turbo. |
 | **10**| **Agent LoRA Checkpoint** | `/content/drive/MyDrive/zaic-2026/lifemate/checkpoint_best/` (hoặc `checkpoint_experiment/`) | Thư mục chứa adapter LoRA Qwen3-4B (`adapter_config.json`, `adapter_model.safetensors`, `adapter_base_info.json`). |
-| **11**| **File Nộp Bài (Drive)** | `/content/drive/MyDrive/zaic-2026/lifemate/submissions/sub_007_react_qwen4b_best.jsonl` | File kết quả nộp bài cuối cùng tự động đồng bộ về Drive sau khi Agent chạy xong. |
-| **12**| **File Nộp Bài (Local Colab)** | `/content/sub_007_react_qwen4b_best.jsonl` | File kết quả nộp bài lưu tạm trên ổ cứng máy ảo Colab. |
+| **11**| **File Nộp Bài (Drive)** | `/content/drive/MyDrive/zaic-2026/lifemate/submissions/sub_008_react_qwen4b_best.jsonl` | File kết quả nộp bài cuối cùng tự động đồng bộ về Drive sau khi Agent chạy xong. |
+| **12**| **File Nộp Bài (Local Colab)** | `/content/sub_008_react_qwen4b_best.jsonl` | File kết quả nộp bài lưu tạm trên ổ cứng máy ảo Colab. |
 
 ---
 
@@ -31,7 +31,7 @@ Khi đã mount Google Drive tại Colab qua lệnh `drive.mount('/content/drive'
 Dự án phân tách thành 2 thư mục rõ ràng:
 
 1. **[`LifeMate/notebooks/best/`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best)**:
-   - Chứa flow notebook tạo ra submission có điểm số cao nhất hiện tại (**42.06000** điểm — `SUB-007`):
+   - Chứa flow notebook tạo ra submission có điểm số cao nhất hiện tại (**42.94000** điểm — `SUB-008`):
      - `00_evaluator_best.ipynb`
      - `01_asr_train_best.ipynb`
      - `02_asr_inference_best.ipynb`

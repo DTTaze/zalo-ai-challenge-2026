@@ -8,23 +8,22 @@ Thư mục này chứa **duy nhất 1 flow thực nghiệm đang được tiến
 
 ---
 
-## 📌 Danh Mục 5 Notebooks Trong Flow Thực Nghiệm Hiện Tại (Baseline từ v8 Qwen3-4B - 42.06000)
+## 📌 Danh Mục 5 Notebooks Trong Flow Thực Nghiệm Hiện Tại (v9 Upgrade $\rightarrow$ `SUB-008` Target: 55.0+)
 
-Flow trong `experiments/` đã hoàn thành vòng thực nghiệm tạo ra **`SUB-007` (42.06000 điểm)** và đã được thăng cấp sang `best/`. Đây là điểm xuất phát để tiếp tục tối ưu hướng tới mốc **50.0+**:
+Flow trong `experiments/` đã được nâng cấp toàn diện từ nền tảng `SUB-007` (42.06000 điểm) để xử lý triệt để 6 điểm nghẽn phát hiện qua audit mã nguồn `zaic_tools` và dữ liệu `public_test`:
 
-| STT | File Notebook | Vai trò trong Flow | Cấu hình hiện tại (Baseline từ `SUB-007`) |
+| STT | File Notebook | Vai trò trong Flow | Cấu hình & Cải tiến cốt lõi (`SUB-008` Pipeline) |
 | :---: | :--- | :---: | :--- |
-| **00** | [**`00_evaluator_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/00_evaluator_experiment.ipynb) | **Offline Evaluator** | Đo đạc Precision/Recall/F1 và State Hash trên holdout, bổ sung báo cáo phân tích theo từng ứng dụng (per-app breakdown). |
-| **01** | [**`01_asr_train_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/01_asr_train_experiment.ipynb) | **ASR Fine-Tuning** | Tinh chỉnh LoRA Whisper Large-v3-Turbo trên 5.036 cặp audio, chuẩn hóa cắt token `50258` trước Loss + cosine LR. |
-| **02** | [**`02_asr_inference_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/02_asr_inference_experiment.ipynb) | **ASR Inference** | Suy luận sạch không `prompt_ids`, greedy decoding + anti-loop fallback cho 634 câu chính và 1.299 lượt `history`, xuất `asr_004_whisper_turbo_experiment.jsonl`. |
-| **03** | [**`03_agent_train_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/03_agent_train_experiment.ipynb) | **Agent SFT Training** | `Qwen/Qwen3-4B-Instruct-2507` LoRA BF16 + Liger-Kernel (`MAX_SEQ_LENGTH=6144`), Lossless Compact Schema, lịch 21 ngày, Concise `"thought"` + Augmentation 11 Unseen Apps (`2.008` mẫu). |
-| **04** | [**`04_agent_inference_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/04_agent_inference_experiment.ipynb) | **Agent ReAct Inference** | Suy luận `Qwen3-4B-Instruct-2507` (`MAX_REACT_STEPS=10`, `MAX_NEW_TOKENS=320`, `enable_thinking=False`) kèm Strict Table-Scoped x-ref Guardrail & `RuntimeStateTracker`. |
+| **00** | [**`00_evaluator_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/00_evaluator_experiment.ipynb) | **Offline Evaluator** | Hỗ trợ Colab/Kaggle/Local; nạp đủ cả 2 catalog (`train` + `public_test`), bổ sung `analyze_behavior_profile` và `per_app_breakdown` chuẩn metric BTC. |
+| **01** | [**`01_asr_train_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/01_asr_train_experiment.ipynb) | **ASR Fine-Tuning** | Tinh chỉnh LoRA Whisper Large-v3-Turbo (`r=32, alpha=64`) trên 5.036 cặp audio, cắt token `50258` trước Loss + bật **SpecAugment** (`mask_time_prob=0.05`, `mask_feature_prob=0.04`). |
+| **02** | [**`02_asr_inference_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/02_asr_inference_experiment.ipynb) | **ASR Inference** | Suy luận Beam Search tất định (`num_beams=3`, không `prompt_ids`) + `normalize_vietnamese_asr_text` (chuẩn hóa email `"a còng"`, `"hãy lịch"` $\rightarrow$ `"hủy lịch"`, địa danh) cho 634 câu chính & 1.299 `history` turns $\rightarrow$ `asr_005_whisper_turbo_experiment.jsonl`. |
+| **03** | [**`03_agent_train_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/03_agent_train_experiment.ipynb) | **Agent SFT Training** | `Qwen/Qwen3-4B-Instruct-2507` LoRA BF16 + Liger-Kernel (`MAX_SEQ_LENGTH=6144`): bỏ 2x upsample `sys.ask_missing_info` (thay bằng +150 `read -> write` đa bước), nâng cấp `"thought"` đối chiếu giá trị Observation, sửa 100% schema giả lập & mở rộng 27 kịch bản Cross-App + Unseen (`216` mẫu). |
+| **04** | [**`04_agent_inference_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/04_agent_inference_experiment.ipynb) | **Agent ReAct Inference** | Suy luận `Qwen3-4B-Instruct-2507` với **Strict Schema Whitelist**, **Argument Normalizer** (IATA, `user_profile.city`, email), **`RuntimeStateTracker` v2** (sửa `pantry.stock`, `parking.available_spots`, `ecommerce/grocery.in_stock`, `stocks`), giới hạn lặp `read <= 2` và chống dừng non $\rightarrow$ `sub_008_react_qwen4b_experiment.jsonl`. |
 
 ---
 
-## 🎯 Định Hướng Tối Ưu Vòng Thực Nghiệm Tiếp Theo (Vượt 42.06000 -> 50.0+)
+## 🎯 Các Vấn Đề Đã Khắc Phục Trong Flow Thực Nghiệm v9
 
-1. **Giảm tỷ lệ `sys.ask_missing_info` dư thừa (đang ở 20.0% so với 14.0% Train):**
-   - Rà soát các mẫu `SUB-006` thực hiện `read -> write` thành công nhưng `SUB-007` chuyển sang `sys.ask_missing_info` hoặc dừng ở `read_only`; tinh chỉnh tỷ lệ upsampling ask và các gợi ý khi `[read]` trả về rỗng `[]`.
-2. **Đánh giá Offline Holdout bằng `00_evaluator_experiment.ipynb`:**
-   - Đối chiếu điểm số F1 / State Hash trên tập holdout trước khi nộp để tối ưu Recall & Precision từng nhóm app (đặc biệt 11 unseen apps).
+1. **Khôi phục 100% lệnh `pantry.consume` & đồng bộ `RuntimeStateTracker`:** Sửa bug kiểm tra nhầm `quantity` thay vì `stock` ở `pantry`, bổ sung kiểm tra `available_spots` (`parking`), `in_stock` / giỏ hàng rỗng (`ecommerce` & `grocery`), và chặn mã chỉ số (`stocks`).
+2. **Chống spam `flights.search` & lọc khóa thừa ngoài schema:** Bổ sung `normalize_and_filter_tool_args` lọc khóa thừa không nằm trong catalog, sửa mã IATA đoán sai (`DLT -> DLI`, `DXB -> DAD`...), sửa lỗi mặc định `origin="HAN"` trái với `user_profile.city`.
+3. **Cân bằng phân phối hành vi & tối ưu ASR miền trợ lý ảo:** Bỏ upsample 2x `sys.ask_missing_info` ở Notebook 03, chặn lặp `read > 2` và dừng non ở Notebook 04, kết hợp hậu xử lý từ điển âm vị & email đọc bằng lời ở cả Notebook 02 và Notebook 04.
