@@ -24,6 +24,25 @@ class LocalVLLMUnavailableError(LocalVLLMError):
     """The local vLLM server is unreachable or failed health check."""
 
 
+class LocalVLLMContextLengthError(LocalVLLMError):
+    """The request exceeds the model context window and must be compacted."""
+
+
+def _is_context_length_error(body: str) -> bool:
+    normalized = body.casefold()
+    return any(marker in normalized for marker in (
+        "maximum context length", "max context length", "context length",
+        "input tokens", "prompt is too long", "too many tokens",
+    ))
+
+
+def _is_guided_json_rejection(body: str) -> bool:
+    normalized = body.casefold()
+    return any(marker in normalized for marker in (
+        "guided_json", "guided json", "guided decoding", "json schema",
+    ))
+
+
 class LocalVLLMClient:
     """Async client connecting to any OpenAI-compatible vLLM endpoint.
 
@@ -159,7 +178,22 @@ class LocalVLLMClient:
                     "vLLM status %d (attempt %d/%d) at %s: %s",
                     resp.status_code, attempt, self.max_retries, endpoint, body,
                 )
-                if resp.status_code == 400 and payload.get("guided_json"):
+                if resp.status_code == 400 and _is_context_length_error(body):
+                    async with self._lock:
+                        self._total_errors += 1
+                    raise LocalVLLMContextLengthError(
+                        f"vLLM request exceeds the model context window: {body}"
+                    )
+
+                if resp.status_code in {520, 521, 522, 523, 530}:
+                    async with self._lock:
+                        self._total_errors += 1
+                    raise LocalVLLMUnavailableError(
+                        f"vLLM endpoint unavailable (status {resp.status_code}): {body}"
+                    )
+
+                if (resp.status_code == 400 and payload.get("guided_json")
+                        and _is_guided_json_rejection(body)):
                     logger.warning("vLLM rejected guided_json (status 400): %s. Retrying without guided_json...", body)
                     payload.pop("guided_json")
                     continue
@@ -173,7 +207,13 @@ class LocalVLLMClient:
                     await asyncio.sleep(min(2.0 * attempt, 8.0) + random.uniform(0.5, 2.0))
                     continue
 
-                resp.raise_for_status()
+                # Authentication, malformed requests and other 4xx errors will not
+                # improve by retrying the exact same payload.
+                async with self._lock:
+                    self._total_errors += 1
+                raise LocalVLLMError(
+                    f"vLLM returned non-retryable status {resp.status_code}: {body}"
+                )
 
             except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPStatusError) as exc:
                 last_error = exc

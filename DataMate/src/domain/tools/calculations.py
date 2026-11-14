@@ -48,7 +48,28 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
                 return {"tool": tool, "value": None, "parts": parts + [{"value": None, "evidence": {**v_ev, **invalid}}],
                         "suggested_type": "unanswerable"}
             parts.append({"value": _aggregate(v_df, var_metric), "evidence": v_ev})
-        return {"tool": tool, "value": [p["value"] for p in parts], "parts": parts}
+        values = [p["value"] for p in parts]
+        variant_output = args.get("variant_output")
+        if variant_output in {"max_period", "min_period"}:
+            if not values or not all(isinstance(value, (int, float)) for value in values):
+                raise ToolPlanError("variant_output period extreme requires numeric variant values")
+            index = (max if variant_output == "max_period" else min)(
+                range(len(values)), key=values.__getitem__,
+            )
+            variant = variants[index]
+            label = variant.get("label")
+            if not label and isinstance(variant.get("period"), dict):
+                start = str(variant["period"].get("from") or "")
+                match = pd.Series([start]).str.extract(r"^(\d{4})-(\d{1,2})-").iloc[0]
+                if match.notna().all():
+                    label = f"{int(match.iloc[1])}/{int(match.iloc[0])}"
+            if not label:
+                label = str(index + 1)
+            return {
+                "tool": tool, "value": label, "parts": parts,
+                "evidence": {"selected_variant": index, "selected_value": values[index]},
+            }
+        return {"tool": tool, "value": values, "parts": parts}
 
     reason = _unsupported_metric(store, args)
     if reason:
@@ -82,7 +103,7 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
             rows.append({"group": {gcol: _plain(disp)}, "value": _aggregate(part, metric)})
         rows.sort(key=lambda row: row["value"] if isinstance(row["value"], (int, float)) else str(row["value"]),
                   reverse=args.get("sort", "desc") == "desc")
-        value = rows[: min(max(int(args.get("limit", 20)), 1), 100)]
+        value = rows
     else:
         rows = []
         for key, part in df.groupby(groups, dropna=False, sort=False):
@@ -91,7 +112,30 @@ def aggregate_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
                          "value": _aggregate(part, metric)})
         rows.sort(key=lambda row: row["value"] if isinstance(row["value"], (int, float)) else str(row["value"]),
                   reverse=args.get("sort", "desc") == "desc")
-        value = rows[: min(max(int(args.get("limit", 20)), 1), 100)]
+        value = rows
+    if groups:
+        having = args.get("having")
+        if having is not None:
+            if not isinstance(having, dict) or having.get("op") not in {"gt", "gte", "lt", "lte", "eq"}:
+                raise ToolPlanError("having must contain op gt|gte|lt|lte|eq and a numeric value")
+            try:
+                threshold = float(having.get("value"))
+            except (TypeError, ValueError) as exc:
+                raise ToolPlanError("having.value must be numeric") from exc
+            operations = {
+                "gt": lambda value: value > threshold,
+                "gte": lambda value: value >= threshold,
+                "lt": lambda value: value < threshold,
+                "lte": lambda value: value <= threshold,
+                "eq": lambda value: value == threshold,
+            }
+            value = [row for row in value if isinstance(row.get("value"), (int, float)) and operations[having["op"]](row["value"])]
+        if args.get("group_result") == "count":
+            value = len(value)
+        else:
+            raw_limit = args.get("limit")
+            limit = 20 if raw_limit is None else int(raw_limit)
+            value = value[: min(max(limit, 1), 100)]
     return {"tool": tool, "value": value, "evidence": evidence}
 
 def convert_units_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:

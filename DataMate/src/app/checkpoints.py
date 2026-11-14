@@ -22,6 +22,23 @@ class JsonlCheckpointStore:
             return {}
         return load_jsonl_map(self.output)
 
+    def provider_error_retry_ids(self, predictions: dict[str, dict[str, Any]]) -> set[str]:
+        """Retry only abstentions caused by a transport outage, not model abstentions."""
+        retry_ids: set[str] = set()
+        for question_id, prediction in predictions.items():
+            if prediction.get("type") != "abstain":
+                continue
+            trace = self.read_trace(question_id)
+            errors = [str(trace.get("error") or "")]
+            errors.extend(str(item.get("tool_error") or "") for item in trace.get("tool_attempts") or [] if isinstance(item, dict))
+            if trace.get("status") == "abstained_on_error" and any(
+                marker in error.lower()
+                for error in errors
+                for marker in ("status 530", "status 520", "status 521", "status 522", "status 523", "endpoint unavailable")
+            ):
+                retry_ids.add(question_id)
+        return retry_ids
+
     def append(self, prediction: dict[str, Any], trace: dict[str, Any]) -> None:
         with self.output.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(prediction, ensure_ascii=False) + "\n")

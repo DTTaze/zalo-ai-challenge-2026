@@ -10,7 +10,7 @@ import pytest
 
 from src.agents.agent import solve_question
 from src.agents.question_budget import BudgetedClient, QuestionBudget, QuestionBudgetExceeded
-from src.agents.tool_agent import solve_question_tool_first
+from src.agents.tool_agent import _repair_common_tool_args, solve_question_tool_first
 from src.app.backends import CountingClient
 from src.app.config import DataMateConfig
 from src.providers.groq_pool import GroqKeyPool
@@ -46,6 +46,112 @@ class FakeClient:
 
 META = {"prompt_readme": "", "columns_directory": "", "schema_digest": "", "bundle_pkl": "unused.pkl"}
 QUESTION = {"id": "q1", "business_id": "shop", "question": "Doanh thu?", "as_of_date": "2026-11-10"}
+
+
+def test_tool_plan_repairs_last_n_days_and_misplaced_filters():
+    decision = {
+        "mode": "tool",
+        "tool": "aggregate",
+        "args": {
+            "tables": ["sales"],
+            "prep": {"filter": [{"column": "Ngày", "op": "eq", "value": "x"}]},
+            "period": {"from": "2026-10-12", "to": "2026-11-10"},
+        },
+    }
+
+    _repair_common_tool_args(decision, "Doanh thu 30 ngày gần nhất", "2026-11-10")
+
+    assert decision["args"]["filters"][0]["column"] == "Ngày"
+    assert "filter" not in decision["args"]["prep"]
+    assert decision["args"]["period"] == {
+        "kind": "last_n_days", "n": 30, "as_of_date": "2026-11-10",
+    }
+
+
+def test_tool_plan_repairs_shift_comparison_and_misplaced_join():
+    decision = {
+        "mode": "tool",
+        "tool": "revenue_clean",
+        "args": {
+            "tables": ["orders"],
+            "prep": {"join": {"table": "details", "left_on": "id", "right_on": "id"}},
+            "variants": [
+                {"filters": [{"column": "Kênh", "op": "eq", "value": "ca chieu"}]},
+                {"filters": [{"column": "Kênh", "op": "eq", "value": "ca sang"}]},
+            ],
+        },
+    }
+
+    _repair_common_tool_args(
+        decision, "Tuần trước số đơn ca chiều chênh ca sáng bao nhiêu phần trăm?", "2026-04-02",
+    )
+
+    assert decision["args"]["join"]["table"] == "details"
+    assert decision["args"]["metric_mode"] == "order_count"
+    assert decision["args"]["variants"] == [
+        {"shift": {"kind": "afternoon"}}, {"shift": {"kind": "morning"}},
+    ]
+
+
+def test_tool_plan_repairs_quarter_and_multi_month_trend():
+    quarter = {
+        "mode": "tool", "tool": "revenue_clean",
+        "args": {"tables": ["sales"], "period": {"from": "2026-01-01", "to": "2026-01-31"}},
+    }
+    _repair_common_tool_args(quarter, "Trong quý 1 năm 2026 doanh thu là bao nhiêu?", "2026-06-06")
+    assert quarter["args"]["period"] == {
+        "kind": "quarter", "quarter": 1, "year": 2026, "as_of_date": "2026-06-06",
+    }
+
+    trend = {
+        "mode": "tool", "tool": "revenue_clean",
+        "args": {
+            "tables": ["sales"], "mode": "compare_percent",
+            "variants": [{"period": {}}, {"period": {}}, {"period": {}}],
+        },
+    }
+    _repair_common_tool_args(
+        trend, "Doanh thu 3 tháng 2/2026, 3/2026, 4/2026 có tăng liên tục không?", "2026-04-30",
+    )
+    assert trend["args"]["mode"] == "list"
+    assert trend["args"]["metric_mode"] == "revenue"
+    assert trend["args"]["variants"] == [
+        {"period": {"from": "2026-02-01", "to": "2026-02-28"}},
+        {"period": {"from": "2026-03-01", "to": "2026-03-31"}},
+        {"period": {"from": "2026-04-01", "to": "2026-04-30"}},
+    ]
+
+
+def test_tool_plan_repairs_multi_period_extreme_and_group_having():
+    comparison = {
+        "mode": "tool", "tool": "compare",
+        "args": {
+            "tables": ["sales"], "metric": {"op": "sum", "column": "Tiền"},
+            "variants": [{"period": {}}, {"period": {}}, {"period": {}}],
+            "mode": "difference",
+        },
+    }
+    _repair_common_tool_args(
+        comparison, "So sánh 3 tháng xem tháng nào bán được nhiều tiền nhất", "2026-01-01",
+    )
+    assert comparison["tool"] == "aggregate"
+    assert "mode" not in comparison["args"]
+    assert comparison["args"]["variant_output"] == "max_period"
+
+    grouped = {
+        "mode": "tool", "tool": "aggregate",
+        "args": {
+            "tables": ["sales"], "group_by": ["Khách hàng"],
+            "metric": {"op": "count_distinct", "column": "Mã đơn hàng"},
+            "limit": None,
+        },
+    }
+    _repair_common_tool_args(
+        grouped, "Khách mua ít nhất 4 đơn trong tháng có mấy người?", "2026-01-01",
+    )
+    assert grouped["args"]["having"] == {"op": "gte", "value": 4}
+    assert grouped["args"]["group_result"] == "count"
+    assert "limit" not in grouped["args"]
 
 
 def test_question_budget_enforces_steps_calls_and_elapsed_time():
@@ -219,6 +325,30 @@ async def test_tool_agent_accepts_numeric_field_from_new_tool_result(monkeypatch
     prompt, kwargs = client.calls[0]
     assert tool in prompt[0]["content"]
     assert tool in kwargs["guided_json"]["properties"]["tool"]["enum"]
+
+
+@pytest.mark.asyncio
+async def test_tool_agent_uses_exact_string_scalar_over_model_hallucination(monkeypatch):
+    class SequenceClient:
+        def __init__(self):
+            self.calls = 0
+
+        async def chat_completion(self, messages, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return {"content": '{"mode":"tool","tool":"aggregate","args":{"tables":["sales"],"metric":{"op":"sum","column":"money"}}}'}
+            return {"content": '{"mode":"final","type":"string","answer":"tháng 3 và tháng 5"}'}
+
+    monkeypatch.setattr("src.agents.tool_agent.execute_tool", lambda store, plan: {
+        "tool": "aggregate", "value": "5/2025",
+    })
+    pred, _ = await solve_question_tool_first(
+        {**QUESTION, "question": "Tháng nào cao nhất?"},
+        biz_meta=META, rulebook=FakeRulebook(), calendar=FakeCalendar(),
+        calendar_csv_path="unused.csv", llm_client=SequenceClient(),
+        config=replace(DataMateConfig(), llm_backend="local_vllm"),
+    )
+    assert pred == {"id": "q1", "type": "string", "answer": "5/2025"}
 
 
 @pytest.mark.asyncio

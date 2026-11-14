@@ -6,7 +6,9 @@ import json
 import pytest
 import httpx
 
-from src.providers.local_vllm import LocalVLLMClient, LocalVLLMError
+from src.providers.local_vllm import (
+    LocalVLLMClient, LocalVLLMContextLengthError, LocalVLLMError, LocalVLLMUnavailableError,
+)
 
 
 @pytest.mark.asyncio
@@ -77,6 +79,66 @@ async def test_guided_json_uses_vllm_request_field_and_can_fall_back():
         assert payloads[0]["guided_json"] == {"type": "object"}
         assert "extra_body" not in payloads[0]
         assert "guided_json" not in payloads[1]
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_context_overflow_fails_once_for_prompt_compaction():
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(
+            400,
+            text="This model's maximum context length is 8192 tokens; input tokens are 9000",
+        )
+
+    client = LocalVLLMClient(base_url="http://mock-vllm:8000/v1", max_retries=4)
+    client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    try:
+        with pytest.raises(LocalVLLMContextLengthError, match="context window"):
+            await client.chat_completion(
+                [{"role": "user", "content": "too long"}],
+                guided_json={"type": "object"},
+            )
+        assert len(requests) == 1
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_non_retryable_bad_request_fails_once():
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(400, text="invalid request payload")
+
+    client = LocalVLLMClient(base_url="http://mock-vllm:8000/v1", max_retries=4)
+    client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    try:
+        with pytest.raises(LocalVLLMError, match="non-retryable"):
+            await client.chat_completion([{"role": "user", "content": "bad"}])
+        assert len(requests) == 1
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_cloudflare_530_marks_endpoint_unavailable_without_retries():
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(530, text="Origin offline")
+
+    client = LocalVLLMClient(base_url="http://mock-vllm:8000/v1", max_retries=4)
+    client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    try:
+        with pytest.raises(LocalVLLMUnavailableError, match="status 530"):
+            await client.chat_completion([{"role": "user", "content": "test"}])
+        assert len(requests) == 1
     finally:
         await client.close()
 

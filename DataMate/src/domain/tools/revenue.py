@@ -38,7 +38,9 @@ def revenue_clean_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, 
     amount_col = args.get("amount_col")
     mode = args.get("mode") or args.get("metric_mode")
     if not mode:
-        if args.get("output_format") == "date":
+        if args.get("entity_col") and args.get("metric"):
+            mode = "rank"
+        elif args.get("output_format") == "date":
             mode = "peak_day"
         else:
             mode = "revenue"

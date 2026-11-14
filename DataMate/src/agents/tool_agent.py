@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import calendar as calendar_module
 import dataclasses
 import json
 import logging
 import re
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,7 @@ from src.domain.query_normalizer import normalize_vietnamese_query
 from src.domain.rulebook import CalendarResolver, ParsedRulebook
 from src.domain.sanitizer import sanitize_submission_record
 from src.domain.verifier import verify_decision
+from src.providers.local_vllm import LocalVLLMContextLengthError, LocalVLLMUnavailableError
 
 
 logger = logging.getLogger("datamate.tool_agent")
@@ -43,6 +46,335 @@ def _bind_as_of(value: Any, expected: str) -> None:
             value["as_of_date"] = expected
         for item in value.values():
             _bind_as_of(item, expected)
+
+
+def _fold_for_match(value: str) -> str:
+    decomposed = unicodedata.normalize("NFD", value.casefold())
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").replace("đ", "d")
+
+
+def _column_by_alias(columns: list[str], aliases: tuple[str, ...]) -> str | None:
+    folded = {_fold_for_match(column).replace("_", " "): column for column in columns}
+    for alias in aliases:
+        match = folded.get(_fold_for_match(alias).replace("_", " "))
+        if match:
+            return match
+    return None
+
+
+def _question_month_period(question: str, column: str, as_of_date: str) -> dict[str, Any] | None:
+    match = re.search(r"\bthang\s*(\d{1,2})\s*(?:/|nam\s*)?(\d{4})\b", _fold_for_match(question))
+    if not match:
+        return None
+    month, year = int(match.group(1)), int(match.group(2))
+    if not 1 <= month <= 12:
+        return None
+    last_day = calendar_module.monthrange(year, month)[1]
+    return {
+        "column": column,
+        "from": f"{year:04d}-{month:02d}-01",
+        "to": f"{year:04d}-{month:02d}-{last_day:02d}",
+        "as_of_date": as_of_date,
+    }
+
+
+def _long_text_filter_value(args: dict[str, Any]) -> str | None:
+    candidates = []
+    for item in args.get("filters") or []:
+        value = item.get("value") if isinstance(item, dict) else None
+        if isinstance(value, str) and len(value.strip()) >= 5 and not re.match(r"^\d{4}-\d{2}", value.strip()):
+            folded = _fold_for_match(value)
+            if folded not in {"huy", "xong", "hoan thanh", "ca sang", "ca chieu"}:
+                candidates.append(value.strip())
+    return max(candidates, key=len) if candidates else None
+
+
+def _join_keys(left_columns: list[str], right_columns: list[str], business_key: str | None, entity_key: str) -> tuple[list[str], list[str]]:
+    left_key = _column_by_alias(left_columns, (entity_key,)) or entity_key
+    right_key = _column_by_alias(right_columns, (entity_key,)) or entity_key
+    left = [left_key]
+    right = [right_key]
+    if business_key:
+        left_business = _column_by_alias(left_columns, (business_key,))
+        right_business = _column_by_alias(right_columns, (business_key,))
+        if left_business and right_business:
+            left.insert(0, left_business)
+            right.insert(0, right_business)
+    return left, right
+
+
+def _compile_schema_plan(
+    decision: dict[str, Any], question: str, as_of_date: str, store: BusinessStore | None,
+) -> None:
+    """Compile two common multi-table intents from actual catalog columns."""
+    if store is None or decision.get("mode") != "tool" or not isinstance(decision.get("args"), dict):
+        return
+    args = decision["args"]
+    folded_question = _fold_for_match(question)
+    metric = args.get("metric")
+    is_weighted_import = (
+        "gia nhap binh quan" in folded_question
+        and isinstance(metric, dict) and metric.get("op") == "weighted_avg"
+    )
+    asks_quantity = (
+        "ban ra bao nhieu" in folded_question
+        or bool(re.search(r"\bbao nhieu\s+(?:dia|chai|hop|san pham|mon)\b", folded_question))
+    )
+    is_item_quantity = asks_quantity and isinstance(metric, dict) and metric.get("op") == "sum"
+    is_top_customer_orders = (
+        "khach" in folded_question and "so don" in folded_question
+        and any(phrase in folded_question for phrase in ("nhieu nhat", "cao nhat", "top"))
+    )
+    if not is_weighted_import and not is_item_quantity and not is_top_customer_orders:
+        return
+    catalog = store.catalog()
+    table_columns = {
+        name: list(meta.get("columns") or [])
+        for name, meta in catalog.items()
+        if isinstance(meta, dict) and isinstance(meta.get("columns"), list)
+    }
+    if not table_columns:
+        return
+
+    metric_columns = metric.get("columns") if isinstance(metric, dict) else None
+    if not isinstance(metric_columns, list):
+        metric_column = metric.get("column") if isinstance(metric, dict) else None
+        metric_columns = [metric_column] if isinstance(metric_column, str) else []
+    metric_columns = [column.rsplit(".", 1)[-1] for column in metric_columns if isinstance(column, str)]
+
+    # Weighted import cost: detail metric + receipt header + product dimension.
+    if is_weighted_import:
+        base_candidates = [
+            name for name, columns in table_columns.items()
+            if metric_columns and all(_column_by_alias(columns, (column,)) for column in metric_columns)
+        ]
+        base = next((name for name in args.get("tables") or [] if name in base_candidates), None)
+        base = base or next((name for name in base_candidates if "nhap" in _fold_for_match(name)), None)
+        if not base:
+            return
+        base_columns = table_columns[base]
+        receipt_key = _column_by_alias(base_columns, ("MaPhieuNhap", "Mã phiếu nhập", "Mã nhập hàng"))
+        product_key = _column_by_alias(base_columns, ("MaHangHoa", "Mã hàng", "Mã sản phẩm"))
+        business_key = _column_by_alias(base_columns, ("IDCuaHang", "Mã cửa hàng"))
+        if not receipt_key or not product_key:
+            return
+
+        header_choice = None
+        for name, columns in table_columns.items():
+            if name == base or not _column_by_alias(columns, (receipt_key,)):
+                continue
+            date_col = _column_by_alias(columns, ("NgayNhapKho", "Ngày nhập kho", "Thời gian", "Ngày nhập"))
+            status_col = _column_by_alias(columns, ("TinhTrang", "Trạng thái", "Kết quả"))
+            if date_col:
+                header_choice = (name, columns, date_col, status_col)
+                if "phieu" in _fold_for_match(name) or "nhap hang" in _fold_for_match(name):
+                    break
+        product_choice = None
+        for name, columns in table_columns.items():
+            if name == base or not _column_by_alias(columns, (product_key,)):
+                continue
+            name_col = _column_by_alias(columns, ("TenGoi", "Tên hàng", "Tên sản phẩm", "Mặt hàng", "Sản phẩm"))
+            if name_col:
+                product_choice = (name, columns, name_col)
+                if any(token in _fold_for_match(name) for token in ("san pham", "hang hoa", "mat hang")):
+                    break
+        product_value = _long_text_filter_value(args)
+        if not header_choice or not product_choice or not product_value:
+            return
+        header_name, header_columns, date_col, status_col = header_choice
+        product_name, product_columns, name_col = product_choice
+        h_left, h_right = _join_keys(base_columns, header_columns, business_key, receipt_key)
+        p_left, p_right = _join_keys(base_columns, product_columns, business_key, product_key)
+        joins = [
+            {"table": header_name, "left_on": h_left, "right_on": h_right,
+             "columns": [column for column in (date_col, status_col) if column]},
+            {"table": product_name, "left_on": p_left, "right_on": p_right, "columns": [name_col]},
+        ]
+        args.clear()
+        args.update({
+            "tables": [base],
+            "join": joins,
+            "filters": [
+                {"column": f"dim__{name_col}", "op": "contains", "value": product_value},
+                *([{"column": f"dim__{status_col}", "op": "not_contains", "value": "huỷ"}] if status_col else []),
+            ],
+            "period": _question_month_period(question, f"dim__{date_col}", as_of_date),
+            "metric": metric,
+        })
+        decision["tool"] = "aggregate"
+        return
+
+    # Quantity sold for one named item: line table + order header.
+    if is_item_quantity:
+        product_value = _long_text_filter_value(args)
+        month_match = re.search(r"\bthang\s*(\d{1,2})\s*(?:/|nam\s*)?(\d{4})\b", folded_question)
+        requested_month_year = (
+            (int(month_match.group(1)), int(month_match.group(2))) if month_match else None
+        )
+        base_candidates = []
+        for name, columns in table_columns.items():
+            metric_col = _column_by_alias(columns, tuple(metric_columns)) if metric_columns else None
+            item_col = _column_by_alias(columns, ("Tên hàng", "Tên sản phẩm", "Mặt hàng", "Sản phẩm", "TenGoi"))
+            order_col = _column_by_alias(columns, ("Mã hóa đơn", "Mã đơn hàng", "MaHoaDon", "Mã đơn"))
+            if metric_col and item_col and order_col:
+                base_candidates.append((name, columns, metric_col, item_col, order_col))
+        if not base_candidates or not product_value:
+            return
+        base_info = next(
+            (item for item in base_candidates if any(t in _fold_for_match(item[0]) for t in ("hoa don chi tiet", "chi tiet hoa don"))),
+            base_candidates[0],
+        )
+        base, base_columns, metric_col, item_col, order_col = base_info
+        listed = list(args.get("tables") or [])
+        headers = []
+        for name, columns in table_columns.items():
+            if name == base or not _column_by_alias(columns, (order_col,)):
+                continue
+            date_col = _column_by_alias(columns, ("Thời gian", "Ngày đặt hàng", "Ngày lập", "Ngày bán", "Ngày"))
+            status_col = _column_by_alias(columns, ("Trạng thái", "TinhTrang", "Kết quả"))
+            if date_col and status_col:
+                score = (2 if name in listed else 0) + (1 if "hoa don" in _fold_for_match(name) else 0)
+                if requested_month_year:
+                    month, year = requested_month_year
+                    if re.search(rf"(?:^|\D)0?{month}\D+{year}(?:\D|$)", name):
+                        score += 6
+                headers.append((score, name, columns, date_col, status_col))
+        if not headers:
+            return
+        _, header, header_columns, date_col, status_col = max(headers, key=lambda item: item[0])
+        args.clear()
+        args.update({
+            "tables": [base],
+            "prep": {"dedupe_exact": True},
+            "join": {"table": header, "left_on": order_col,
+                     "right_on": _column_by_alias(header_columns, (order_col,)),
+                     "columns": [date_col, status_col]},
+            "filters": [
+                {"column": item_col, "op": "eq", "value": product_value},
+                {"column": f"dim__{status_col}", "op": "not_contains", "value": "huỷ"},
+            ],
+            "period": _question_month_period(question, f"dim__{date_col}", as_of_date),
+            "metric": {**metric, "column": metric_col, "number_kind": "qty"},
+        })
+        decision["tool"] = "aggregate"
+        return
+
+    if is_top_customer_orders:
+        original_tables = list(args.get("tables") or [])
+        candidates = []
+        for name, columns in table_columns.items():
+            customer_col = _column_by_alias(columns, (
+                "Khách hàng", "Tên khách hàng", "Tên khách", "Khách", "Customer",
+            ))
+            order_col = _column_by_alias(columns, ("Mã đơn hàng", "Mã hóa đơn", "MaHoaDon", "Mã đơn"))
+            date_col = _column_by_alias(columns, ("Thời gian", "Ngày", "Ngày đặt hàng", "Ngày lập", "Ngày bán"))
+            status_col = _column_by_alias(columns, ("Trạng thái", "Trạng thái đơn", "TinhTrang", "Kết quả"))
+            if customer_col and order_col and date_col:
+                score = (3 if name in original_tables else 0) + (1 if "hoa don" in _fold_for_match(name) else 0)
+                candidates.append((score, name, customer_col, order_col, date_col, status_col))
+        if not candidates:
+            return
+        _, table, customer_col, order_col, date_col, status_col = max(candidates, key=lambda item: item[0])
+        filters = [{
+            "column": customer_col,
+            "op": "not_in",
+            "value": ["khách lẻ", "kl", "lẻ", "le", "vãng lai", "khách vãng lai", "walk-in", "walk in"],
+        }]
+        if status_col:
+            filters.append({"column": status_col, "op": "not_contains", "value": "huỷ"})
+        args.clear()
+        args.update({
+            "tables": [table],
+            "filters": filters,
+            "period": _question_month_period(question, date_col, as_of_date),
+            "metric": {"op": "count_distinct", "column": order_col},
+            "group_by": [customer_col],
+            "sort": "desc",
+            "limit": 1,
+        })
+        decision["tool"] = "aggregate"
+
+
+def _repair_common_tool_args(
+    decision: dict[str, Any], question: str, as_of_date: str, store: BusinessStore | None = None,
+) -> None:
+    """Repair a few unambiguous planner-shape mistakes before validation."""
+    if decision.get("mode") != "tool" or not isinstance(decision.get("args"), dict):
+        return
+    args = decision["args"]
+    prep = args.get("prep")
+    if isinstance(prep, dict) and "filter" in prep and "filters" not in args:
+        args["filters"] = prep.pop("filter")
+    if isinstance(prep, dict) and "join" in prep and "join" not in args:
+        args["join"] = prep.pop("join")
+    if args.get("limit") is None:
+        args.pop("limit", None)
+
+    match = re.search(r"\b(\d{1,4})\s*ngay\s*gan\s*nhat\b", _fold_for_match(question))
+    if match and ("period" in args or decision.get("tool") in {"aggregate", "rank", "revenue_clean"}):
+        args["period"] = {
+            "kind": "last_n_days",
+            "n": int(match.group(1)),
+            "as_of_date": as_of_date,
+        }
+
+    folded_question = _fold_for_match(question)
+    quarter_match = re.search(r"\bquy\s*([1-4])\s*(?:nam\s*)?(\d{4})\b", folded_question)
+    if quarter_match and decision.get("tool") in {"aggregate", "rank", "revenue_clean"}:
+        args["period"] = {
+            "kind": "quarter",
+            "quarter": int(quarter_match.group(1)),
+            "year": int(quarter_match.group(2)),
+            "as_of_date": as_of_date,
+        }
+
+    trend_months = [
+        (int(month), int(year))
+        for month, year in re.findall(r"\b(\d{1,2})\s*/\s*(\d{4})\b", folded_question)
+        if 1 <= int(month) <= 12
+    ]
+    asks_trend = "tang lien tuc" in folded_question or "giam lien tuc" in folded_question
+    if decision.get("tool") == "revenue_clean" and asks_trend and len(trend_months) >= 3:
+        args["mode"] = "list"
+        args["metric_mode"] = "revenue"
+        args["variants"] = [
+            {
+                "period": {
+                    "from": f"{year:04d}-{month:02d}-01",
+                    "to": f"{year:04d}-{month:02d}-{calendar_module.monthrange(year, month)[1]:02d}",
+                },
+            }
+            for month, year in trend_months[:6]
+        ]
+    variants = args.get("variants")
+    asks_period_extreme = (
+        len(variants) > 2 if isinstance(variants, list) else False
+    ) and any(phrase in folded_question for phrase in (
+        "thang nao", "ky nao", "quy nao", "nhieu tien nhat", "cao nhat", "thap nhat",
+    ))
+    if decision.get("tool") in {"compare", "ratio"} and asks_period_extreme:
+        decision["tool"] = "aggregate"
+        args.pop("mode", None)
+        args["variant_output"] = (
+            "min_period" if any(phrase in folded_question for phrase in ("it nhat", "thap nhat"))
+            else "max_period"
+        )
+
+    threshold_match = re.search(r"\bit nhat\s*(\d+)\s*(?:don|hoa don)\b", folded_question)
+    if (decision.get("tool") == "aggregate" and threshold_match and args.get("group_by")
+            and isinstance(args.get("metric"), dict) and args["metric"].get("op") == "count_distinct"
+            and any(phrase in folded_question for phrase in ("co may nguoi", "bao nhieu nguoi", "co bao nhieu khach"))):
+        args["having"] = {"op": "gte", "value": int(threshold_match.group(1))}
+        args["group_result"] = "count"
+    if (decision.get("tool") == "revenue_clean" and "ca chieu" in folded_question
+            and "ca sang" in folded_question and ("phan tram" in folded_question or "%" in question)):
+        args["mode"] = "compare_percent"
+        args["metric_mode"] = "order_count"
+        args["variants"] = [
+            {"shift": {"kind": "afternoon"}},
+            {"shift": {"kind": "morning"}},
+        ]
+    _compile_schema_plan(decision, question, as_of_date, store)
 
 _TOOL_GUIDE = build_tool_guide()
 
@@ -137,6 +469,8 @@ async def _call_llm(
             pass
         except QuestionBudgetExceeded:
             raise
+        except (LocalVLLMContextLengthError, LocalVLLMUnavailableError):
+            raise
         except Exception as exc:
             logger.warning("LLM guided_json call failed (%s); falling back to unconstrained decoding", exc)
     try:
@@ -204,7 +538,9 @@ async def solve_question_tool_first(
     )
 
     # Prefer the complete column directory on the packaged 16k-context SLM.
-    prompt_char_budget = 20000 if config.llm_backend in {"local_vllm", "vllm"} else 11000
+    # The competition SLM exposes an 8192-token context. Preserve headroom for
+    # tool feedback and a second decision turn.
+    prompt_char_budget = 15000 if config.llm_backend in {"local_vllm", "vllm"} else 11000
     total_prompt_chars = len(system) + len(user)
     if total_prompt_chars > prompt_char_budget:
         excess = total_prompt_chars - prompt_char_budget
@@ -257,6 +593,8 @@ async def solve_question_tool_first(
         except QuestionBudgetExceeded as exc:
             attempts.append({"turn": turn, "tool_error": str(exc)})
             break
+        except LocalVLLMUnavailableError:
+            raise
         except Exception as exc:
             logger.warning("%s turn %d: LLM call failed (%s); retrying once with compact prompt", qid, turn, exc)
             compact_readme = _smart_readme(biz_meta.get("prompt_readme", ""), max_chars=800)
@@ -274,6 +612,8 @@ async def solve_question_tool_first(
             except QuestionBudgetExceeded as exc2:
                 attempts.append({"turn": turn, "tool_error": str(exc2)})
                 break
+            except LocalVLLMUnavailableError:
+                raise
             except Exception as exc2:
                 logger.error("%s turn %d: compact retry also failed (%s); failing safe to abstain", qid, turn, exc2)
                 attempts.append({"turn": turn, "tool_error": f"LLM timeout/overflow: {exc2}"})
@@ -352,6 +692,12 @@ async def solve_question_tool_first(
                     if not matched:
                         logger.warning("%s: answer name absent from tool candidates; using fallback", qid)
                         break
+            if pred.get("type") == "string" and isinstance(scalar, str):
+                answer_text = str(pred.get("answer") or "").strip().casefold()
+                scalar_text = scalar.strip().casefold()
+                if answer_text != scalar_text:
+                    logger.warning("%s: replacing string answer with exact tool scalar", qid)
+                    pred["answer"] = scalar
             # Verifier / Abstention Gatekeeper check
             v_res = verify_decision(qid, pred, question, normalized_q, last_result, attempts)
             pred = v_res.final_pred
@@ -373,6 +719,7 @@ async def solve_question_tool_first(
             }
             return pred, trace
         try:
+            _repair_common_tool_args(decision, question, question_item["as_of_date"], store)
             _bind_as_of(decision, question_item["as_of_date"])
             result = await asyncio.to_thread(execute_tool, store, decision)
             budget.require_time()
@@ -391,7 +738,7 @@ async def solve_question_tool_first(
                 )
             feedback = (
                 "KẾT QUẢ TOOL (đã chạy trên DB cục bộ):\n"
-                + json.dumps(result, ensure_ascii=False, default=str)[:3000]
+                + json.dumps(result, ensure_ascii=False, default=str)[:1800]
                 + zero_warning
                 + "\nNếu kết quả đủ, trả đúng một JSON mode=final theo rulebook. "
                   "Đối với số đơn/tiền/phần trăm, dùng chính xác giá trị tool; không tự tính lại. "

@@ -51,6 +51,19 @@ def _require_column(df: pd.DataFrame, name: Any) -> str:
     alias = df.attrs.get("column_aliases", {}).get(cleaned)
     if alias in df.columns:
         return alias
+    # Models sometimes emit SQL-style ``table.column`` although tool plans use
+    # dataframe column names. Accept the suffix only after an exact-name miss.
+    if "." in cleaned:
+        suffix = cleaned.rsplit(".", 1)[-1].strip().strip("'\"")
+        if suffix in df.columns:
+            return suffix
+        dimension_suffix = f"dim__{suffix}"
+        if dimension_suffix in df.columns:
+            return dimension_suffix
+        suffix_alias = df.attrs.get("column_aliases", {}).get(suffix)
+        if suffix_alias in df.columns:
+            return suffix_alias
+        cleaned = suffix
     # Lowercase & whitespace-normalized match
     col_map = {_norm_ws_scalar(c): c for c in df.columns}
     norm_name = _norm_ws_scalar(cleaned)
@@ -208,7 +221,10 @@ _SUBTOTAL_PREFIXES = (
 _SUBTOTAL_EXACT = {
     "tổng", "tong", "cộng", "cong", "total", "subtotal", "grand total", "tổng số", "tong so",
 }
-_INTERNAL_META_COLS = {"__dm_row__", "__dm_table__", "__source_file__", "__sheet__", "__sheet_year__"}
+_INTERNAL_META_COLS = {
+    "__dm_row__", "__dm_table__", "__source_file__", "__source_row__",
+    "__sheet__", "__sheet_year__", "Nguồn file", "Nguồn sheet", "Dòng nguồn",
+}
 _QTY_COL_CANDIDATES = (
     "so_luong", "số lượng", "số lượng sản phẩm", "số lượng hàng",
     "so luong", "so luong san pham", "so luong hang", "sl", "sl bán", "sl ban",
@@ -585,7 +601,8 @@ def _apply_shift(df: pd.DataFrame, shift: Any) -> tuple[pd.DataFrame, dict[str, 
         raise ToolPlanError("shift must be an object or shift name ('morning'|'afternoon')")
     col = shift.get("column")
     if not col:
-        found_tc = [c for c in df.columns if c.strip().lower() in _TIME_COL_CANDIDATES]
+        normalized_cols = {c.strip().lower(): c for c in df.columns}
+        found_tc = [normalized_cols[candidate] for candidate in _TIME_COL_CANDIDATES if candidate in normalized_cols]
         if not found_tc:
             raise ToolPlanError(f"shift.column is required; available columns: {list(df.columns)}")
         col = found_tc[0]

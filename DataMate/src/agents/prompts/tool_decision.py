@@ -36,6 +36,10 @@ def build_tool_guide() -> str:
         "7. JOIN có khóa ghép (ví dụ sản phẩm + đơn vị): truyền left_on và right_on là hai danh sách cột theo cùng thứ tự; chỉ join khi bộ khóa bảng tra cứu duy nhất, xem evidence matched/unmatched trước khi tính.",
         "8. MÓN + TOPPING ghi chung ô (khi README xác nhận): revenue_clean mode=rank cho item nhận topping_split gồm product_column, quantity_column, amount_column. Tool tách topping thành mặt hàng riêng sau khi loại đơn huỷ/trả, bảo toàn tiền dòng; không tự tách ở bảng không có quy ước này.",
         "9. TỒN LÔ / CÔNG NỢ ĐIỆN THOẠI TẠI NGÀY HỎI: dùng lot_inventory_as_of hoặc phone_debt_as_of. Nếu không có bảng chuẩn hóa, lấy tên cột thật qua catalog/column_mapping rồi truyền đủ các cột mapping; đừng tự dùng tên cột của cửa hàng khác.",
+        "10. Chỉ trả JSON thuần, không giải thích và không dùng khối ```json. filters phải ở cấp args.filters, KHÔNG đặt trong prep. Tên cột phải là tên trần đúng danh mục (ví dụ MaHangHoa), KHÔNG thêm tiền tố bảng như chi_tiet_nhap.MaHangHoa.",
+        "11. Khi cần dữ liệu từ nhiều bảng, không chỉ liệt kê chúng trong tables. Dùng bảng giao dịch chính trong tables và args.join={table,left_on,right_on,columns}; có thể dùng danh sách tối đa 3 join. Ví dụ chi tiết nhập join phiếu nhập theo MaPhieuNhap để lấy ngày, rồi join sản phẩm theo MaHangHoa để lấy tên.",
+        "12. Câu hỏi N ngày gần nhất phải dùng period={kind:'last_n_days',n:N,as_of_date:'YYYY-MM-DD'}, không tự đếm from/to. So sánh số đơn giữa ca dùng revenue_clean mode=compare_percent, metric_mode=order_count, cùng period và variants=[{shift:{kind:'afternoon'}},{shift:{kind:'morning'}}].",
+        "13. debt_flow luôn truyền đủ order_id_col, payment_order_id_col, order_date_col, payment_date_col, order_total_col, payment_amount_col. Công nợ 'tính đến' dùng period kind=as_of, không dùng this_month.",
     ))
     return "\n".join(lines)
 

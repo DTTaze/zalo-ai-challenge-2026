@@ -20,7 +20,7 @@ class FakeClient:
         return {"content": "ok"}
 
     async def health_check(self):
-        pass
+        return True
 
     async def close(self):
         self.closed = True
@@ -77,6 +77,37 @@ async def test_resume_retry_preserves_unselected_results(dataset):
     calls.clear()
     await pipeline.run(split, output, logs, config)
     assert not calls
+
+
+@pytest.mark.asyncio
+async def test_resume_retries_only_provider_failure_and_compacts_checkpoint(dataset):
+    split, output, logs = dataset
+    store = JsonlCheckpointStore(output, logs)
+    store.load(resume=False)
+    store.append({"id": "q0", "type": "abstain"}, {
+        "status": "abstained_on_error", "tool_attempts": [
+            {"tool_error": "vLLM returned non-retryable status 530: origin offline"},
+        ],
+    })
+    store.append({"id": "q1", "type": "abstain"}, {
+        "status": "complete", "tool_attempts": [],
+    })
+    store.append({"id": "q0", "type": "abstain"}, store.read_trace("q0"))
+    calls = []
+
+    async def solve(question, **kwargs):
+        calls.append(question["id"])
+        return {"id": question["id"], "type": "number", "answer": 4}, {}
+
+    await BatchPipeline(FakeFactory(solve)).run(
+        split, output, logs, replace(DataMateConfig(), llm_backend="groq"),
+        question_ids={"q0", "q1"}, retry_provider_errors=True,
+    )
+    assert calls == ["q0"]
+    records = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+    assert len(records) == 2
+    assert records[0] == {"id": "q0", "type": "number", "answer": 4}
+    assert records[1] == {"id": "q1", "type": "abstain"}
 
 
 @pytest.mark.asyncio

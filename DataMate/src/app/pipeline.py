@@ -19,6 +19,7 @@ from src.providers.chatgpt_web import ChatGPTWebBlockedError, ChatGPTWebUnavaila
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 from src.data.dataset import DatasetSplit, RunSelection, pending_questions
 from src.providers.groq_pool import GroqAllKeysExhaustedError
+from src.providers.local_vllm import LocalVLLMUnavailableError
 from src.data.profiler import compile_business_bundle
 from src.app.reporting import evaluation_summary, format_prediction_progress
 from src.domain.rulebook import CalendarResolver, ParsedRulebook
@@ -66,6 +67,7 @@ class BatchPipeline:
         concurrency: int | None = None,
         resume: bool = True,
         retry_abstain: bool = False,
+        retry_provider_errors: bool = False,
         fill_missing_abstain: bool = False,
     ) -> dict[str, Any]:
         """Execute DataMate agent across a split with checkpoint resume and per-question trace logs."""
@@ -83,8 +85,16 @@ class BatchPipeline:
 
         checkpoint = self.checkpoint_factory(output_jsonl, logs_dir)
         existing_preds = checkpoint.load(resume=resume)
+        if resume and output_jsonl.exists():
+            # The live file is an append-only checkpoint. An interrupted run
+            # skips finalize(), so compact its prior retries before resuming.
+            with output_jsonl.open(encoding="utf-8") as stream:
+                line_count = sum(1 for line in stream if line.strip())
+            if line_count > len(existing_preds):
+                checkpoint.finalize(dataset.questions, existing_preds, fill_ids=set())
+        retry_ids = checkpoint.provider_error_retry_ids(existing_preds) if retry_provider_errors else None
         questions_to_run = pending_questions(
-            target_questions, existing_preds, retry_abstain=retry_abstain
+            target_questions, existing_preds, retry_abstain=retry_abstain, retry_ids=retry_ids,
         )
 
         rulebook = ParsedRulebook.from_file(dataset.rulebook_path)
@@ -169,6 +179,12 @@ class BatchPipeline:
                     stop_event.set()
                     queue.task_done()
                     return
+                except LocalVLLMUnavailableError as exc:
+                    provider_error = exc
+                    stop_event.set()
+                    queue.task_done()
+                    logger.error("vLLM unavailable at %s; stopped before recording abstain: %s", q_item["id"], exc)
+                    return
                 except QuestionBudgetExceeded as exc:
                     logger.info("Question %s exhausted its budget: %s", q_item["id"], exc)
                     pred = {"id": q_item["id"], "type": "abstain"}
@@ -246,7 +262,9 @@ class BatchPipeline:
                     print(f"[Pipeline] Checking vLLM endpoint readiness at {config.vllm_base_url} ...", flush=True)
                     is_ready = await llm_client.health_check()
                     if not is_ready:
-                        logger.warning("vLLM endpoint at %s did not respond to /models health check; proceeding with calls.", config.vllm_base_url)
+                        raise LocalVLLMUnavailableError(
+                            f"vLLM endpoint at {config.vllm_base_url} did not respond to /models health check"
+                        )
                 workers = [asyncio.create_task(worker(i)) for i in range(num_workers)]
                 await asyncio.gather(*workers)
         finally:
@@ -254,6 +272,8 @@ class BatchPipeline:
             await llm_client.close()
 
         if provider_error is not None:
+            if isinstance(provider_error, LocalVLLMUnavailableError):
+                raise provider_error
             if isinstance(provider_error, ChatGPTWebUnavailableError):
                 raise provider_error
             raise RuntimeError(f"ChatGPT Web run stopped before writing an answer: {provider_error}") from provider_error

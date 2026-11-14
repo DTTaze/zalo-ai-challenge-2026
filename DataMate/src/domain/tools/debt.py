@@ -34,12 +34,39 @@ _CUST_CODE_COL_CANDIDATES = ("mã kh", "ma kh", "số kh", "so kh", "mã khách 
 _CUST_NAME_COL_CANDIDATES = ("khách hàng", "khach hang", "tên khách hàng", "ten khach hang", "bên mua", "ben mua")
 
 
+def _infer_date_column(frame: pd.DataFrame, *, payment: bool) -> str | None:
+    priorities = (
+        ("Thời gian", "Ngày giờ thu", "Thời gian thu", "Ngày thu", "Ngày trả", "Ngày thanh toán", "Ngày")
+        if payment else
+        ("Thời gian", "Ngày đặt hàng", "Ngày lập", "Ngày bán", "Ngày", "Thời gian tạo")
+    )
+    folded = {_fold_text_scalar(column): column for column in frame.columns}
+    for candidate in priorities:
+        found = folded.get(_fold_text_scalar(candidate))
+        if found:
+            return found
+    possible = [
+        column for column in frame.columns
+        if any(token in _fold_text_scalar(column) for token in ("ngay", "thoi gian", "date", "time"))
+    ]
+    return possible[0] if len(possible) == 1 else None
+
+
 def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]:
     catalog = store.catalog()
     order_table = args.get("order_table")
     payment_table = args.get("payment_table")
     if not order_table or not payment_table:
         raise ToolPlanError("debt_flow requires order_table and payment_table")
+
+    required_columns = (
+        "order_id_col", "payment_order_id_col", "order_total_col", "payment_amount_col",
+    )
+    missing = [name for name in required_columns if not isinstance(args.get(name), str) or not args[name].strip()]
+    if missing:
+        raise ToolPlanError(
+            "debt_flow is missing required column arguments: " + ", ".join(missing)
+        )
 
     mode = args.get("mode", "both")
     valid_modes = {"both", "debt_added", "repayment", "total_outstanding", "debtor_count", "outstanding_top_k"}
@@ -49,10 +76,23 @@ def debt_flow_tool(store: BusinessStore, args: dict[str, Any]) -> dict[str, Any]
     df_orders = _strip_subtotal_rows(store.read_table(order_table, catalog), group_key=args.get("order_id_col"))
     df_payments = _strip_subtotal_rows(store.read_table(payment_table, catalog), group_key=args.get("payment_order_id_col"))
 
+    order_date_name = args.get("order_date_col") or _infer_date_column(df_orders, payment=False)
+    payment_date_name = args.get("payment_date_col") or _infer_date_column(df_payments, payment=True)
+    missing_dates = [
+        name for name, value in (
+            ("order_date_col", order_date_name), ("payment_date_col", payment_date_name),
+        ) if value is None
+    ]
+    if missing_dates:
+        raise ToolPlanError(
+            "debt_flow is missing required column arguments and could not infer them: "
+            + ", ".join(missing_dates)
+        )
+
     order_id_col = _require_column(df_orders, args.get("order_id_col"))
     payment_order_id_col = _require_column(df_payments, args.get("payment_order_id_col"))
-    order_date_col = _require_column(df_orders, args.get("order_date_col"))
-    payment_date_col = _require_column(df_payments, args.get("payment_date_col"))
+    order_date_col = _require_column(df_orders, order_date_name)
+    payment_date_col = _require_column(df_payments, payment_date_name)
     order_total_col = _require_column(df_orders, args.get("order_total_col"))
     payment_amount_col = _require_column(df_payments, args.get("payment_amount_col"))
 

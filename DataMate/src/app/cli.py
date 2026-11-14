@@ -42,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--question-timeout", type=float, default=None, help="Total seconds per question, including fallback and transient retries")
     p_run.add_argument("--no-resume", action="store_true", help="Start fresh instead of resuming existing output file")
     p_run.add_argument("--retry-abstain", action="store_true", help="Re-run questions previously marked as abstain")
+    p_run.add_argument("--retry-provider-errors", action="store_true", help="Retry only abstentions caused by an unavailable model endpoint")
     p_run.add_argument("--fill-abstain", action="store_true", help="Write explicit abstain records for any unprocessed questions")
 
     # Manual sign-in uses a normal browser process. No Playwright flags are present.
@@ -130,6 +131,7 @@ def main() -> None:
             concurrency=args.workers,
             resume=not args.no_resume,
             retry_abstain=args.retry_abstain,
+            retry_provider_errors=args.retry_provider_errors,
             fill_missing_abstain=args.fill_abstain,
         )
 

@@ -109,6 +109,8 @@ _EXEMPLAR_BANK: list[dict[str, Any]] = [
                 "order_total_col": "<cột_tổng_tiền>",
                 "payment_order_id_col": "<cột_mã_đơn_bảng_quỹ>",
                 "payment_amount_col": "<cột_tiền_thu>",
+                "order_date_col": "<cột_ngày_đơn>",
+                "payment_date_col": "<cột_ngày_thu>",
                 "customer_col": "<cột_tên_khách_hàng>",
                 "cutoff_date": "YYYY-MM-DD",
                 "k": 3,
@@ -118,6 +120,29 @@ _EXEMPLAR_BANK: list[dict[str, Any]] = [
             }
         },
         "note": "Cột đối tượng đầu tiên LUÔN LẤY TÊN KHÁCH HÀNG (từ cột Tên/Đối tác/Bên mua), không chỉ để mã."
+    },
+    {
+        "id": "shift_order_count_percent",
+        "query": "Tuần trước số đơn ca chiều chênh ca sáng bao nhiêu phần trăm",
+        "keywords": ["số đơn ca chiều", "chênh ca sáng", "ca chiều so với ca sáng", "phần trăm giữa hai ca"],
+        "exemplar": {
+            "mode": "tool",
+            "tool": "revenue_clean",
+            "args": {
+                "tables": ["<bảng_hóa_đơn>"],
+                "order_id_col": "<cột_mã_đơn>",
+                "date_col": "<cột_ngày>",
+                "status_col": "<cột_trạng_thái>",
+                "period": {"kind": "last_week", "as_of_date": "YYYY-MM-DD"},
+                "metric_mode": "order_count",
+                "variants": [
+                    {"shift": {"column": "<cột_thời_gian_tạo>", "kind": "afternoon"}},
+                    {"shift": {"column": "<cột_thời_gian_tạo>", "kind": "morning"}},
+                ],
+                "mode": "compare_percent",
+            },
+        },
+        "note": "So sánh số đơn theo ca dùng shift, không lọc ca bằng cột kênh bán. Variant 1 là ca chiều, variant 2 là ca sáng.",
     },
     {
         "id": "debtor_count",
@@ -199,16 +224,41 @@ _EXEMPLAR_BANK: list[dict[str, Any]] = [
             "mode": "tool",
             "tool": "aggregate",
             "args": {
-                "tables": ["<bảng_nhập_hàng>"],
-                "filters": [
-                    {"column": "<cột_tên_hàng>", "op": "contains", "value": "tên sản phẩm"},
-                    {"column": "<cột_trạng_thái_phiếu>", "op": "not_contains", "value": "huỷ"},
+                "tables": ["<bảng_chi_tiết_nhập>"],
+                "join": [
+                    {"table": "<bảng_phiếu_nhập>", "left_on": ["<mã_cửa_hàng>", "<mã_phiếu_nhập>"], "right_on": ["<mã_cửa_hàng>", "<mã_phiếu_nhập>"], "columns": ["<cột_ngày>", "<cột_trạng_thái>"]},
+                    {"table": "<bảng_sản_phẩm>", "left_on": ["<mã_cửa_hàng>", "<mã_hàng>"], "right_on": ["<mã_cửa_hàng>", "<mã_hàng>"], "columns": ["<cột_tên_hàng>"]},
                 ],
-                "period": {"column": "<cột_ngày>", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
+                "filters": [
+                    {"column": "dim__<cột_tên_hàng>", "op": "contains", "value": "tên sản phẩm"},
+                    {"column": "dim__<cột_trạng_thái>", "op": "not_contains", "value": "huỷ"},
+                ],
+                "period": {"column": "dim__<cột_ngày>", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
                 "metric": {"op": "weighted_avg", "columns": ["<cột_đơn_giá>", "<cột_số_lượng_nhập>"], "number_kind": "money", "second_number_kind": "qty", "round_decimals": 0}
             }
         },
         "note": "Giá nhập bình quân = tổng (đơn giá × số lượng nhập) chia tổng số lượng nhập; bỏ phiếu huỷ theo rulebook."
+    },
+    {
+        "id": "item_quantity_period",
+        "query": "Tháng 9 bán ra bao nhiêu đĩa món Sò huyết xào me",
+        "keywords": ["bán ra bao nhiêu", "bao nhiêu đĩa", "bao nhiêu sản phẩm", "số lượng bán ra"],
+        "exemplar": {
+            "mode": "tool",
+            "tool": "aggregate",
+            "args": {
+                "tables": ["<bảng_chi_tiết_hóa_đơn>"],
+                "prep": {"dedupe_exact": True},
+                "join": {"table": "<bảng_hóa_đơn>", "left_on": "<cột_mã_đơn>", "right_on": "<cột_mã_đơn>", "columns": ["<cột_ngày>", "<cột_trạng_thái>"]},
+                "filters": [
+                    {"column": "<cột_tên_hàng>", "op": "eq", "value": "tên món"},
+                    {"column": "dim__<cột_trạng_thái>", "op": "not_contains", "value": "huỷ"},
+                ],
+                "period": {"column": "dim__<cột_ngày>", "from": "YYYY-MM-DD", "to": "YYYY-MM-DD"},
+                "metric": {"op": "sum", "column": "<cột_số_lượng>", "number_kind": "qty", "round_decimals": 0},
+            },
+        },
+        "note": "Chi tiết hóa đơn không có ngày/trạng thái thì join header theo mã đơn; dedupe_exact loại dòng xuất trùng và lọc đơn huỷ.",
     },
     {
         "id": "installment_debt_snapshot",

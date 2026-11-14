@@ -115,12 +115,14 @@ def pending_questions(
     predictions: Mapping[str, Prediction],
     *,
     retry_abstain: bool = False,
+    retry_ids: set[str] | None = None,
 ) -> list[Question]:
     pending = [
         question
         for question in questions
         if question["id"] not in predictions
         or (retry_abstain and predictions[question["id"]].get("type") == "abstain")
+        or (retry_ids is not None and question["id"] in retry_ids)
     ]
     return sorted(pending, key=lambda question: (question["business_id"], question["id"]))
 

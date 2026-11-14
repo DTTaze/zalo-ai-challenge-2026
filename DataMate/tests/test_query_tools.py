@@ -161,11 +161,60 @@ def test_compare_ratio_and_outside_range(store):
     assert outside["value"] is None
 
 
+def test_aggregate_variants_can_return_extreme_period_label(store):
+    args = _base_args()
+    args["period"] = None
+    args["variants"] = [
+        {"period": {"column": "Ngày", "from": "2026-06-01", "to": "2026-06-30"}},
+        {"period": {"column": "Ngày", "from": "2026-07-01", "to": "2026-07-31"}},
+    ]
+    args["variant_output"] = "max_period"
+    result = execute_tool(store, {"tool": "aggregate", "args": args})
+    assert result["value"] == "7/2026"
+    assert result["evidence"]["selected_value"] == 300
+
+
 def test_unknown_column_is_rejected(store):
     args = _base_args()
     args["metric"] = {"op": "sum", "column": "imaginary"}
     with pytest.raises(ToolPlanError, match="not present"):
         execute_tool(store, {"tool": "aggregate", "args": args})
+
+
+def test_sql_qualified_column_suffix_is_accepted(store):
+    args = _base_args()
+    args["metric"]["column"] = "sales.TT"
+    result = execute_tool(store, {"tool": "aggregate", "args": args})
+    assert result["value"] == 220
+
+
+def test_revenue_rank_mode_is_inferred_from_entity_metric(store):
+    result = execute_tool(store, {"tool": "revenue_clean", "args": {
+        "tables": ["sales"],
+        "prep": {"ffill_group_by": "HĐ", "ffill": ["Ngày", "Trạng thái"], "dedupe_exact": True},
+        "order_id_col": "HĐ",
+        "date_col": "Ngày",
+        "status_col": "Trạng thái",
+        "entity_col": "Tên hàng",
+        "entity_type": "item",
+        "metric": {"op": "sum", "column": "SL", "number_kind": "qty"},
+        "period": {"from": "2026-06-01", "to": "2026-06-30"},
+        "k": 1,
+    }})
+    assert result["value"] == ["X"]
+
+
+def test_debt_flow_reports_all_missing_required_columns(tmp_path):
+    bundle = tmp_path / "debt_missing.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"orders": pd.DataFrame(), "payments": pd.DataFrame()}, "combined_tables": {}}, stream)
+    local = BusinessStore({"bundle_pkl": str(bundle)})
+    with pytest.raises(ToolPlanError, match="order_date_col, payment_date_col"):
+        execute_tool(local, {"tool": "debt_flow", "args": {
+            "order_table": "orders", "payment_table": "payments",
+            "order_id_col": "id", "payment_order_id_col": "id",
+            "order_total_col": "total", "payment_amount_col": "amount",
+        }})
 
 
 def test_unit_conversion_and_balance_across_sources(store):
@@ -330,6 +379,60 @@ def test_subtotal_rows_stripped_immediately_with_and_without_group_key(tmp_path)
         },
     })
     assert res_with_gk["value"] == 300000
+
+
+def test_dedupe_exact_ignores_source_row_locator(tmp_path):
+    rows = pd.DataFrame({
+        "Mã hóa đơn": ["HD1", "HD1"],
+        "Tên hàng": ["Món A", "Món A"],
+        "Số lượng": [2, 2],
+        "__source_file__": ["sales.xlsx", "sales.xlsx"],
+        "__sheet__": ["T09", "T09"],
+        "__source_row__": [10, 11],
+    })
+    bundle = tmp_path / "duplicate_export.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"details": rows}, "combined_tables": {}}, stream)
+    local = BusinessStore({"bundle_pkl": str(bundle)})
+    result = execute_tool(local, {"tool": "aggregate", "args": {
+        "tables": ["details"],
+        "prep": {"dedupe_exact": True},
+        "metric": {"op": "sum", "column": "Số lượng", "number_kind": "qty"},
+    }})
+    assert result["value"] == 2
+
+
+def test_group_having_count_and_top_customer_schema_compiler(tmp_path):
+    from src.agents.tool_agent import _repair_common_tool_args
+
+    sales = pd.DataFrame({
+        "Mã đơn hàng": ["A1", "A2", "A3", "A4", "B1", "B2", "C1"],
+        "Ngày": ["2025-04-01"] * 7,
+        "Khách hàng": ["An"] * 4 + ["Bình"] * 2 + ["Khách lẻ"],
+        "Trạng thái": ["xong"] * 7,
+        "Tổng tiền": [10] * 7,
+    })
+    bundle = tmp_path / "customer_orders.pkl"
+    with bundle.open("wb") as stream:
+        pickle.dump({"tables": {"orders": sales}, "combined_tables": {}}, stream)
+    local = BusinessStore({"bundle_pkl": str(bundle)})
+
+    grouped = execute_tool(local, {"tool": "aggregate", "args": {
+        "tables": ["orders"],
+        "group_by": ["Khách hàng"],
+        "metric": {"op": "count_distinct", "column": "Mã đơn hàng"},
+        "having": {"op": "gte", "value": 3},
+        "group_result": "count",
+        "limit": None,
+    }})
+    assert grouped["value"] == 1
+
+    decision = {"mode": "tool", "tool": "rank", "args": {"tables": ["orders"]}}
+    _repair_common_tool_args(
+        decision, "Ai là khách có số đơn mua nhiều nhất trong tháng 4 năm 2025?", "2025-05-01", local,
+    )
+    result = execute_tool(local, decision)
+    assert result["value"] == [{"group": {"Khách hàng": "An"}, "value": 4}]
 
 
 def test_revenue_clean_and_negative_return_log_rows(tmp_path):
@@ -765,6 +868,7 @@ def test_codex_pilot_missed_question_and_hard_cases_regression():
     """Verify q_db2e7a620398 (missed by Codex in biz_113) and representative hard questions across train cache."""
     import json
     from pathlib import Path
+    from src.agents.tool_agent import _repair_common_tool_args
     from src.domain.evaluator import load_jsonl_map, score_single_prediction
 
     cache_root = Path(".cache/train")
@@ -795,6 +899,25 @@ def test_codex_pilot_missed_question_and_hard_cases_regression():
     pts, _ = score_single_prediction({"id": "q_db2e7a620398", "type": "number", "answer": res_113["value"]}, refs["q_db2e7a620398"])
     assert pts == 1
 
+    st123 = load_store("biz_123")
+    broken_123 = {
+        "mode": "tool", "tool": "aggregate", "args": {
+            "tables": ["chi_tiet_nhap"],
+            "filters": [
+                {"column": "MaHangHoa", "op": "eq", "value": "Telfast HD 180mg hộp 3 vỉ x 10 viên"},
+                {"column": "NgayNhapKho", "op": "between", "value": ["2025-08-01", "2025-08-31"]},
+            ],
+            "metric": {"op": "weighted_avg", "columns": ["DonGiaNhap", "SL"],
+                       "number_kind": "money", "second_number_kind": "qty", "round_decimals": 0},
+        },
+    }
+    _repair_common_tool_args(
+        broken_123,
+        "Giá nhập bình quân một hộp Telfast HD 180mg hộp 3 vỉ x 10 viên trong tháng 8 năm 2025 là bao nhiêu?",
+        "2026-06-28", st123,
+    )
+    assert execute_tool(st123, broken_123)["value"] == 211400
+
     # 2. q_725f54f95253 (biz_101): Peak revenue day in July 2026 -> Gold: "2026-07-30"
     st101 = load_store("biz_101")
     res_101 = execute_tool(st101, {
@@ -812,6 +935,22 @@ def test_codex_pilot_missed_question_and_hard_cases_regression():
     assert res_101["value"] == "2026-07-30"
     pts, _ = score_single_prediction({"id": "q_725f54f95253", "type": "date", "answer": res_101["value"]}, refs["q_725f54f95253"])
     assert pts == 1
+
+    st128 = load_store("biz_128")
+    broken_128 = {
+        "mode": "tool", "tool": "aggregate", "args": {
+            "tables": ["DanhSachHoaDonChiTiet"],
+            "prep": {"filter": [
+                {"column": "Thời gian", "op": "between", "value": ["2025-09-01", "2025-09-30"]},
+                {"column": "Tên hàng", "op": "eq", "value": "Sò huyết xào me"},
+            ]},
+            "metric": {"op": "sum", "column": "Số lượng"},
+        },
+    }
+    _repair_common_tool_args(
+        broken_128, "Tháng 9/2025 bán ra bao nhiêu đĩa Sò huyết xào me vậy?", "2026-09-07", st128,
+    )
+    assert execute_tool(st128, broken_128)["value"] == 136
 
     # 3. q_153f4e995558 (biz_106): Top 3 debtors table as of 2025-10-27
     st106 = load_store("biz_106")
@@ -854,6 +993,58 @@ def test_codex_pilot_missed_question_and_hard_cases_regression():
     })
     assert res_109_shift["value"] == 31.39
     pts, _ = score_single_prediction({"id": "q_259342644826", "type": "percent", "answer": res_109_shift["value"]}, refs["q_259342644826"])
+    assert pts == 1
+
+    # 4b. q_7b7d5819e674 (biz_123): weighted import price through header/product joins -> 211,400
+    st123 = load_store("biz_123")
+    res_123_cost = execute_tool(st123, {
+        "tool": "aggregate",
+        "args": {
+            "tables": ["chi_tiet_nhap"],
+            "join": [
+                {"table": "phieu_nhap", "left_on": ["IDCuaHang", "MaPhieuNhap"],
+                 "right_on": ["IDCuaHang", "MaPhieuNhap"], "columns": ["NgayNhapKho", "TinhTrang"]},
+                {"table": "san_pham", "left_on": ["IDCuaHang", "MaHangHoa"],
+                 "right_on": ["IDCuaHang", "MaHangHoa"], "columns": ["TenGoi"]},
+            ],
+            "filters": [
+                {"column": "dim__TenGoi", "op": "contains", "value": "Telfast HD 180mg hộp 3 vỉ x 10 viên"},
+                {"column": "dim__TinhTrang", "op": "not_contains", "value": "huỷ"},
+            ],
+            "period": {"column": "dim__NgayNhapKho", "from": "2025-08-01", "to": "2025-08-31"},
+            "metric": {"op": "weighted_avg", "columns": ["DonGiaNhap", "SL"],
+                       "number_kind": "money", "second_number_kind": "qty", "round_decimals": 0},
+        },
+    })
+    assert res_123_cost["value"] == 211400
+    pts, _ = score_single_prediction(
+        {"id": "q_7b7d5819e674", "type": "number", "answer": res_123_cost["value"]},
+        refs["q_7b7d5819e674"],
+    )
+    assert pts == 1
+
+    # 4c. q_3a82fed20d91 (biz_128): remove cancelled order and duplicate export row -> 136
+    st128 = load_store("biz_128")
+    res_128_qty = execute_tool(st128, {
+        "tool": "aggregate",
+        "args": {
+            "tables": ["DanhSachHoaDonChiTiet"],
+            "prep": {"dedupe_exact": True},
+            "join": {"table": "DanhSachHoaDon__09.2025", "left_on": "Mã hóa đơn",
+                     "right_on": "Mã hóa đơn", "columns": ["Thời gian", "Trạng thái"]},
+            "filters": [
+                {"column": "Tên hàng", "op": "eq", "value": "Sò huyết xào me"},
+                {"column": "dim__Trạng thái", "op": "not_contains", "value": "huỷ"},
+            ],
+            "period": {"column": "dim__Thời gian", "from": "2025-09-01", "to": "2025-09-30"},
+            "metric": {"op": "sum", "column": "Số lượng", "number_kind": "qty", "round_decimals": 0},
+        },
+    })
+    assert res_128_qty["value"] == 136
+    pts, _ = score_single_prediction(
+        {"id": "q_3a82fed20d91", "type": "number", "answer": res_128_qty["value"]},
+        refs["q_3a82fed20d91"],
+    )
     assert pts == 1
 
     # 5. q_3b5c9002b013 (biz_109): Debtor count as of 2025-06-14 -> Gold: 121
