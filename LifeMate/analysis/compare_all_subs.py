@@ -5,13 +5,16 @@ from pathlib import Path
 LM = Path("LifeMate")
 DS = LM / "datasets" / "train+public_test"
 TRAIN = DS / "train" / "train.jsonl"
+TRAIN_CATALOG = DS / "train" / "train_tools_catalog.json"
 PUB_CATALOG = DS / "public_test" / "public_test_tools_catalog.json"
 
-cat = json.load(open(PUB_CATALOG, encoding="utf-8"))
 kind_map = {}
-for app in cat["apps"]:
-    for t in app["tools"]:
-        kind_map[t["name"]] = t.get("kind", "?")
+for cat_path in (TRAIN_CATALOG, PUB_CATALOG):
+    if cat_path.exists():
+        cat = json.load(open(cat_path, encoding="utf-8"))
+        for app in cat.get("apps", []):
+            for t in app.get("tools", []):
+                kind_map[t["name"]] = t.get("kind", "?")
 
 def profile(calls):
     if not calls:
@@ -48,16 +51,33 @@ def analyze_file(path, is_train=False):
     }
 
 train_stat = analyze_file(TRAIN, is_train=True)
-sub001_stat = analyze_file(LM / "submissions" / "sub_001_baseline_slm_score6.29000.jsonl")
-sub002_stat = analyze_file(LM / "submissions" / "sub_002_react_slm_score8.33000.jsonl")
-sub003_stat = analyze_file(LM / "submissions" / "sub_003_react_guardrail_score7.71000.jsonl")
-sub004_stat = analyze_file(LM / "submissions" / "sub_004_react_sft_score17.74000.jsonl")
-sub005_stat = analyze_file(LM / "submissions" / "sub_005_react_sft_score29.04000.jsonl")
-sub006_stat = analyze_file(LM / "submissions" / "sub_006_react_sft_score34.86000.jsonl")
+cols = [
+    ("SUB-001 (6.29)", LM / "submissions" / "sub_001_baseline_slm_score6.29000.jsonl"),
+    ("SUB-002 (8.33)", LM / "submissions" / "sub_002_react_slm_score8.33000.jsonl"),
+    ("SUB-003 (7.71)", LM / "submissions" / "sub_003_react_guardrail_score7.71000.jsonl"),
+    ("SUB-004 (17.74)", LM / "submissions" / "sub_004_react_sft_score17.74000.jsonl"),
+    ("SUB-005 (29.04)", LM / "submissions" / "sub_005_react_sft_score29.04000.jsonl"),
+    ("SUB-006 (34.86)", LM / "submissions" / "sub_006_react_sft_score34.86000.jsonl"),
+]
+sub007_path = LM / "submissions" / "sub_007_react_qwen4b_score42.06000.jsonl"
+if not sub007_path.exists():
+    sub007_path = LM / "submissions" / "sub_007_react_qwen4b_experiment.jsonl"
+if sub007_path.exists():
+    cols.append(("SUB-007 (42.06)", sub007_path))
 
-print("=" * 150)
-print(f"{'Dạng lời giải / Chỉ số':<28} | {'Train':<10} | {'SUB-001 (6.29)':<15} | {'SUB-002 (8.33)':<15} | {'SUB-003 (7.71)':<15} | {'SUB-004 (17.74)':<15} | {'SUB-005 (29.04)':<15} | {'SUB-006 (34.86)':<15}")
-print("=" * 150)
+sub008_path = LM / "submissions" / "sub_008_react_qwen4b_score42.94000.jsonl"
+if not sub008_path.exists():
+    sub008_path = LM / "submissions" / "sub_008_react_qwen4b_experiment.jsonl"
+if sub008_path.exists():
+    cols.append(("SUB-008 (42.94)", sub008_path))
+
+col_stats = [(lbl, analyze_file(p)) for lbl, p in cols if p.exists()]
+
+width = 43 + 18 * len(col_stats)
+print("=" * width)
+header = f"{'Dạng lời giải / Chỉ số':<28} | {'Train':<10}" + "".join(f" | {lbl:<15}" for lbl, _ in col_stats)
+print(header)
+print("=" * width)
 keys = ["read_then_write", "write_first", "ask_missing_info", "read_only", "empty"]
 labels = {
     "read_then_write": "read -> write",
@@ -70,15 +90,22 @@ labels = {
 for k in keys:
     lbl = labels[k]
     t = f"{train_stat['profiles'].get(k, (0,0))[1]:.1f}%"
-    s1 = f"{sub001_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub001_stat['profiles'].get(k, (0,0))[0]})"
-    s2 = f"{sub002_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub002_stat['profiles'].get(k, (0,0))[0]})"
-    s3 = f"{sub003_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub003_stat['profiles'].get(k, (0,0))[0]})"
-    s4 = f"{sub004_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub004_stat['profiles'].get(k, (0,0))[0]})"
-    s5 = f"{sub005_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub005_stat['profiles'].get(k, (0,0))[0]})"
-    s6 = f"{sub006_stat['profiles'].get(k, (0,0))[1]:.1f}% ({sub006_stat['profiles'].get(k, (0,0))[0]})"
-    print(f"{lbl:<28} | {t:<10} | {s1:<15} | {s2:<15} | {s3:<15} | {s4:<15} | {s5:<15} | {s6:<15}")
+    row = f"{lbl:<28} | {t:<10}"
+    for _, st in col_stats:
+        cnt, pct = st["profiles"].get(k, (0, 0))
+        val = f"{pct:.1f}% ({cnt})"
+        row += f" | {val:<15}"
+    print(row)
 
-print("-" * 150)
-print(f"{'Trung bình call / mẫu':<28} | {train_stat['avg_calls']:<10.2f} | {sub001_stat['avg_calls']:<15.2f} | {sub002_stat['avg_calls']:<15.2f} | {sub003_stat['avg_calls']:<15.2f} | {sub004_stat['avg_calls']:<15.2f} | {sub005_stat['avg_calls']:<15.2f} | {sub006_stat['avg_calls']:<15.2f}")
-print(f"{'Số mẫu kịch trần (>=6 calls)':<28} | {train_stat['len6_pct']:<9.1f}% | {sub001_stat['len6_pct']:<9.1f}% ({sub001_stat['len6']}) | {sub002_stat['len6_pct']:<9.1f}% ({sub002_stat['len6']}) | {sub003_stat['len6_pct']:<9.1f}% ({sub003_stat['len6']}) | {sub004_stat['len6_pct']:<9.1f}% ({sub004_stat['len6']}) | {sub005_stat['len6_pct']:<9.1f}% ({sub005_stat['len6']}) | {sub006_stat['len6_pct']:<9.1f}% ({sub006_stat['len6']})")
-print("=" * 150)
+print("-" * width)
+row_avg = f"{'Trung bình call / mẫu':<28} | {train_stat['avg_calls']:<10.2f}"
+for _, st in col_stats:
+    row_avg += f" | {st['avg_calls']:<15.2f}"
+print(row_avg)
+
+row_len6 = f"{'Số mẫu kịch trần (>=6 calls)':<28} | {train_stat['len6_pct']:<9.1f}%"
+for _, st in col_stats:
+    val = f"{st['len6_pct']:.1f}% ({st['len6']})"
+    row_len6 += f" | {val:<15}"
+print(row_len6)
+print("=" * width)

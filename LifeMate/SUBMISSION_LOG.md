@@ -15,7 +15,9 @@ Tất cả các file kết quả nộp bài được lưu trữ tập trung tạ
 | **`SUB-003`** | [`sub_003_react_guardrail_score7.71000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_003_react_guardrail_score7.71000.jsonl) | `064924a4-c858-4115-ba9c-0bb654ca28c5` | <span style="color: #d32f2f; font-weight: bold;">7.71000</span> | [`ASR-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#4-chi-tiết-lần-chạy-asr-002-whisper-large-v3-turbo-pretrained) | Whisper Large-v3-Turbo (ASR) + Qwen 2.5 3B (Zero-Shot ReAct + Deduplication + Read-before-Write Guard + Ask Stop) | 09/11/2026 13:00:34 |
 | **`SUB-004`** | [`sub_004_react_sft_score17.74000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_004_react_sft_score17.74000.jsonl) | `a407e042-6912-4fc4-83a1-213e84f3f41b` | <span style="color: #f57c00; font-weight: bold;">17.74000</span> | [`ASR-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#4-chi-tiết-lần-chạy-asr-002-whisper-large-v3-turbo-pretrained) | Whisper Large-v3-Turbo (ASR) + Qwen 2.5 3B (**Multi-Turn ReAct SFT LoRA BF16**) + Schema Shuffling + Guardrails | 10/11/2026 10:22:54 |
 | **`SUB-005`** | [`sub_005_react_sft_score29.04000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_005_react_sft_score29.04000.jsonl) | `6d80ca44-7534-4ff0-84a9-fd1941cb076c` | <span style="color: #2e7d32; font-weight: bold;">29.04000</span> | [`ASR-003`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#5-chi-tiết-lần-chạy-asr-003-whisper-large-v3-turbo-lora-fine-tuned) | Whisper Large-v3-Turbo (**LoRA FT**) + Qwen 2.5 3B (**Compact Schema SFT LoRA**) + Table-Scoped Guardrails | 11/11/2026 16:04:00 |
-| **`SUB-006`** | [`sub_006_react_sft_score34.86000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_006_react_sft_score34.86000.jsonl) | `2b593144-4fab-426c-8169-a47e5c84b67c` | <span style="color: #2e7d32; font-size: 1.25em; font-weight: bold;">34.86000</span> 🏆 | [`ASR-003`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#5-chi-tiết-lần-chạy-asr-003-whisper-large-v3-turbo-lora-fine-tuned) | Whisper Large-v3-Turbo (**LoRA FT**) + Qwen 2.5 3B (**ReAct SFT LoRA BF16**) + Deep History Observation + ID Registry | 11/11/2026 21:48:21 |
+| **`SUB-006`** | [`sub_006_react_sft_score34.86000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_006_react_sft_score34.86000.jsonl) | `2b593144-4fab-426c-8169-a47e5c84b67c` | <span style="color: #2e7d32; font-weight: bold;">34.86000</span> | [`ASR-003`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#5-chi-tiết-lần-chạy-asr-003-whisper-large-v3-turbo-lora-fine-tuned) | Whisper Large-v3-Turbo (**LoRA FT**) + Qwen 2.5 3B (**ReAct SFT LoRA BF16**) + Deep History Observation + ID Registry | 11/11/2026 21:48:21 |
+| **`SUB-007`** | [`sub_007_react_qwen4b_score42.06000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_007_react_qwen4b_score42.06000.jsonl) | `f058ff5f-2aa7-42ee-8258-986dec376fd1` | <span style="color: #2e7d32; font-weight: bold;">42.06000</span> | [`ASR-004`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#6-chi-tiết-lần-chạy-asr-004-clean-whisper-large-v3-turbo--zero-positional-drift-) | Whisper Large-v3-Turbo (**Clean ASR**) + **Qwen3-4B-Instruct-2507** (**ReAct SFT LoRA BF16**) + Lossless Schema + 21-Day Calendar + Concise Thought + Unseen Apps Aug + `RuntimeStateTracker` | 12/11/2026 22:21:32 |
+| **`SUB-008`** | [`sub_008_react_qwen4b_score42.94000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_008_react_qwen4b_score42.94000.jsonl) | `b0e9f3ba-9ed2-4c68-b1d6-959d006f972f` | <span style="color: #2e7d32; font-size: 1.25em; font-weight: bold;">42.94000</span> 🏆 | [`ASR-005`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#7-chi-tiết-lần-chạy-asr-005-beam-search--phonetic--email-normalizer-) | Whisper Large-v3-Turbo (**ASR Beam Search**) + **Qwen3-4B-Instruct-2507** (**ReAct SFT LoRA BF16**) + Strict Schema Whitelist + Argument Normalizer (IATA, city, email) + `RuntimeStateTracker` v2 + Anti-Loop `read <= 2` | 13/11/2026 21:02:43 |
 
 ---
 
@@ -322,11 +324,11 @@ Schema đã xác nhận bằng `python -m zaic_tools --validate`: **634 dòng, 0
 
 ---
 
-## 9. Chi Tiết Lần Nộp `SUB-006` (KỶ LỤC MỚI: 34.86000) 🏆
+## 9. Chi Tiết Lần Nộp `SUB-006` (34.86000 Điểm)
 
 | Thuộc tính | Chi tiết |
 | :--- | :--- |
-| **Mã định danh nội bộ** | **`SUB-006` (BEST CURRENT 🏆)** |
+| **Mã định danh nội bộ** | **`SUB-006`** |
 | **File lưu trữ** | [`LifeMate/submissions/sub_006_react_sft_score34.86000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_006_react_sft_score34.86000.jsonl) (tương đương `sub_006_react_sft_experiment.jsonl`) |
 | **File gốc từ Colab** | `sub_006_react_sft_experiment.jsonl` (chế độ FRESH RUN sạch sẽ) |
 | **Mã file ZAC UUID** | `2b593144-4fab-426c-8169-a47e5c84b67c.jsonl` |
@@ -369,5 +371,118 @@ Schema đã xác nhận bằng `python -m zaic_tools --validate`: **634 dòng, 0
    - Xóa bỏ triệt để tình trạng nhầm lẫn ID hoặc bị chặn nhầm bởi guardrail khi tool schema tham chiếu liên bảng (`x-ref`).
 4. **Cơ chế chạy sạch Fresh Run chống ô nhiễm dữ liệu:**
    - Notebook `04` được nâng cấp cơ chế ghi file tách bạch: Chế độ `Fresh Run ("w")` đảm bảo file kết quả sinh ra đúng chuẩn 634 dòng, không bao giờ bị ghi đè chèn lặp.
+
+---
+
+## 10. Chi Tiết Lần Nộp `SUB-007` (42.06000 Điểm)
+
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`SUB-007`** |
+| **File lưu trữ** | [`LifeMate/submissions/sub_007_react_qwen4b_score42.06000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_007_react_qwen4b_score42.06000.jsonl) |
+| **File gốc từ Colab** | `sub_007_react_qwen4b_experiment.jsonl` (chế độ FRESH RUN sạch sẽ) |
+| **Mã file ZAC UUID** | `f058ff5f-2aa7-42ee-8258-986dec376fd1.jsonl` |
+| **Đầu vào ASR sử dụng** | [**`ASR-004`** (`asr_004_whisper_turbo_experiment.jsonl`)](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#6-chi-tiết-lần-chạy-asr-004-clean-whisper-large-v3-turbo--zero-positional-drift-) |
+| **Notebook Training** | [`LifeMate/notebooks/best/03_agent_train_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/03_agent_train_best.ipynb) |
+| **Notebook Inference** | [`LifeMate/notebooks/best/04_agent_inference_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/04_agent_inference_best.ipynb) |
+| **Thời gian nộp** | `12/11/2026 22:21:32` |
+| **Người thực hiện** | **Đặng Thành Tài** |
+| **Mô tả phương pháp** | **`SLM`** (`Qwen/Qwen3-4B-Instruct-2507` + Multi-Turn ReAct SFT LoRA BF16 + Lossless Compact Schema + 21-Day Calendar + Concise Thought + Unseen Apps Augmentation + Strict Table-Scoped Guardrails + `RuntimeStateTracker`) |
+| **Track thi đấu** | **LifeMate** (Voice-driven Smart Assistant / AI Agent) |
+| **Public Score** | <span style="color: #2e7d32; font-size: 1.4em; font-weight: bold;">42.06000</span> / 100.0 (🔥 **+7.20000** so với `SUB-006`, **+13.02000** so với `SUB-005`) |
+| **Tính hợp lệ** | **100% hợp lệ** (`634` dòng, `1.460` tool calls, `0` lỗi schema qua `zaic_tools --validate`) |
+
+---
+
+### So sánh định lượng toàn diện qua 7 lần nộp bài (Script: [`analysis/compare_all_subs.py`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/analysis/compare_all_subs.py)):
+
+| Dạng lời giải / Chỉ số | Gold Train (N=1545) | SUB-001 (`6.29`) | SUB-002 (`8.33`) | SUB-003 (`7.71`) | SUB-004 (`17.74`) | SUB-005 (`29.04`) | SUB-006 (`34.86`) | SUB-007 (`42.06`) 🏆 | Nhận xét `SUB-007` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`read → write`** | **32.5%** | 3.3% (21) | 34.7% (220) | 31.1% (197) | 36.8% (233) | 41.5% (263) | 46.4% (294) | **38.6% (245 mẫu)** | Chặt chẽ hơn khi thiếu ID/điều kiện |
+| **`write` ngay (không `read`)** | **41.9%** | 19.9% (126) | 28.7% (182) | 27.8% (176) | 20.7% (131) | 16.1% (102) | 17.4% (110) | **16.9% (107 mẫu)** | Ổn định, hạn chế ghi bừa |
+| **`sys.ask_missing_info`** | **14.0%** | 2.4% (15) | 25.7% (163) | 33.4% (212) | 0.8% (5) | 12.5% (79) | 13.1% (83) | **20.0% (127 mẫu)** | Tăng nhẹ xu hướng hỏi lại khi thiếu tham số |
+| **Chỉ `read` (Conditional No-Op)** | **4.4%** | 4.4% (28) | 9.8% (62) | 7.4% (47) | 15.0% (95) | 18.9% (120) | 13.9% (88) | **15.6% (99 mẫu)** | Phối hợp `RuntimeStateTracker` dừng đúng điều kiện |
+| **`[]` (rỗng - Out-of-scope)** | **7.2%** | 70.0% (444) | 1.1% (7) | 0.3% (2) | 26.8% (170) | 11.0% (70) | 9.3% (59) | **8.8% (56 mẫu)** | **Sát hơn nữa với Ground Truth (7.2%)** |
+| **Trung bình call / mẫu** | **2.29** | 0.56 | 3.45 | 2.54 | 1.77 | 2.04 | 2.27 | **2.30** | **Trùng khớp Ground Truth (2.29)** |
+| **Số mẫu kịch trần (`>=6 calls`)** | **0.6% (10)** | 0.3% (2) | 24.4% (155) | 5.5% (35) | 4.1% (26) | 0.5% (3) | 1.9% (12) | **1.7% (11 mẫu)** | Kiểm soát tốt ngay cả khi nâng `MAX_REACT_STEPS=10` |
+
+---
+
+### Phân tích nguyên nhân điểm số bứt phá lên `42.06000` (+7.20000 so với SUB-006):
+
+1. **Nâng cấp Base Model lên `Qwen/Qwen3-4B-Instruct-2507` (4.09B params) + Liger-Kernel:**
+   - Tuân thủ quy định BTC (< 5.0B cho LLM và tổng pipeline ASR 0.81B + LLM 4.0B = ~4.81B < 6.0B).
+   - Huấn luyện Native BF16 trên NVIDIA L4 (22GB VRAM) với `Liger-Kernel`, LoRA `r=32, alpha=64` (`66.06M` trainable params ~ 1.62%), `MAX_SEQ_LENGTH=6144`, `lr=1.5e-4` cosine, tắt `<think>` dài bằng `enable_thinking=False`.
+2. **Lossless Compact Schema + Lịch Tham Chiếu 21 Ngày (`-1` đến `+14` ngày):**
+   - Bảo toàn đầy đủ mô tả tham số, `x-one-of`, `returns`, cấu trúc lồng nhau (`list[{...}]`, nested `object`), kèm `shuffle=True` khi train để tránh học vẹt thứ tự app.
+   - Bảng lịch 21 ngày cung cấp sẵn `Hôm qua`, `Hôm nay`, `Ngày mai`, `Ngày kia`, `+7/+14 ngày` và trọn 3 tuần `[Tuần này]`, `[Tuần sau]`, `[Tuần sau nữa]`, xử lý chính xác các câu lệnh đặt lịch/thói quen liên tuần.
+3. **Concise `"thought"` Reasoning + Zero-Shot Augmentation cho 11 Unseen Apps:**
+   - Tổng hợp **2.008 mẫu SFT** (`1.762` mẫu `train` + upsample `sys.ask_missing_info`, `76` mẫu Perturbed Namespace đổi tên app và `170` mẫu Synthetic cho 11 app chưa từng xuất hiện trong `train`), nạp 100% (2.008/2.008, chỉ 1 mẫu chạm ngưỡng cắt độ dài).
+   - Ép mô hình sinh trường `"thought"` ngắn gọn (< 25 từ) ngay đầu JSON để tự kiểm tra chọn tool, quy đổi ngày/giờ, đối chiếu ID và điều kiện số dư/tồn kho trước khi phát lệnh.
+4. **Đầu vào ASR sạch hơn (`ASR-004`) và Guardrail chặt chẽ + `RuntimeStateTracker`:**
+   - `ASR-004` loại bỏ `prompt_ids` gây lệch Positional Embedding và nhận dạng đầy đủ 634 câu chính + 1.299 lượt `history` user turns.
+   - Chốt chặn 3 bỏ bypass `_all_` ở khóa ngoại `x-ref` để chặn tuyệt đối ID khác bảng; Chốt chặn 4 (`RuntimeStateTracker`) tiền kiểm tra số dư ví/tài khoản, tồn kho `pantry`, vé/chỗ trống và trạng thái đơn hàng để không gọi lệnh `env.call()` chắc chắn thất bại (`done: False`); nâng `MAX_REACT_STEPS=10`, `MAX_NEW_TOKENS=320` kèm gợi ý khi `[read]` trả về rỗng `[]`.
+
+### Điểm nghẽn còn lại & Hướng tối ưu tiếp theo (vượt mốc 45–55+ điểm):
+- Tỷ lệ `sys.ask_missing_info` ở `SUB-007` tăng lên **20.0% (127 mẫu)** (so với 13.1% ở `SUB-006` và 14.0% ở Train), trong khi `read → write` giảm từ **46.4%** xuống **38.6%**. Cần phân tích thêm các mẫu `SUB-006` gọi `read → write` nhưng `SUB-007` chuyển sang `sys.ask_missing_info` hoặc dừng ở `read_only` để giảm hỏi thừa và tăng Recall.
+
+---
+
+## 11. Chi Tiết Lần Nộp `SUB-008` (KỶ LỤC MỚI: 42.94000) 🏆
+
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`SUB-008` (BEST CURRENT 🏆)** |
+| **File lưu trữ** | [`LifeMate/submissions/sub_008_react_qwen4b_score42.94000.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/submissions/sub_008_react_qwen4b_score42.94000.jsonl) |
+| **File gốc từ Colab** | `sub_008_react_qwen4b_experiment.jsonl` (chế độ FRESH RUN sạch sẽ) |
+| **Mã file ZAC UUID** | `b0e9f3ba-9ed2-4c68-b1d6-959d006f972f.jsonl` |
+| **Đầu vào ASR sử dụng** | [**`ASR-005`** (`asr_005_whisper_turbo_experiment.jsonl`)](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/ASR_LOG.md#7-chi-tiết-lần-chạy-asr-005-beam-search--phonetic--email-normalizer-) |
+| **Notebook Training** | [`LifeMate/notebooks/best/03_agent_train_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/03_agent_train_best.ipynb) |
+| **Notebook Inference** | [`LifeMate/notebooks/best/04_agent_inference_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/04_agent_inference_best.ipynb) |
+| **Thời gian nộp** | `13/11/2026 21:02:43` |
+| **Người thực hiện** | **Đặng Thành Tài** |
+| **Mô tả phương pháp** | **`SLM`** (`Qwen/Qwen3-4B-Instruct-2507` + Multi-Turn ReAct SFT LoRA BF16 + Balanced ReAct SFT Data + Strict Schema Whitelist + Argument Normalizer [IATA, `user_profile.city`, phonetic email] + `RuntimeStateTracker` v2 [sửa `pantry.stock`, `parking.available_spots`, `ecommerce/grocery.in_stock`, `stocks`] + Anti-Loop `read <= 2` & Anti-Early-Stop) |
+| **Track thi đấu** | **LifeMate** (Voice-driven Smart Assistant / AI Agent) |
+| **Public Score** | <span style="color: #2e7d32; font-size: 1.4em; font-weight: bold;">42.94000</span> / 100.0 (🔥 **+0.88000** so với `SUB-007`, **+8.08000** so với `SUB-006`) |
+| **Tính hợp lệ** | **100% hợp lệ** (`634` dòng, `1.395` tool calls, `0` lỗi schema qua `zaic_tools --validate`) |
+
+---
+
+### So sánh định lượng toàn diện qua 8 lần nộp bài (Script: [`analysis/compare_all_subs.py`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/analysis/compare_all_subs.py)):
+
+| Dạng lời giải / Chỉ số | Gold Train (N=1545) | SUB-001 (`6.29`) | SUB-002 (`8.33`) | SUB-003 (`7.71`) | SUB-004 (`17.74`) | SUB-005 (`29.04`) | SUB-006 (`34.86`) | SUB-007 (`42.06`) | SUB-008 (`42.94`) 🏆 | Đánh giá chuyển dịch `SUB-008` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`read → write`** | **47.7%** | 3.3% (21) | 34.7% (220) | 31.1% (197) | 36.8% (233) | 41.5% (263) | 46.4% (294) | 38.6% (245) | **42.1% (267 mẫu)** | **Hồi phục mạnh mẽ (+22 mẫu ~ +3.5%)** |
+| **`write` ngay (không `read`)** | **23.0%** | 19.9% (126) | 28.7% (182) | 27.8% (176) | 20.7% (131) | 16.1% (102) | 17.4% (110) | 16.9% (107) | **17.4% (110 mẫu)** | Kiểm soát cực kỳ ổn định |
+| **`sys.ask_missing_info`** | **14.0%** | 2.4% (15) | 25.7% (163) | 33.4% (212) | 0.8% (5) | 12.5% (79) | 13.1% (83) | 20.0% (127) | **16.6% (105 mẫu)** | **Giảm 22 mẫu hỏi thừa, sát Ground Truth (14.0%)** |
+| **Chỉ `read` (Conditional No-Op)** | **8.0%** | 4.4% (28) | 9.8% (62) | 7.4% (47) | 15.0% (95) | 18.9% (120) | 13.9% (88) | 15.6% (99) | **13.4% (85 mẫu)** | Hạn chế đọc thừa không ra quyết định |
+| **`[]` (rỗng - Out-of-scope)** | **7.2%** | 70.0% (444) | 1.1% (7) | 0.3% (2) | 26.8% (170) | 11.0% (70) | 9.3% (59) | 8.8% (56) | **10.6% (67 mẫu)** | Kiểm soát out-of-scope cân bằng |
+| **Trung bình call / mẫu** | **2.29** | 0.56 | 3.45 | 2.54 | 1.77 | 2.04 | 2.27 | 2.30 | **2.20** | **Rất gần với chuẩn Ground Truth (2.29)** |
+| **Số mẫu kịch trần (`>=6 calls`)** | **0.6% (10)** | 0.3% (2) | 24.4% (155) | 5.5% (35) | 4.1% (26) | 0.5% (3) | 1.9% (12) | 1.7% (11) | **0.9% (6 mẫu)** | **Giảm gần 50% số mẫu lặp vòng (`11` $\rightarrow$ `6`)** |
+
+---
+
+### Phân tích nguyên nhân điểm số bứt phá lên `42.94000` (+0.88000 so với SUB-007):
+
+1. **Khôi phục hoàn toàn các lệnh `pantry.consume` & Nâng cấp `RuntimeStateTracker` v2:**
+   - Ở `SUB-007`, hàm kiểm tra tồn kho bị lỗi logic kiểm tra thuộc tính `quantity` thay vì `stock` trong state của `pantry`, dẫn tới một số lệnh `pantry.consume` bị chặn nhầm.
+   - Bản v2 sửa chuẩn sang `stock`, đồng thời bổ sung bộ lọc kiểm tra chỗ trống `available_spots` cho `parking`, kiểm tra `in_stock` và giỏ hàng rỗng cho `ecommerce` / `grocery`, và chặn gọi lệnh mua/bán đối với mã chỉ số thị trường (`VNINDEX`, `VN30`) trong `stocks`.
+2. **Cơ chế Strict Schema Whitelist & Argument Normalizer toàn diện:**
+   - Loại bỏ triệt để các tham số sinh ra ngoài schema chính thức qua `normalize_and_filter_tool_args`.
+   - Sửa lỗi suy đoán mã sân bay IATA phổ biến (`DLT` $\rightarrow$ `DLI`, `DXB` $\rightarrow$ `DAD`, `CXR`...), tự động điền `origin` từ `user_profile.city` thay vì mặc định `HAN`.
+   - Chuẩn hóa email đọc bằng lời nói và định dạng số điện thoại/ngày giờ thống nhất.
+3. **Cân bằng dữ liệu SFT & Tối ưu hóa phân phối hành vi ReAct:**
+   - Loại bỏ tỷ lệ upsample 2x của `sys.ask_missing_info` trong Notebook 03 (thay thế bằng +150 mẫu chất lượng cao `read -> write` đa bước có đối chiếu kết quả observation).
+   - Nhờ đó, tỷ lệ hỏi lại bị đội lên ở `SUB-007` (20.0%, 127 mẫu) đã được kéo về mức lành mạnh **16.6% (105 mẫu)** (giảm 22 câu hỏi thừa), chuyển dịch trực tiếp thành các chuỗi `read -> write` thành công (**tăng từ 38.6% lên 42.1%, +22 mẫu**).
+4. **Giới hạn lặp thông minh `read <= 2` & chống dừng non:**
+   - Khi một công cụ `read` cùng loại được gọi quá 2 lần mà không có tham số mới, hệ thống kích hoạt chốt chặn nhắc nhở mô hình ra quyết định hành động hoặc kết thúc, giảm số mẫu kịch trần từ **11 mẫu xuống 6 mẫu (0.9%)**.
+   - Khắc phục hiện tượng Agent dừng non khi đọc ra danh sách nhiều thực thể nhưng chưa thực hiện thao tác trên thực thể thỏa mãn điều kiện.
+
+---
+
+### Định hướng tối ưu hóa tiếp theo (chinh phục mốc 48.0 - 55.0+ điểm):
+1. **ASR Fine-Tuning nâng cao:** Mặc dù `ASR-005` đã cải thiện đáng kể với Beam Search và Normalizer, việc fine-tune hoàn chỉnh với SpecAugment trên toàn bộ 5.036 cặp audio vẫn là chìa khóa để giảm thiểu triệt để lỗi từ khóa thực thể lạ.
+2. **Entity Resolution liên bảng (Multi-Turn Disambiguation):** Tinh chỉnh mô hình phân biệt rõ ràng hơn giữa các thực thể có tên giống nhau giữa các ứng dụng khác nhau (ví dụ tên liên hệ trong danh bạ với người nhận trong ứng dụng chuyển tiền/giao hàng).
+
 
 
