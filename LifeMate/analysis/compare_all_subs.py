@@ -71,6 +71,12 @@ if not sub008_path.exists():
 if sub008_path.exists():
     cols.append(("SUB-008 (42.94)", sub008_path))
 
+sub009_path = LM / "submissions" / "sub_009_e2e_lifemate_score61.78000.jsonl"
+if not sub009_path.exists():
+    sub009_path = LM / "submissions" / "sub_009_e2e_lifemate_experiment.jsonl"
+if sub009_path.exists():
+    cols.append(("SUB-009 (61.78)", sub009_path))
+
 col_stats = [(lbl, analyze_file(p)) for lbl, p in cols if p.exists()]
 
 width = 43 + 18 * len(col_stats)

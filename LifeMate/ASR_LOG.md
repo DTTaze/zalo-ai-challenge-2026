@@ -14,7 +14,8 @@ Tất cả các file kết quả nhận dạng giọng nói được lưu trữ 
 | **`ASR-002`** | [`asr_002_whisper_large_v3_turbo.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_002_whisper_large_v3_turbo.jsonl) | `openai/whisper-large-v3-turbo` (~809M) | `public_test` | 634 / 634 | ~929 KB | [`SUB-002`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#5-chi-tiết-lần-nộp-sub-002-baseline-2-fix--react-zero-shot) (8.33000) | 07/11/2026 |
 | **`ASR-003`** | [`asr_003_whisper_large_v3_turbo_finetuned.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_003_whisper_large_v3_turbo_finetuned.jsonl) | `openai/whisper-large-v3-turbo` (**LoRA Fine-Tuned** ~809M) | `public_test` | 634 / 634 | ~924 KB | [`SUB-005`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#8-chi-tiết-lần-nộp-sub-005-2904000-điểm) (29.04000), [`SUB-006`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#9-chi-tiết-lần-nộp-sub-006-kỷ-lục-3486000) (34.86000) | 11/11/2026 |
 | **`ASR-004`** | [`asr_004_whisper_turbo_experiment.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_004_whisper_turbo_experiment.jsonl) | `openai/whisper-large-v3-turbo` (**Clean LoRA / Zero Positional Drift** ~809M) | `public_test` | 634 / 634 (+1.299 history turns) | ~972 KB | [`SUB-007`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#10-chi-tiết-lần-nộp-sub-007-kỷ-lục-4206000) (42.06000) | 12/11/2026 |
-| **`ASR-005`** | [`asr_005_whisper_turbo_experiment.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_005_whisper_turbo_experiment.jsonl) | `openai/whisper-large-v3-turbo` (**Beam Search num_beams=3 + Phonetic & Email Normalizer**) | `public_test` | 634 / 634 (+1.299 history turns) | ~980 KB | [`SUB-008`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#11-chi-tiết-lần-nộp-sub-008-kỷ-lục-mới-4294000-) (<span style="color: #2e7d32; font-weight: bold;">42.94000</span>) 🏆 | 13/11/2026 |
+| **`ASR-005`** | [`asr_005_whisper_turbo_experiment.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_005_whisper_turbo_experiment.jsonl) | `openai/whisper-large-v3-turbo` (**Beam Search num_beams=3 + Phonetic & Email Normalizer**) | `public_test` | 634 / 634 (+1.299 history turns) | ~980 KB | [`SUB-008`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#11-chi-tiết-lần-nộp-sub-008-kỷ-lục-mới-4294000-) (42.94000) | 13/11/2026 |
+| **`ASR-Gipformer`** | [`hugebenevolence/lifemate-final/asr-gipformer`](https://huggingface.co/hugebenevolence/lifemate-final) | `Gipformer 68M RNN-T` (**ONNX / CPU Multi-Threading**) | `public_test` | 634 / 634 | ~270 MB (ONNX) | [`SUB-009`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#12-chi-tiết-lần-nộp-sub-009-kỷ-lục-mới-6178000-) (<span style="color: #2e7d32; font-weight: bold; font-size: 1.2em;">61.78000</span>) 🏆 | 15/11/2026 |
 
 ---
 
@@ -148,14 +149,14 @@ Mỗi dòng trong file `asr_001_whisper_small_baseline.jsonl` có định dạng
 
 | Thuộc tính | Chi tiết |
 | :--- | :--- |
-| **Mã định danh nội bộ** | **`ASR-005` (BEST CURRENT 🏆)** |
+| **Mã định danh nội bộ** | **`ASR-005`** |
 | **File lưu trữ** | [`LifeMate/asr_predictions/asr_005_whisper_turbo_experiment.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_005_whisper_turbo_experiment.jsonl) |
 | **Mô hình ASR** | `openai/whisper-large-v3-turbo` (~809M parameters, Beam Search `num_beams=3`, không `prompt_ids`) |
 | **Tập dữ liệu đầu vào** | `public_test` (634 mẫu audio `.wav` chính + 1.299 lượt audio `user` trong `history`) |
 | **Độ bao phủ** | 634 / 634 mẫu hoàn thành đầy đủ (100%, 0 mẫu thiếu audio) |
 | **Notebook thực thi** | [`LifeMate/notebooks/best/01_asr_train_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/01_asr_train_best.ipynb) & [`LifeMate/notebooks/best/02_asr_inference_best.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/02_asr_inference_best.ipynb) |
 | **Kỹ thuật nổi bật** | **Beam Search tất định (`num_beams=3`)** giúp tìm chuỗi token tối ưu toàn cục; huấn luyện tích hợp **SpecAugment** (`mask_time_prob=0.05`, `mask_feature_prob=0.04`); kết hợp module `normalize_vietnamese_asr_text` chuẩn hóa toàn diện: email đọc bằng lời (*"a còng"* $\rightarrow$ `"@"*), âm vị gây hiểu lầm (*"hãy lịch"* $\rightarrow$ *"hủy lịch"*, *"máy mới/mấy mưa"* $\rightarrow$ *"mai mưa"*), địa danh và số điện thoại trên cả câu chính và 1.299 lượt `history` |
-| **Submission kết nối** | Đầu vào trực tiếp cho Agent trong lần nộp **`SUB-008`** (Public Score: <span style="color: #2e7d32; font-weight: bold;">42.94000</span> 🏆) |
+| **Submission kết nối** | Đầu vào trực tiếp cho Agent trong lần nộp **`SUB-008`** (Public Score: 42.94000) |
 
 ### Đánh giá chất lượng & Cải tiến của `ASR-005`:
 1. **Giải mã Beam Search (`num_beams=3`) tối ưu chuỗi âm vị:**
@@ -163,7 +164,34 @@ Mỗi dòng trong file `asr_001_whisper_small_baseline.jsonl` có định dạng
 2. **Khử triệt để lỗi chuyển ngữ văn bản tiếng Việt & Email bằng lời nói:**
    - Xử lý các mẫu có email đọc bằng lời nói tiếng Việt như *"nguyễn văn a a còng gmail chấm com"* $\rightarrow$ `nguyenvana@gmail.com`.
    - Sửa các từ nhận dạng sai thanh điệu hoặc ngữ âm miền Bắc/Trung/Nam: *"hãy lịch"* $\rightarrow$ *"hủy lịch"*, *"dời lịch"* thay vì *"đời lịch"*.
-3. **Đóng góp vào kỷ lục mới `42.94000` (`SUB-008`):**
+3. **Đóng góp vào kỷ lục `42.94000` (`SUB-008`):**
    - Văn bản đầu vào chuẩn xác giúp SLM Agent phân loại intent chính xác hơn, giảm tỷ lệ hỏi lại thừa `sys.ask_missing_info` từ **20.0%** xuống **16.6%** và tăng số mẫu `read -> write` thành công lên **42.1% (267 mẫu)**.
+
+---
+
+## 8. Chi Tiết Lần Chạy `ASR-Gipformer` (Gipformer 68M RNN-T ONNX CPU) 🏆
+
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`ASR-Gipformer` (BEST CURRENT 🏆)** |
+| **Nguồn trọng số** | Thư mục `asr-gipformer` trong [`hugebenevolence/lifemate-final`](https://huggingface.co/hugebenevolence/lifemate-final) (`encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt`) |
+| **Mô hình ASR** | `Gipformer 68M RNN-T` (Mô hình nén ONNX cực nhẹ ~68M parameters) |
+| **Cơ chế suy luận** | `sherpa-onnx` Offline Recognizer chạy trực tiếp trên **CPU** đa luồng (`LIFEMATE_ASR_THREADS=4`), hoàn toàn không sử dụng GPU VRAM |
+| **Tập dữ liệu đầu vào** | `public_test` (634 mẫu audio `.wav` chính + history turns) |
+| **Độ bao phủ** | 634 / 634 mẫu hoàn thành đầy đủ 100% |
+| **Notebook thực thi** | [`LifeMate/notebooks/best/lifemate-zac-2026.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/lifemate-zac-2026.ipynb) |
+| **Kỹ thuật nổi bật** | Chuyển đổi ASR sang kiến trúc RNN-T (Recurrent Neural Network Transducer) chuyên biệt cho tiếng Việt; loại bỏ hiện tượng Hallucination và ảo giác lặp từ; thực thi trên CPU giải phóng 100% GPU VRAM cho mô hình ngôn ngữ lớn Qwen3.5-4B |
+| **Submission kết nối** | Đầu vào trực tiếp cho Agent trong lần nộp **`SUB-009`** (Public Score: <span style="color: #2e7d32; font-size: 1.25em; font-weight: bold;">61.78000</span> 🏆) |
+
+### Đánh giá chất lượng & Cải tiến đột phá của `ASR-Gipformer`:
+1. **Giải phóng triệt để tài nguyên GPU (Zero GPU VRAM footprint):**
+   - Trước đây các bản Whisper Large-v3-Turbo chiếm tới 2.5GB – 3GB VRAM, gây nghẽn bộ nhớ khi chạy đồng thời cùng LLM trên card T4 (16GB) hoặc L4 (22GB), ngăn cản việc chạy song song 2 server vLLM.
+   - Gipformer 68M chạy siêu nhanh trên CPU thông qua `sherpa-onnx` ONNX Runtime đa luồng (4 threads/worker), nhường trọn vẹn 100% GPU VRAM cho Qwen3.5-4B FP16 với context dài 16K token.
+2. **Khắc phục lỗi căn chỉnh vị trí (Monotonic Alignment of RNN-T):**
+   - Kiến trúc RNN-T xử lý tuần tự từ trái qua phải, tuyệt đối không bị hiện tượng trôi vị trí (positional drift) như cấu trúc Transformer Encoder-Decoder của Whisper.
+   - Nhận diện cực kỳ chuẩn xác các số liệu, thời gian, tên thực thể riêng và câu lệnh đàm thoại tự nhiên của người Việt mà không bị ảo giác lặp từ hay chèn phụ đề YouTube.
+3. **Đòn bẩy đưa điểm số bứt phá lên `61.78000` (+18.84000 so với SUB-008):**
+   - Chất lượng nhận dạng cao, tốc độ xử lý nhanh kết hợp với E1P Agent loop đã giúp tỷ lệ mẫu thực hiện đúng chuỗi `read -> write` tăng vọt lên **50.2% (318 mẫu)** và đẩy điểm số toàn pipeline lên mức kỷ lục 61.78000.
+
 
 
