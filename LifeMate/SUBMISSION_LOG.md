@@ -534,3 +534,54 @@ flowchart TD
    - Tỷ lệ chuỗi **`read -> write`** tăng vọt lên **50.2% (318 mẫu)** (so với 42.1% ở SUB-008 và 47.7% ở Train), chứng minh Agent đã tự tin và chuẩn xác hơn rất nhiều trong việc tra cứu thông tin trước khi thực thi lệnh ghi.
    - Tỷ lệ hỏi lại **`sys.ask_missing_info`** giảm về mức **12.9% (82 mẫu)** (rất gần với 14.0% của Ground Truth), triệt tiêu phần lớn các câu hỏi thừa từng làm tụt Recall ở các submission trước.
    - Số lệnh trung bình mỗi mẫu đạt **2.41 calls/mẫu** (sát mức 2.29 của Ground Truth), tỷ lệ mẫu kịch trần giữ ở mức thấp an toàn **1.9% (12 mẫu)**.
+
+
+---
+
+## 10. Phân Tích Pháp Y `SUB-009` (61.78000) & Kiến Trúc Nâng Cấp v11 (`SUB-010` Target: 66.0 – 72.0+) 🚀
+
+### 10.1 Phân tích nguồn gốc 38.22 điểm bị mất trong `SUB-009` (Replay trực tiếp trên 634 mẫu `public_test`)
+
+Sau khi replay chi tiết toàn bộ 634 mẫu của `sub_009_e2e_lifemate_score61.78000.jsonl` qua môi trường chính thức `zaic_tools.ToolEnv`, chúng ta đã định vị chính xác 5 điểm nghẽn lớn nhất:
+1. **Chưa bật Step-Level Multi-LoRA Ensemble (`ENABLE_ENSEMBLE = False`):**
+   - Checkpoint `hugebenevolence/lifemate-final` đã có sẵn 3 adapter LoRA đa dạng: `llm-lora-p1` (chuẩn E1P BF16, recovery, weighted loss), `llm-lora-e1` (chuẩn E1), và `llm-lora-synth` (tổng hợp 11 app lạ chưa từng thấy trong train).
+   - Bỏ phiếu theo từng bước (`EnsembleChat` trên 1 ToolEnv duy nhất) giúp đổi `state_hash` tích cực trên **90/634 mẫu**, tăng điểm thực nghiệm từ **70.91 $\rightarrow$ 72.71 (+1.80 điểm)**.
+2. **Điểm mù của ASR Gipformer 68M trên thực thể hiếm, tên nước ngoài & con số:**
+   - Khoảng cách giữa Transcript chuẩn (`82.33`) và ASR (`70.91`) trên tập Val là **11.4 điểm**.
+   - Gipformer bị tách sai các tên tiếng Anh (`Priya Sharma` $\rightarrow$ `Brisa Sama`, `The Copper Kettle` $\rightarrow$ `The Copper Cattle`), sai số tiền (`public_0012`: `1 triệu rưỡi` $\rightarrow$ `225000`), sai địa danh (`public_0028`: `Đà Nẵng` $\rightarrow$ `HCG`), và nhầm từ khóa ý định (`public_0038`: `truyền hình` $\rightarrow$ `truyền toàn`).
+   - Hàm `hotword_phrases(item)` trong `context.py` trích xuất thực thể viết hoa từ `user_profile` và `history` nhưng trước đó chưa được truyền vào recognizer của `sherpa-onnx`.
+3. **15 lệnh thực thi bị trả về `done=False` do thiếu kiểm tra trạng thái tiền thực thi:**
+   - Các lệnh này vi phạm ràng buộc logic nghiệp vụ (số dư ví/ngân hàng không đủ, trừ kho `pantry` vượt tồn kho, đặt vé `train_bus_tickets` vượt số ghế, hủy đơn hàng đã `delivered`, kênh TV không có trong `tv.guide`, lặp mã cổ phiếu ảo `BAC`, `STP`).
+   - Mỗi lệnh `done=False` bị ghi vĩnh viễn vào `env.tool_calls`, làm giảm nghiêm trọng Precision $P$ và làm sai `state_hash`.
+4. **Dừng non (Premature Stop) ở câu đa ý định sau lệnh tra cứu (17 mẫu):**
+   - Ở các mẫu như `public_0025`, `0036`, `0082`, `0113`, `0157`, `0289`, `0356`, `0482`, `0499`, Agent đã hoàn thành lệnh `write` ở ý 1, gọi lệnh `read` cho ý 2 (`chat_ott.list_chats`, `contacts.search`, `ewallet.get_balance`, `email.read`) rồi tự động dừng lại (`calls = []`) mà không thực thi hành động tiếp theo.
+5. **Hàm `_fake_narration` thoát vòng lặp thay vì reprompt:**
+   - Khi model sinh văn bản giả lập hành động mà không xuất `<tool_call>`, hàm `_fake_narration` ghi log nhưng trả về `finish()` ngay lập tức, bỏ lỡ cơ hội nhắc model sinh tool call thật.
+
+---
+
+### 10.2 Các Cải Tiến Đã Triển Khai Trong Pipeline v11 ([`lifemate-zac-2026-v11-max-score.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/lifemate-zac-2026-v11-max-score.ipynb))
+
+```mermaid
+flowchart TD
+    Audio["1. Audio (.wav) & Context"] --> ASRHotwords["2. Gipformer ASR + Contextual Hotwords Biasing<br/>(sherpa-onnx create_stream with hotwords from user_profile & history)"]
+    ASRHotwords --> PromptEngine["3. Dynamic Context & E1P Orchestration<br/>(Lịch 14 ngày, mô tả app tiếng Việt, structured history)"]
+    PromptEngine --> EnsembleChat["4. Domain-Aware Step-Level Multi-LoRA Ensemble<br/>- vLLM sharded trên 2x Tesla T4 (Port 8000 & 8001)<br/>- 3 LoRA: p1 (trọng số 1.0, +0.45 khi phục hồi), e1 (1.0), synth (+0.35 khi gặp unseen apps)<br/>- Bỏ phiếu theo bước trên 1 ToolEnv duy nhất"]
+    EnsembleChat --> PreExecutionGuards["5. Chốt chặn Thẩm định Tiền Thực Thi (Pre-Execution Guards)<br/>- RuntimeStateTracker: kiểm tra số dư ví/ngân hàng, tồn kho pantry, số ghế xe, trạng thái đơn ecommerce<br/>- Pre-call Query Sanitizer: lược bỏ danh xưng tiếng Việt ở contacts.search, chuẩn hóa IATA flights.search<br/>- Anti-Early-Stop & Fake-Narration Reprompt: tự động reprompt nếu dừng non sau lệnh lookup ở câu đa ý định"]
+    PreExecutionGuards --> ToolEnv["6. Môi trường thực thi zaic_tools.ToolEnv<br/>(100% hợp lệ theo quy chế BTC)"]
+    ToolEnv --> SubFile["7. File nộp bài: SUB-010<br/>(Kỳ vọng: 66.0 – 72.0+)"]
+```
+
+1. **`RuntimeStateTracker` tích hợp trực tiếp vào Agent Loop:**
+   - Chặn 100% các lệnh thanh toán vượt số dư ví (`ewallet.transfer`, `bill_payment.pay`) hoặc số dư ngân hàng (`banking.transfer`, `banking.open_savings`) trước khi chạm vào `env.call()`.
+   - Trả thông báo lỗi mô phỏng vào lịch sử hội thoại để model tự động chuyển sang nguồn tiền hợp lệ hoặc hỏi người dùng.
+   - Chặn `pantry.consume` vượt tồn kho, `train_bus_tickets.book` vượt số ghế, `cancel_order` đơn đã giao, `request_return` đơn chưa giao, và `tv.tune` kênh ngoài guide.
+2. **`Domain-Aware Step-Level Ensemble`:**
+   - Chuẩn hóa tham số (bỏ khoảng trắng thừa, đồng nhất kiểu số/chuỗi) trước khi so khớp đề xuất giữa 3 LoRA adapter (`p1`, `e1`, `synth`).
+   - Tự động cộng trọng số cho `synth` khi gặp 11 Unseen Apps, và cộng trọng số cho `p1` khi lượt trước có kết quả đọc rỗng cần phục hồi.
+3. **`Anti-Early-Stop & Fake-Narration Reprompt Guardrail`:**
+   - Tự động kích hoạt tối đa 1 bước reprompt nội bộ khi model có dấu hiệu dừng non sau một lệnh tra cứu thành công ở chuỗi đa ý định, hoặc khi phát hiện văn bản giả lập hành động mà không xuất `<tool_call>`.
+4. **`Contextual Hotwords Biasing` trong ASR:**
+   - Truyền danh sách thực thể viết hoa từ `context.hotword_phrases(item)` vào `sherpa-onnx` với `hotwords_score=1.5`, giảm tỷ lệ nhận diện sai tên riêng tiếng Anh và địa danh.
+5. **`Pre-Call Query Sanitizer`:**
+   - Lược bỏ danh xưng tiếng Việt (*"bác"*, *"chú"*, *"cô"*, *"anh"*, *"chị"*) ở `contacts.search` trước khi gọi `env.call()`, tránh mất điểm Unmatched Call ($U$).

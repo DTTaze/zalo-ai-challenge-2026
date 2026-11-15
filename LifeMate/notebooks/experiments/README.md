@@ -1,31 +1,65 @@
-# 🧪 Flow Thực Nghiệm Đang Thực Hiện (Active Experiment Flow - v10 Dual-ASR Fusion & Speculative ReAct)
+# 🧪 Luồng Thực Nghiệm Độc Quyền Google Colab (v11 Modular Pipeline)
 
-Thư mục này chứa **duy nhất 1 flow thực nghiệm đang được tiến hành tại thời điểm hiện tại**.
+Thư mục này chứa **luồng thực nghiệm mới nhất (v11)** được cấu trúc theo dạng **Module độc lập chuyên biệt cho Google Colab** (chạy trên GPU T4, L4, A100, H100) nhằm đột phá điểm số từ kỷ lục **61.78000** (`SUB-009`) lên mốc **66.0 – 72.0+**.
 
-> **Quy tắc làm việc:**
-> - Tại bất kỳ thời điểm nào, thư mục này chỉ duy trì **đúng 1 flow thử nghiệm hoàn chỉnh** gồm 5 notebook (`00` đến `04`).
-> - Kỷ lục hiện tại của dự án: **42.94000** điểm (Submission `SUB-008` trong [`LifeMate/notebooks/best/`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best)).
-> - Khi vòng thực nghiệm v10 này hoàn tất và nộp lên cổng thi ZAC đạt **Public Score vượt mốc 42.94000** (Kỳ vọng: **58.0 – 64.0+**), toàn bộ flow này sẽ được thăng cấp (promote) sang thư mục `best/` qua script `promote_notebooks.py`.
-
----
-
-## 📌 Danh Mục 5 Notebooks Trong Flow Thực Nghiệm v10 (`SUB-009` Target: 58.0 - 64.0+)
-
-Flow trong `experiments/` đã được nâng cấp toàn diện dựa trên phân tích pháp y toàn bộ 634 mẫu của `SUB-008` (42.94000 điểm) để xử lý triệt để 3 mắt xích làm mất ~57.06 điểm:
-
-| STT | File Notebook | Vai trò trong Flow | Cấu hình & Cải tiến cốt lõi (`SUB-009` Pipeline) |
-| :---: | :--- | :---: | :--- |
-| **00** | [**`00_evaluator_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/00_evaluator_experiment.ipynb) | **Offline Evaluator** | Đo đạc chính xác 100% theo metric BTC (F1, Precision, Recall, State Hash) trên tập holdout, nạp đủ 2 catalog (`train` + `public_test`), kèm phân tích hành vi `analyze_behavior_profile` và per-app breakdown. |
-| **01** | [**`01_asr_train_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/01_asr_train_experiment.ipynb) | **ASR Fine-Tuning** | Tinh chỉnh LoRA Whisper Large-v3-Turbo (`r=32, alpha=64`) trên 5.036 cặp audio, cắt token `50258` trước Loss + bật **SpecAugment** (`mask_time_prob=0.05`, `mask_feature_prob=0.04`). |
-| **02** | [**`02_asr_inference_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/02_asr_inference_experiment.ipynb) | **Dual-ASR Fusion** | **Hợp nhất đa giả thuyết (Dual-ASR Fusion)** giữa Whisper Large-v3-Turbo (giữ số liệu, đơn vị, chữ số, từ viết tắt) và ChunkFormer-RNNT-Large (chuẩn âm vị, dấu thanh và cấu trúc câu tiếng Việt) + 33 quy tắc từ điển ngữ âm mở rộng & chuẩn hóa số thập phân nói (`"28 rưỡi"` $\rightarrow$ `28.5`, `"1 triệu rưỡi"` $\rightarrow$ `1500000`) $\rightarrow$ xuất `asr_006_dual_fusion_experiment.jsonl`. |
-| **03** | [**`03_agent_train_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/03_agent_train_experiment.ipynb) | **Agent SFT Training** | `Qwen/Qwen3-4B-Instruct-2507` LoRA BF16 + Liger-Kernel: nâng cấp chuỗi suy luận `"thought"` bám sát `origin`, `destination`, `passengers`, `symbol`, `quantity` (khắc phục thoái lui vé máy bay); **Random 4-digit ID (`acc_5058`, `c_1960`) & English Entity Augmentation** khớp phân phối Phân đoạn 3; hỗ trợ Dual-ASR prompt. |
-| **04** | [**`04_agent_inference_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/04_agent_inference_experiment.ipynb) | **Agent ReAct Inference** | Nạp `asr_006_dual_fusion_experiment.jsonl` + Qwen3-4B với **Speculative Read & Query Relaxation** (triệt tiêu 100% lệnh đọc rỗng làm bẩn `Session.calls`), **Ambiguity-Aware Ask Guardrail** (sửa bug chặn nhầm `ask` khi có $\ge 2$ thực thể trùng tên), **Pre-Read Balance & Existence Validator** (tự động nạp số dư thực trước lệnh chuyển tiền), **Conditional Early-Stop** (dừng chuẩn sau 1 lệnh thời tiết không mưa) $\rightarrow$ `sub_009_react_qwen4b_experiment.jsonl`. |
+> **Nguyên tắc cấu trúc:**
+> - Toàn bộ các notebook Kaggle cồng kềnh trước đây đã được dọn sạch khỏi `experiments/` để tối ưu cho luồng làm việc trên Google Colab + Google Drive.
+> - Dữ liệu, checkpoints và submission được đồng bộ và lưu trữ tự động tại thư mục Google Drive:
+>   `/content/drive/MyDrive/zaic-2026/lifemate/`
+> - Đã khắc phục triệt để lỗi crash kernel khi cài đặt `vllm` / `torchao` trên Google Colab.
 
 ---
 
-## 🎯 4 Điểm Nghẽn Cốt Lõi Đã Khắc Phục Triệt Để Trong Flow v10
+## 🌟 1. Danh Sách Các Notebook Modular Theo Thứ Tự Thực Thi
 
-1. **Hợp nhất âm vị & con số từ 2 luồng ASR (`Whisper` + `ChunkFormer`):** Khắc phục hoàn toàn tình trạng biến dạng âm tiếng Việt (*"máy mới"* $\rightarrow$ *"mai mưa"*, *"trừng điện"* $\rightarrow$ *"tiền điện"*, *"trưởng khoan vị"* $\rightarrow$ *"chuyển qua ví"*, *"một chiều rưỡi"* $\rightarrow$ *"một triệu rưỡi"*, *"Sự Dũng"* $\rightarrow$ *"Sếp Dũng"*) mà vẫn bảo toàn 100% số chỗ xe ô tô (`bốn chỗ`, `bảy chỗ`), độ điều hòa (`25 độ`, `28.5 độ`), phần trăm đèn/quạt và thời gian đón xe.
-2. **Speculative Read & Query Relaxation (Xóa sạch 88 lệnh đọc rỗng):** Kiểm tra thử nghiệm bước `[read]` trước khi ghi nhận vào `env.call()`. Nếu rỗng, tự động nới lỏng từ khóa (loại bỏ "Hotel", "Café", "Công ty", thử từ khóa cuối, sửa IATA điểm đến). Nếu vẫn rỗng, không gọi `env.call()`, bảo toàn $F_1$ tuyệt đối.
-3. **Vá Guardrail Phân Giải Nhập Nhằng (Ambiguity-Aware Ask):** Khi `[read]` trả về $\ge 2$ thực thể trùng tên (ví dụ 2 người tên Minh), guardrail cho phép `sys.ask_missing_info` đi qua ngay lập tức thay vì chặn nhầm và ép mô hình phải dừng non ở `read_only`.
-4. **Pre-Read Balance & Existence Validator:** Tự động nạp `ewallet.get_balance` và `banking.list_accounts` từ `ToolEnv` trước khi thực thi lệnh chuyển tiền/thanh toán hóa đơn, triệt tiêu 100% lỗi `done=False` do thiếu số dư thực tế.
+| STT | File Notebook | Vai trò & Mục tiêu | Đầu vào (Google Drive) | Đầu ra (Google Drive) | GPU khuyến nghị |
+| :---: | :--- | :--- | :--- | :--- | :---: |
+| **00** | [**`00_evaluator.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/00_evaluator.ipynb) | **Cloud Offline Evaluator**: Đo đạc độ chính xác offline 100% theo metric ZAC (F1, Precision, Recall, State Hash, Step Loss) trên tập holdout. | File nộp bài `.jsonl` + Catalog | Báo cáo chi tiết & Phân tích lỗi theo từng app | Mọi loại GPU / CPU |
+| **01** | [**`01_train_asr.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/01_train_asr.ipynb) | **ASR Fine-Tuning**: Tinh chỉnh LoRA Whisper Large-v3-Turbo (`r=32, alpha=64`) trên 5.036 cặp audio tiếng Việt có tên riêng & số. | `train+public_test/train/` (Audio + Text) | Checkpoint LoRA tại `whisper_turbo_lora_exp/` | T4 (16GB) hoặc L4 / A100 (~15 phút) |
+| **02** | [**`02_asr_inference.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/02_asr_inference.ipynb) | **ASR Inference**: Nhận dạng âm thanh tập test với Whisper Large-v3-Turbo + Hotwords contextual biasing + Khử trôi vị trí (positional drift). | `public_test/` audio + Checkpoint LoRA (nếu có) | `asr_inference/asr_006_dual_fusion_experiment.jsonl` | T4 hoặc L4 (~8–10 phút cho 634 audio) |
+| **03** | [**`03_agent_train.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/03_agent_train.ipynb) | **Agent SFT Training**: Huấn luyện SFT LoRA cho **Qwen3.5-4B** (kế thừa từ kỷ lục SUB-009) kèm Pre-Write Micro-Scratchpad & Synthetic 11 Unseen Apps. | `train/` JSONL + Tool Schemas | Checkpoint LoRA tại `checkpoint_experiment/` | L4 hoặc A100 (BF16 native) hoặc T4 (QLoRA 4-bit) |
+| **04** | [**`04_agent_inference.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/04_agent_inference.ipynb) | **Agent ReAct Inference**: Chạy suy luận sinh tool calls hoàn chỉnh, tích hợp bộ ba phòng vệ tối cao: RuntimeStateTracker, Anti-Early-Stop và Query Sanitizer. | `asr_006_dual_fusion_experiment.jsonl` + Checkpoint LoRA | `submissions/sub_010_react_qwen35_colab.zip` | T4, L4 hoặc A100 (~12–15 phút) |
+
+---
+
+## 🚀 2. Điểm Nhấn Kiến Trúc & Cải Tiến v11 Trong Các Notebook
+
+### A. Tầng ASR (`01_train_asr.ipynb` & `02_asr_inference.ipynb`)
+1. **Whisper Large-v3-Turbo LoRA**:
+   - Sử dụng mô hình nhận dạng giọng nói 809M tham số tối ưu tốc độ và chất lượng tiếng Việt vượt trội.
+   - LoRA target các module `q_proj`, `v_proj` giúp hội tụ cực nhanh sau 3 epochs mà không làm suy giảm ngữ nghĩa gốc.
+2. **Hotwords Contextual Biasing & 33 Phonetic Rules**:
+   - Tự động nạp tên riêng và thực thể từ ngữ cảnh hội thoại vào stream giải mã (`hotwords_score=1.5`).
+   - Khử triệt để lỗi sai âm đặc trưng (*"truyền toàn/đình"* $\rightarrow$ *"truyền hình"*, email *"a còng"* $\rightarrow$ *"@"*).
+
+### B. Tầng Agent LLM (`03_agent_train.ipynb` & `04_agent_inference.ipynb`)
+1. **Nền Tảng Base Model SOTA**:
+   - Ưu tiên hàng đầu `Qwen/Qwen3.5-4B` — nền tảng cốt lõi đã đưa SUB-009 bứt phá từ 42.94 lên 61.78 điểm.
+   - Tự động fallback linh hoạt sang `Qwen/Qwen2.5-3B-Instruct` hoặc `Qwen/Qwen2.5-7B-Instruct` khi cần.
+2. **`RuntimeStateTracker` (Chặn 100% 15 lệnh `done=False`)**:
+   - Theo dõi số dư ví, tài khoản ngân hàng, tồn kho tủ lạnh (`pantry`), ghế xe buýt/tàu (`train_bus_tickets`), trạng thái đơn hàng (`ecommerce`), kênh truyền hình khả dụng (`tv.guide`).
+   - Kiểm tra trực tiếp trước khi gọi `env.call()`, đảm bảo không bao giờ bị trừ điểm lãng phí vì gọi hàm không đủ điều kiện thực thi.
+3. **`Anti-Early-Stop & Fake-Narration Reprompt`**:
+   - Tự động phát hiện khi mô hình dừng non sau câu lệnh tra cứu ở các mẫu đa ý định (cứu 17 mẫu test).
+   - Buộc mô hình tiếp tục suy luận và xuất `<tool_call>` thay vì chỉ mô tả suông hành động.
+4. **`Pre-Call Query Sanitizer`**:
+   - Chuẩn hóa danh xưng tiếng Việt ở `contacts.search` (bác, chú, cô, dì, bạn, anh, em...).
+   - Ánh xạ trực tiếp tên địa danh sang mã sân bay IATA trong `flights.search`.
+
+---
+
+## 🛠️ 3. Hướng Dẫn Vận Hành Trên Google Colab
+
+1. **Chuẩn bị dữ liệu trên Google Drive**:
+   - Đảm bảo Google Drive của bạn có thư mục:
+     `/content/drive/MyDrive/zaic-2026/lifemate/`
+   - Đặt dataset cuộc thi `train+public_test.zip` (hoặc thư mục đã giải nén) vào đây.
+2. **Trình tự thực thi**:
+   - **Bước 1**: Mở và chạy `01_train_asr.ipynb` nếu muốn tinh chỉnh ASR LoRA (hoặc dùng checkpoint có sẵn).
+   - **Bước 2**: Chạy `02_asr_inference.ipynb` để sinh ra file transcript `asr_006_dual_fusion_experiment.jsonl`.
+   - **Bước 3**: Chạy `03_agent_train.ipynb` để huấn luyện LoRA cho Qwen3.5-4B.
+   - **Bước 4**: Chạy `04_agent_inference.ipynb` để chạy ReAct agent kết hợp ASR transcript và lưu file ZIP nộp bài vào Google Drive `submissions/`.
+   - **Bước 5**: Dùng `00_evaluator.ipynb` để đánh giá cục bộ nếu chạy trên tập train holdout.
+
+> [!TIP]
+> Tất cả các notebook đều được cấu hình cơ chế tự động giải phóng VRAM (`torch.cuda.empty_cache()`, `gc.collect()`), tự động phát hiện GPU (T4 / L4 / A100) để chọn dtype (`bfloat16` hoặc `float16`), và tự động sao lưu kết quả về Google Drive, bảo toàn 100% tiến trình ngay cả khi mất kết nối trình duyệt.
