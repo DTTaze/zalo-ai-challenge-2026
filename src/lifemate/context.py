@@ -21,14 +21,70 @@ def date_reference(current_time: str) -> dict:
 
 
 def normalize_asr(text: str) -> str:
-    """Gipformer writes upper case without punctuation; the agent reads lower-case text (public 30.77 -> 38.80 with this alone)."""
-    return " ".join(text.lower().split())
+    """Enhanced phonetic & text normalizer for Vietnamese ASR:
+    Converts to lower-case, normalizes spoken currency/numbers, symbols, email/URLs,
+    and common phonetic speech errors."""
+    if not text:
+        return ""
+    t = " " + text.lower() + " "
+
+    # 1. Spoken email & URLs
+    t = re.sub(r"\s+a\s*còng\s+", "@", t)
+    t = re.sub(r"\s+chấm\s*com\b", ".com", t)
+    t = re.sub(r"\s+chấm\s*vi\s*en\b", ".vn", t)
+    t = re.sub(r"\s+chấm\s*nét\b", ".net", t)
+
+    # 2. Spoken numbers / currency patterns
+    num_map = {
+        "một triệu rưỡi": "1500000",
+        "hai triệu rưỡi": "2500000",
+        "ba triệu rưỡi": "3500000",
+        "bốn triệu rưỡi": "4500000",
+        "năm triệu rưỡi": "5500000",
+        "sáu triệu rưỡi": "6500000",
+        "bảy triệu rưỡi": "7500000",
+        "tám triệu rưỡi": "8500000",
+        "chín triệu rưỡi": "9500000",
+        "mười triệu rưỡi": "10500000",
+        "triệu rưỡi": "1500000",
+        "nửa triệu": "500000",
+        "trăm rưỡi": "150000",
+        "hai trăm rưỡi": "250000",
+        "ba trăm rưỡi": "350000",
+        "bốn trăm rưỡi": "450000",
+        "năm trăm rưỡi": "550000",
+        "sáu trăm rưỡi": "650000",
+        "bảy trăm rưỡi": "750000",
+        "tám trăm rưỡi": "850000",
+        "chín trăm rưỡi": "950000",
+    }
+    for phrase, val in num_map.items():
+        t = re.sub(r"\b" + phrase + r"\b", val, t)
+
+    # 3. Known phonetic / domain misrecognitions
+    phonetic_fixes = {
+        r"\btruyền toàn\b": "truyền hình",
+        r"\bhát ca gờ\b": "đà nẵng",
+        r"\bvov một\b": "vov1",
+        r"\bvov hai\b": "vov2",
+        r"\bvov ba\b": "vov3",
+        r"\bvtv một\b": "vtv1",
+        r"\bvtv hai\b": "vtv2",
+        r"\bvtv ba\b": "vtv3",
+        r"\bvtv sáu\b": "vtv6",
+        r"\bhtv bảy\b": "htv7",
+        r"\bhtv chín\b": "htv9",
+    }
+    for pat, repl in phonetic_fixes.items():
+        t = re.sub(pat, repl, t)
+
+    return " ".join(t.split())
 
 
 _ID_LIKE = re.compile(r"^[a-z]+_[0-9a-z_]+$")
 
 
-def hotword_phrases(item: dict, limit: int = 80) -> list[str]:
+def hotword_phrases(item: dict, limit: int = 100) -> list[str]:
     """Names and titles the speaker may say, taken only from what inference already sees before decoding: the user profile and
     the history's tool calls and results (contacts, events, programmes, notes ...). Upper case, for Gipformer's BPE vocabulary.
     Full short values that carry a capital letter, plus runs of capitalised words inside longer text ("gặp Peter Hansen góp ý")."""
@@ -49,6 +105,12 @@ def hotword_phrases(item: dict, limit: int = 80) -> list[str]:
         walk(turn.get("tool_results") or [])
         for call in turn.get("tool_calls") or []:
             walk(call.get("arguments") or {})
+    for app in (item.get("context") or {}).get("installed_apps") or []:
+        if isinstance(app, str):
+            strings.append(app)
+        elif isinstance(app, dict) and "name" in app:
+            strings.append(app["name"])
+
     out: dict[str, None] = {}
     for s in strings:
         s = " ".join(re.sub(r"[^\w\s]", " ", s).split())

@@ -4,50 +4,46 @@ Thư mục `LifeMate/notebooks/` được tổ chức tinh gọn thành **chính
 
 ```
 LifeMate/notebooks/
-├── best/                  # 🏆 Chứa flow notebook tạo ra submission có điểm cao nhất (61.78000)
-├── experiments/           # 🧪 Chứa thực nghiệm đang thực hiện (duy nhất 1 flow tại một thời điểm)
-├── lifemate-zac-2026.ipynb# 🌟 Flagship End-to-End Notebook Kaggle 2x T4 đạt kỷ lục 61.78000
+├── best/                  # 🏆 Chứa flow notebook tạo ra submission có điểm cao nhất & kiến trúc v12
+│   ├── lifemate-zac-2026.ipynb # 🌟 Flagship End-to-End Notebook All-in-One (Score: 61.78000 -> Target 70+)
+│   ├── 00_evaluator_best.ipynb
+│   ├── 01_asr_train_best.ipynb
+│   ├── 02_asr_inference_best.ipynb
+│   ├── 03_agent_train_best.ipynb
+│   └── 04_agent_inference_best.ipynb
+├── experiments/           # 🧪 Chứa thực nghiệm v12 module rời (tương thích 100% với best)
+│   ├── 00_evaluator.ipynb
+│   ├── 01_train_asr.ipynb
+│   ├── 02_asr_inference.ipynb
+│   ├── 03_agent_train.ipynb
+│   └── 04_agent_inference.ipynb
 ├── COLAB_PATHS.md         # 🗺️ Quy chuẩn đường dẫn Google Drive đồng bộ Colab
 └── README.md              # 📖 Hướng dẫn tổng quan và cơ chế luân chuyển flow
 ```
 
 ---
 
-## 📌 1. Thư Mục [`best/`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best) — Lưu Trữ Flow Điểm Cao Nhất (Score: 61.78000) 🏆
+## 🌟 Kiến Trúc Thống Nhất LifeMate v12 (Dual-ASR + Native E1P2 + 4-LoRA Active Guardrails)
 
-Chứa **flow hoàn chỉnh** của các notebook đã tạo ra submission có điểm số cao nhất hiện tại trên Public Leaderboard (**Submission `SUB-009` - 61.78000 điểm**):
+Toàn bộ hệ thống từ `01 -> 04` và notebook all-in-one [`lifemate-zac-2026.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/lifemate-zac-2026.ipynb) đều sử dụng chung mã nguồn lõi tại `src/lifemate`:
 
-- [**`lifemate-zac-2026.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/lifemate-zac-2026.ipynb): **Flagship End-to-End Pipeline**: Tự động cài đặt thư viện (`vllm`, `sherpa-onnx`), cấu hình sharded dual-GPU T4, tải mô hình ASR Gipformer 68M ONNX (CPU) + Qwen3.5-4B LoRA `p1` (vLLM local server), chạy trọn vẹn E1P ReAct Agent Loop trên 634 mẫu `public_test` đạt **61.78000** điểm.
-- [**`00_evaluator_best.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/00_evaluator_best.ipynb): Đánh giá offline holdout chuẩn metric BTC, kèm `analyze_behavior_profile` và per-app breakdown.
-- [**`01_asr_train_best.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/01_asr_train_best.ipynb): Tinh chỉnh LoRA Whisper Large-v3-Turbo (`r=32`, `alpha=64` trên `q,k,v,out,fc1,fc2`), chuẩn hóa cắt token `50258` trước khi tính Loss, bật SpecAugment (`mask_time_prob=0.05`, `mask_feature_prob=0.04`).
-- [**`02_asr_inference_best.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/02_asr_inference_best.ipynb): Suy luận ASR sạch (bỏ `prompt_ids` tránh lệch vị trí decoder), Beam Search tất định (`num_beams=3`) + Hậu xử lý ngữ âm/email/địa danh cho 634 mẫu + 1.299 lượt `history` user turns (`ASR-005`).
-- [**`03_agent_train_best.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/03_agent_train_best.ipynb): Huấn luyện Multi-Turn ReAct SFT LoRA BF16 trên **`Qwen/Qwen3-4B-Instruct-2507`** (`Liger-Kernel`, `MAX_SEQ_LENGTH=6144`), bỏ 2x upsample `sys.ask_missing_info` (+150 `read -> write` đa bước), Concise `"thought"` Reasoning và Augmentation cho Cross-App + Unseen Apps (`216` mẫu). Xuất `checkpoint_best`.
-- [**`04_agent_inference_best.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/best/04_agent_inference_best.ipynb): Suy luận ReAct (`MAX_REACT_STEPS=10`, `MAX_NEW_TOKENS=320`, `enable_thinking=False`) kèm **Strict Schema Whitelist**, **Argument Normalizer** (IATA, `user_profile.city`, email), **`RuntimeStateTracker` v2**, chặn lặp `read <= 2` và chống dừng non, từng đạt **42.94000** điểm (`SUB-008`).
-
----
-
-## 📌 2. Thư Mục [`experiments/`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments) — Chứa Thực Nghiệm Đang Thực Hiện (1 Flow Duy Nhất)
-
-Chứa **duy nhất 1 flow thực nghiệm đang phát triển** tại bất kỳ thời điểm nào:
-
-- [**`00_evaluator_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/00_evaluator_experiment.ipynb)
-- [**`01_asr_train_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/01_asr_train_experiment.ipynb)
-- [**`02_asr_inference_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/02_asr_inference_experiment.ipynb)
-- [**`03_agent_train_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/03_agent_train_experiment.ipynb)
-- [**`04_agent_inference_experiment.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/04_agent_inference_experiment.ipynb)
-
----
-
-## 🔄 Cơ Chế Luân Chuyển Flow (Promotion Workflow)
-
-```mermaid
-flowchart LR
-    Exp["1. Thư mục experiments/<br/>(Phát triển ý tưởng mới, train & test)"] --> Eval["2. Tạo file nộp bài &<br/>Nộp lên BTC ZAC"]
-    Eval --> Check{"Public Score > 61.78000?"}
-    Check -- Có --> Promote["3. Thăng cấp (Promote):<br/>Sao chép toàn bộ flow experiments/<br/>sang best/ làm kỷ lục mới"]
-    Check -- Không --> Analyze["4. Ghi nhận nhật ký SUBMISSION_LOG.md<br/>& Tiếp tục tinh chỉnh trong experiments/"]
-```
-
-1. Mọi cải tiến kỹ thuật chỉ được thực hiện bên trong thư mục `experiments/`.
-2. Khi thực nghiệm đạt điểm số Public Leaderboard cao hơn kỷ lục hiện tại (> **61.78000**), toàn bộ flow trong `experiments/` hoặc file notebook độc lập tương ứng sẽ được cập nhật sang thư mục `best/`.
-3. Nhờ đó, thư mục `best/` luôn được bảo vệ an toàn và sẵn sàng tái hiện kết quả cao nhất bất kỳ lúc nào.
+1. [**`01_train_asr.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/01_train_asr.ipynb):
+   - Huấn luyện `openai/whisper-large-v3-turbo` LoRA (`r=32, alpha=64`) trên 5.036 cặp audio `train` + `history`.
+   - Hard-example oversampling 2x cho số tiền, ngày giờ, tên tiếng Anh, địa danh, mã IATA.
+   - Trích xuất và xuất file `domain_lexicon.json` chuẩn 36 ứng dụng lên Google Drive.
+2. [**`02_asr_inference.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/02_asr_inference.ipynb):
+   - **Dual-ASR Fusion**: Gipformer 68M RNN-T ONNX (CPU + Contextual Hotwords từ `user_profile` + `history` + catalog) kết hợp Whisper Turbo LoRA (GPU).
+   - Neo số liệu & thực thể (Anchor Fusion) + Bộ chuẩn hóa 35 quy tắc ngữ âm/email/tiền tệ.
+   - Xuất file chuẩn `asr_transcripts.jsonl` dùng trực tiếp cho notebook 04.
+3. [**`03_agent_train.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/03_agent_train.ipynb):
+   - Huấn luyện `Qwen/Qwen3.5-4B` LoRA (`r=32, alpha=64`) adapter **`llm-lora-p2`** theo chuẩn **Native Tool-Calling (`qwen3_coder` format)**.
+   - Nạp 2.777 trajectories SFT: 1.345 Gold Train E1P2, 600 Error-Recovery (empty search retry, balance fallback), 800 Unseen Shopping (search -> add_to_cart -> checkout), 450 Multi-Intent Completion.
+   - Loss Masking chỉ tính trên assistant tokens, lưu checkpoint `llm-lora-p2` vào Google Drive.
+4. [**`04_agent_inference.ipynb`**](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/04_agent_inference.ipynb):
+   - Khởi động local vLLM server nạp đồng thời **4 LoRA Adapters** (`p2:E1P2`, `p1:E1P`, `synth:E1P2`, `e1:E1`).
+   - Domain-Aware Weighted Voting trên **1 `ToolEnv` duy nhất per sample**.
+   - **Active Guardrails**:
+     - *Pre-Call Argument Sanitizer*: Cắt danh xưng tiếng Việt (`Bác`, `Cô`, `Chú`...) trong `contacts.search(query=...)`, sửa mã IATA.
+     - *Exact Catalog `RuntimeStateTracker`*: Kiểm tra số dư (`banking`, `ewallet`), tồn kho (`pantry`), số ghế (`train_bus_tickets`), trạng thái đơn (`ecommerce`), triệt tiêu toàn bộ lỗi `done=False`.
+     - *1-Shot Completion Reprompt Guard*: Tự động nhắc khi model quên `checkout` sau `add_to_cart` hoặc quên gửi tin nhắn ở cuối chuỗi đa ý định.
+   - Nhận trực tiếp `asr_transcripts.jsonl` từ Notebook 02, xuất `submission.jsonl`.

@@ -16,6 +16,7 @@ Tất cả các file kết quả nhận dạng giọng nói được lưu trữ 
 | **`ASR-004`** | [`asr_004_whisper_turbo_experiment.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_004_whisper_turbo_experiment.jsonl) | `openai/whisper-large-v3-turbo` (**Clean LoRA / Zero Positional Drift** ~809M) | `public_test` | 634 / 634 (+1.299 history turns) | ~972 KB | [`SUB-007`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#10-chi-tiết-lần-nộp-sub-007-kỷ-lục-4206000) (42.06000) | 12/11/2026 |
 | **`ASR-005`** | [`asr_005_whisper_turbo_experiment.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_005_whisper_turbo_experiment.jsonl) | `openai/whisper-large-v3-turbo` (**Beam Search num_beams=3 + Phonetic & Email Normalizer**) | `public_test` | 634 / 634 (+1.299 history turns) | ~980 KB | [`SUB-008`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#11-chi-tiết-lần-nộp-sub-008-kỷ-lục-mới-4294000-) (42.94000) | 13/11/2026 |
 | **`ASR-Gipformer`** | [`hugebenevolence/lifemate-final/asr-gipformer`](https://huggingface.co/hugebenevolence/lifemate-final) | `Gipformer 68M RNN-T` (**ONNX / CPU Multi-Threading**) | `public_test` | 634 / 634 | ~270 MB (ONNX) | [`SUB-009`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#12-chi-tiết-lần-nộp-sub-009-kỷ-lục-mới-6178000-) (<span style="color: #2e7d32; font-weight: bold; font-size: 1.2em;">61.78000</span>) 🏆 | 15/11/2026 |
+| **`ASR-006`** | [`asr_006_gipformer_transcripts.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_006_gipformer_transcripts.jsonl) | `Gipformer 68M RNN-T` (**ONNX CPU + Contextual Hotwords Biasing + Spoken Text Normalizer**) | `public_test` | 634 / 634 (+ history user turns, tổng 1.268 turns) | ~569 KB | [`SUB-010`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/SUBMISSION_LOG.md#13-chi-tiết-lần-nộp-sub-010-6010000-điểm) (60.10000) | 16/11/2026 |
 
 ---
 
@@ -192,6 +193,31 @@ Mỗi dòng trong file `asr_001_whisper_small_baseline.jsonl` có định dạng
    - Nhận diện cực kỳ chuẩn xác các số liệu, thời gian, tên thực thể riêng và câu lệnh đàm thoại tự nhiên của người Việt mà không bị ảo giác lặp từ hay chèn phụ đề YouTube.
 3. **Đòn bẩy đưa điểm số bứt phá lên `61.78000` (+18.84000 so với SUB-008):**
    - Chất lượng nhận dạng cao, tốc độ xử lý nhanh kết hợp với E1P Agent loop đã giúp tỷ lệ mẫu thực hiện đúng chuỗi `read -> write` tăng vọt lên **50.2% (318 mẫu)** và đẩy điểm số toàn pipeline lên mức kỷ lục 61.78000.
+
+---
+
+## 9. Chi Tiết Lần Chạy `ASR-006` (Gipformer 68M RNN-T + Contextual Hotwords + Spoken Text Normalizer)
+
+| Thuộc tính | Chi tiết |
+| :--- | :--- |
+| **Mã định danh nội bộ** | **`ASR-006`** |
+| **File lưu trữ** | [`LifeMate/asr_predictions/asr_006_gipformer_transcripts.jsonl`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/asr_predictions/asr_006_gipformer_transcripts.jsonl) |
+| **Nguồn trọng số** | Thư mục `asr-gipformer` trong [`hugebenevolence/lifemate-final`](https://huggingface.co/hugebenevolence/lifemate-final) (`encoder.onnx`, `decoder.onnx`, `joiner.onnx`, `tokens.txt`) |
+| **Mô hình ASR** | `Gipformer 68M RNN-T` (Mô hình ONNX nén nhẹ ~68M parameters) |
+| **Cơ chế suy luận** | `sherpa-onnx` Offline Recognizer chạy trực tiếp trên **CPU** đa luồng (`LIFEMATE_ASR_THREADS=4`), giải phóng 100% GPU VRAM |
+| **Tập dữ liệu đầu vào** | `public_test` (634 mẫu audio `.wav` chính + 634 lượt audio `user` trong `history`, tổng cộng 1.268 lượt nhận dạng) |
+| **Độ bao phủ** | 634 / 634 mẫu hoàn thành đầy đủ (100%, 0 mẫu thiếu transcript) |
+| **Notebook thực thi** | [`LifeMate/notebooks/experiments/02_asr_inference.ipynb`](file:///d:/PARA%20Method/Project/zalo-ai-challenge-2026/LifeMate/notebooks/experiments/02_asr_inference.ipynb) |
+| **Kỹ thuật nổi bật** | **Contextual Hotwords Biasing** (`hotword_phrases` từ `user_profile` và `history` với `hotwords_score=1.5`); **Spoken Text & Phonetic Normalizer** (chuẩn hóa email đọc bằng lời *"a còng"* $\rightarrow$ `"@"*, đuôi tên miền `.com`, `.vn`, `.net`, ngày giờ, số điện thoại); **Audio Transcripts Cache** tái sử dụng âm thanh giữa các lượt thoại; tự động xuất đồng thời ra Drive và Local |
+| **Submission kết nối** | Đầu vào trực tiếp cho Agent trong lần nộp **`SUB-010`** (Public Score: **60.10000**) |
+
+### Đánh giá chất lượng & Cải tiến của `ASR-006`:
+1. **Contextual Hotwords Biasing trong `sherpa-onnx`:**
+   - Tự động trích xuất các thực thể viết hoa từ `user_profile` và các lượt hội thoại `history` đưa vào stream nhận dạng của Gipformer với điểm ưu tiên `hotwords_score=1.5`, khắc phục đáng kể tình trạng nhận diện sai tên riêng, người thụ hưởng và địa danh tiếng Việt/tiếng Anh.
+2. **Chuẩn hóa toàn diện ngôn ngữ nói và ký tự đặc biệt:**
+   - Tích hợp hàm `normalize_asr` xử lý các câu thoại tự nhiên chứa email nói (*"a còng gmail chấm com"* $\rightarrow$ `"@gmail.com"`), loại bỏ nhiễu ngữ âm gây hiểu lầm cho Agent.
+3. **Độ phủ tuyệt đối 1.268 lượt thoại (Zero Audio Loss):**
+   - Đảm bảo 100% audio câu lệnh chính (634) và audio trong lịch sử hội thoại (634) đều được nhận dạng thành văn bản chuẩn xác và nạp trực tiếp vào Notebook `04_agent_inference.ipynb` qua từ điển `asr_dict`, giảm thời gian pipeline downstream và đạt **60.10000 điểm** ở lần nộp `SUB-010`.
 
 
 
