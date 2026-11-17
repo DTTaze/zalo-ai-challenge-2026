@@ -24,10 +24,15 @@ from .toolenv import new_env
 
 
 def find_split(root: Path) -> str:
-    found = sorted(p.name for p in root.iterdir() if (p / f"{p.name}_tools_catalog.json").is_file())
-    if len(found) != 1:
-        raise SystemExit(f"expected one split folder with a tools catalog under {root}, found {found}")
-    return found[0]
+    # 1. Check if root itself contains *_tools_catalog.json
+    catalogs = list(root.glob("*_tools_catalog.json"))
+    if catalogs:
+        return catalogs[0].name.replace("_tools_catalog.json", "")
+    # 2. Check direct subdirectories under root
+    found = sorted(p.name for p in root.iterdir() if p.is_dir() and (p / f"{p.name}_tools_catalog.json").is_file())
+    if len(found) == 1:
+        return found[0]
+    raise SystemExit(f"expected one split folder with a tools catalog under {root}, found {found}")
 
 
 class Predictor:

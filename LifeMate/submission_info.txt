@@ -1,0 +1,25 @@
+==========================================================
+  ZALO AI CHALLENGE 2026 - FINAL SOLUTION SUBMISSION
+  TRACK: LifeMate
+==========================================================
+
+1. Team Name:
+   makeptitgreatagain
+
+2. Public Google Drive Submission Folder:
+   https://drive.google.com/drive/folders/1saebUEghxTH2tOsZGLlkH34jU2ECibWO
+
+3. Archive File Name:
+   zaic2026_lifemate_makeptitgreatagain.tar.gz
+
+4. MD5 Checksum:
+   1f1300e61f0a9ef0a06440ebbd797a8e
+
+5. Uncompressed Size (Bytes):
+   18557048345
+
+6. Compressed Size (Bytes):
+   16839200010 (~16.84 GB)
+
+==========================================================
+Status: File generated locally on disk and background upload to Google Drive is in progress!

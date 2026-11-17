@@ -14,7 +14,8 @@ VALIDATION_IDS = PROJECT / "configs" / "splits" / "validation_ids.json"
 def items(root: Path, split: str) -> Iterator[dict]:
     if not split.replace("_", "").isalnum():
         raise ValueError(f"unsupported split: {split}")
-    path = root / split / f"{split}.jsonl"
+    split_dir = root / split if (root / split).is_dir() else root
+    path = split_dir / f"{split}.jsonl"
     with path.open(encoding="utf-8") as source:
         for line in source:
             if line.strip():
@@ -22,15 +23,17 @@ def items(root: Path, split: str) -> Iterator[dict]:
 
 
 def audio_path(root: Path, split: str, relative: str) -> Path:
-    base = (root / split / "audio").resolve()
-    path = (root / split / relative).resolve()
+    split_dir = root / split if (root / split).is_dir() else root
+    base = (split_dir / "audio").resolve()
+    path = (split_dir / relative).resolve()
     if not path.is_relative_to(base) or not path.is_file():
         raise ValueError(f"invalid or missing audio path: {relative}")
     return path
 
 
 def catalog(root: Path, split: str) -> dict[str, dict]:
-    path = root / split / f"{split}_tools_catalog.json"
+    split_dir = root / split if (root / split).is_dir() else root
+    path = split_dir / f"{split}_tools_catalog.json"
     raw = json.loads(path.read_text(encoding="utf-8"))
     # "_app": the app's Vietnamese name and description (users name apps that way: "app đi chợ"); read by agent.user_message (E1P)
     return {t["name"]: {**t, "_app": {"id": app["id"], "name": app.get("name_vi", ""), "description": app.get("description", "")}}

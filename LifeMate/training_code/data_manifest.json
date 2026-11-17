@@ -1,0 +1,165 @@
+{
+  "challenge": "Zalo AI Challenge 2026 - LifeMate",
+  "training_source": "Zalo AI Challenge 2026 LifeMate train split + SFT E1P2 trajectories",
+  "asr_model": {
+    "name": "Gipformer 68M RNN-T ONNX",
+    "source": "https://huggingface.co/hugebenevolence/lifemate-final",
+    "parameters": "68M",
+    "runtime": "sherpa-onnx (CPU 4-threads, 0% GPU VRAM)"
+  },
+  "llm_model": {
+    "name": "Qwen/Qwen3.5-4B",
+    "parameters": "4.0B (< 5.0B rule limit)",
+    "context_length": 16384,
+    "lora_adapters": [
+      "llm-lora-p1",
+      "llm-lora-e1",
+      "llm-lora-synth"
+    ]
+  },
+  "total_parameters": "~4.1B (< 6.0B system limit)",
+  "training_files": [
+    {
+      "path": "training_code/data/train/train_e1p2_sft.jsonl",
+      "size_bytes": 61837163,
+      "sha256": "10d5f0b00cc5f7586741db71e9c4e08d05f360c3b99666e89ba18c402f4917c0"
+    },
+    {
+      "path": "training_code/data/train/val_e1p2_holdout.jsonl",
+      "size_bytes": 917563,
+      "sha256": "98c1d8d9c58b517d28adc840cbd92f4889d8351ac970cb1489cdcc8578a95579"
+    }
+  ],
+  "model_files": [
+    {
+      "path": "models/adapters/llm-lora-p1/adapter_config.json",
+      "size_bytes": 1740,
+      "sha256": "8eb20871f31b0ae03b360cf11c756e598fc4408fbbc97a8664865094da3c2c47"
+    },
+    {
+      "path": "models/adapters/llm-lora-p1/adapter_model.safetensors",
+      "size_bytes": 129934448,
+      "sha256": "77604f0bda94836158d0278aacf9346a54aaab9b9035787a4868eb82363ba06a"
+    },
+    {
+      "path": "models/adapters/llm-lora-p1/chat_template.jinja",
+      "size_bytes": 7756,
+      "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+    },
+    {
+      "path": "models/adapters/llm-lora-p1/tokenizer.json",
+      "size_bytes": 19989325,
+      "sha256": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523"
+    },
+    {
+      "path": "models/adapters/llm-lora-p1/tokenizer_config.json",
+      "size_bytes": 7143,
+      "sha256": "ed91dbfe24abeb87d9617a90571b13cf4c5a0e485a3e602b36ee14fe09b62380"
+    },
+    {
+      "path": "models/gipformer/bpe.model",
+      "size_bytes": 270695,
+      "sha256": "289dbb44527c13c419ae3a4d8ce6a349f01a97f8777e69934a77e3692d2f10db"
+    },
+    {
+      "path": "models/gipformer/config.json",
+      "size_bytes": 577,
+      "sha256": "c14c8b1b7f54c329eb7a96f0729f4c4ae3687b91b65a4816b7386e34fc6192c2"
+    },
+    {
+      "path": "models/gipformer/decoder.onnx",
+      "size_bytes": 5165084,
+      "sha256": "b716980989e5357c8d8c955713d46b23de3127a43307f473be549ca3732f4df6"
+    },
+    {
+      "path": "models/gipformer/encoder.onnx",
+      "size_bytes": 263107048,
+      "sha256": "0635fd70fb209a5467edd7375e2f71ea562f57c1ba9eea9378fc5a4be46477b9"
+    },
+    {
+      "path": "models/gipformer/joiner.onnx",
+      "size_bytes": 4104465,
+      "sha256": "695a42490790a37bc680161a112c43c695608f2fa5e4b61a558cb465a8931913"
+    },
+    {
+      "path": "models/gipformer/lifemate_manifest.json",
+      "size_bytes": 779,
+      "sha256": "84591419bb4ffa8636236aa6c48e4174417852ac4faa2d04649840fe965f695a"
+    },
+    {
+      "path": "models/gipformer/tokens.txt",
+      "size_bytes": 25847,
+      "sha256": "f536d03c2e95ebd2930cf0abec88e823bd17d3c1933da7ae6a82db3b80605e15"
+    },
+    {
+      "path": "models/Qwen3.5-4B/.gitattributes",
+      "size_bytes": 1570,
+      "sha256": "34448b82c17d60fec9b65b1f093c115ddbaadc04beb1b0140b6bfed2e012a930"
+    },
+    {
+      "path": "models/Qwen3.5-4B/chat_template.jinja",
+      "size_bytes": 7756,
+      "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+    },
+    {
+      "path": "models/Qwen3.5-4B/config.json",
+      "size_bytes": 3161,
+      "sha256": "ddc63e1c717afa86c865bb5e01313d89d72bb53b97ad4a8a03ba8510c0621670"
+    },
+    {
+      "path": "models/Qwen3.5-4B/LICENSE",
+      "size_bytes": 11544,
+      "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
+    },
+    {
+      "path": "models/Qwen3.5-4B/merges.txt",
+      "size_bytes": 3353259,
+      "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+    },
+    {
+      "path": "models/Qwen3.5-4B/model.safetensors-00001-of-00002.safetensors",
+      "size_bytes": 5329398688,
+      "sha256": "26a93f066e1916adb13453dae5a0c707c0fbc71299ed98779571a907b8e74c61"
+    },
+    {
+      "path": "models/Qwen3.5-4B/model.safetensors-00002-of-00002.safetensors",
+      "size_bytes": 3990429408,
+      "sha256": "cb544bd9bfae93dc59b0f22b292f5933573854a7f9b97835c67060d7d910e188"
+    },
+    {
+      "path": "models/Qwen3.5-4B/model.safetensors.index.json",
+      "size_bytes": 76196,
+      "sha256": "cf3f798ee02ba45f9622aa8892a47369ab667d0afbf154ee7c2212de42e6302d"
+    },
+    {
+      "path": "models/Qwen3.5-4B/preprocessor_config.json",
+      "size_bytes": 390,
+      "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+    },
+    {
+      "path": "models/Qwen3.5-4B/README.md",
+      "size_bytes": 77661,
+      "sha256": "1406be1b6b8fd8a6545870da516912804756593628a1d0fb0a7965211e82a7bb"
+    },
+    {
+      "path": "models/Qwen3.5-4B/tokenizer.json",
+      "size_bytes": 12807982,
+      "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+    },
+    {
+      "path": "models/Qwen3.5-4B/tokenizer_config.json",
+      "size_bytes": 16710,
+      "sha256": "316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8"
+    },
+    {
+      "path": "models/Qwen3.5-4B/video_preprocessor_config.json",
+      "size_bytes": 385,
+      "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+    },
+    {
+      "path": "models/Qwen3.5-4B/vocab.json",
+      "size_bytes": 6722759,
+      "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+    }
+  ]
+}
