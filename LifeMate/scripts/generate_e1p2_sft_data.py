@@ -15,10 +15,16 @@ import random
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, os.path.abspath("."))
-from src.lifemate.agent import HISTORY_GUIDANCE, _tool_defs, prompt_for, user_message
-from src.lifemate.data import catalog, installed_tools
-from src.lifemate.history import structured_history
+try:
+    from lifemate.agent import HISTORY_GUIDANCE, _tool_defs, prompt_for, user_message
+    from lifemate.data import catalog, installed_tools
+    from lifemate.history import structured_history
+except ImportError:
+    from src.lifemate.agent import HISTORY_GUIDANCE, _tool_defs, prompt_for, user_message
+    from src.lifemate.data import catalog, installed_tools
+    from src.lifemate.history import structured_history
 
 PROJECT_ROOT = Path("LifeMate")
 DATA_ROOT = PROJECT_ROOT / "datasets" / "train+public_test"

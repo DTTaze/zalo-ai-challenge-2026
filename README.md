@@ -22,6 +22,8 @@ zalo-ai-challenge-2026/
 │   ├── docs/                     # Tài liệu quy định và đặc tả từ BTC
 │   ├── notebooks/                # Các notebook nghiên cứu và huấn luyện (ASR, LLM, LoRA)
 │   ├── scripts/                  # Scripts tiện ích và công cụ tự động hóa
+│   ├── src/                      # Package Python cốt lõi của track LifeMate
+│   │   └── lifemate/             # Module Agent E1P2, ASR Gipformer, ToolEnv, Docker Inference
 │   ├── training_code/            # Mã nguồn huấn luyện offline & tạo data_manifest.json
 │   ├── Dockerfile                # Dockerfile kế thừa vllm/vllm-openai:v0.10.1.1
 │   ├── predict.sh                # Entrypoint suy luận offline (tự khởi động vLLM + Agent loop)
@@ -29,8 +31,6 @@ zalo-ai-challenge-2026/
 │   ├── README.md                 # Báo cáo kỹ thuật chi tiết giải pháp LifeMate
 │   ├── submission_info.txt       # Thông số MD5, byte size và link Drive nộp bài
 │   └── SUBMISSION_LOG.md         # Nhật ký chi tiết các lần nộp và tối ưu hóa
-├── src/                          # Thư viện Python cốt lõi của dự án
-│   └── lifemate/                 # Module xử lý dữ liệu, tool environment và docker inference
 ├── .gitignore                    # Cấu hình bỏ qua tệp tạm và dữ liệu nặng
 └── README.md                     # Tài liệu tổng quan dự án
 ```

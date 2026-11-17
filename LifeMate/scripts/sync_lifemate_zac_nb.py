@@ -6,7 +6,7 @@ with open(nb_path, "r", encoding="utf-8") as f:
     nb = json.load(f)
 
 # 1. Read upgraded src/lifemate files
-src_dir = Path("src/lifemate")
+src_dir = Path("LifeMate/src/lifemate") if Path("LifeMate/src/lifemate").exists() else Path("src/lifemate")
 package = {}
 for py_file in sorted(src_dir.glob("*.py")):
     package[py_file.name] = py_file.read_text(encoding="utf-8")
