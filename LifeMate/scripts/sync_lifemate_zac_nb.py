@@ -23,6 +23,7 @@ nb["cells"][4]["source"] = [c4_src]
 # We rebuild Cell 08 code to write the new package dictionary
 cell_8_code = f"""import json
 import shutil
+import sys
 from pathlib import Path
 
 # Đóng gói toàn bộ source code của package `lifemate` (E1P2 Agent, ASR Fusion, RuntimeStateTracker, Ensemble)
@@ -33,7 +34,11 @@ pkg_dir.mkdir(parents=True, exist_ok=True)
 for filename, content in package.items():
     (pkg_dir / filename).write_text(content, encoding="utf-8")
 
-print(f"✓ Đã đóng gói thành công {len(package)} modules vào {{pkg_dir}}!")
+src_path = str((WORK_DIR / "src").resolve())
+if src_path not in sys.path:
+    sys.path.insert(0, src_path)
+
+print(f"✓ Đã đóng gói thành công {len(package)} modules vào {{pkg_dir}} và thêm {{src_path}} vào sys.path!")
 """
 nb["cells"][8]["source"] = [cell_8_code]
 
