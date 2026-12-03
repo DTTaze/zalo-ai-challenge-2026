@@ -8,7 +8,7 @@ Repository lưu trữ toàn bộ mã nguồn, dữ liệu huấn luyện, notebo
 
 Cuộc thi gồm hai track nghiên cứu và ứng dụng AI chuyên sâu:
 1. **LifeMate (Voice Agent & Multimodal Assistant)**: Xây dựng trợ lý ảo thông minh tương tác bằng giọng nói (Voice-first Agent) có khả năng nghe hiểu tiếng Việt qua ASR, suy luận và gọi công cụ (Tool Calling / Function Calling) thông qua LLM hoàn toàn **offline (`--network none`)**.
-2. **DataMate**: Xử lý và phân tích dữ liệu dạng bảng (Tabular Data Modeling) phục vụ các bài toán dự đoán và tối ưu hóa.
+2. **DataMate (Tabular QA Agent)**: Agent hỏi đáp tiếng Việt trên dữ liệu dạng bảng (CSV, Excel, SQLite) hỗ trợ tool-first agent, Python code agent, DuckDB store và đánh giá theo chỉ số PA (`PA = (đúng − sai) / số câu`).
 
 ---
 
@@ -16,7 +16,23 @@ Cuộc thi gồm hai track nghiên cứu và ứng dụng AI chuyên sâu:
 
 ```text
 zalo-ai-challenge-2026/
-├── DataMate/                     # Mã nguồn, mô hình và dữ liệu cho track DataMate
+├── DataMate/                     # Mã nguồn, mô hình và pipeline cho track DataMate
+│   ├── agent_runner/             # Runner thực thi agent độc lập
+│   ├── datasets/                 # Dữ liệu train, public_test (bị gitignore)
+│   ├── docker/                   # Cấu hình Docker bổ sung
+│   ├── docs/                     # Quy định và tài liệu kỹ thuật DataMate
+│   ├── notebooks/                # Notebook thử nghiệm
+│   ├── scripts/                  # Script tiện ích (export SQLite, ...)
+│   ├── src/                      # Package Python chính (app, agents, providers, data, domain, runtime)
+│   ├── tests/                    # Kiểm thử hồi quy (pytest)
+│   ├── training_code/            # Mã nguồn huấn luyện
+│   ├── Dockerfile                # Cấu hình container cho DataMate
+│   ├── predict.sh                # Entrypoint suy luận
+│   ├── run.py                    # CLI launcher (login, predict, score)
+│   ├── requirements.txt          # Thư viện phụ thuộc pip
+│   ├── environment.yml           # Môi trường Conda
+│   ├── pyproject.toml            # Cấu hình project Python
+│   └── README.md                 # Tài liệu chi tiết track DataMate
 ├── LifeMate/                     # Toàn bộ pipeline và đóng gói nộp bài track LifeMate
 │   ├── datasets/                 # Tập dữ liệu mẫu và benchmark
 │   ├── docs/                     # Tài liệu quy định và đặc tả từ BTC
@@ -71,6 +87,33 @@ docker run --rm --gpus all --network none \
   zaic2026_lifemate_makeptitgreatagain:final
 ```
 Kết quả suy luận sẽ được tự động xuất tại `/result/submission.jsonl`.
+
+---
+
+## 📊 Track DataMate: Tabular QA Agent
+
+### 1. Kiến trúc Module (`DataMate/src/`)
+* `app/`: CLI, command API (`predict`, `score`), cấu hình, pipeline (`BatchPipeline`), checkpoint và reporting.
+* `agents/`: Luồng tool-first, luồng Python code agent (`--agent-mode tools` / `code`), prompt và ngân sách chung mỗi câu.
+* `providers/`: Client kết nối backend thử nghiệm (ChatGPT Web, Groq).
+* `data/`: Đọc split, CSV/Excel/SQLite ingestion, profiler, DuckDB store và query tools.
+* `domain/`: Registry/query engine/handler tool, rulebook, xử lý thời gian, chuẩn hoá đáp án và evaluator.
+* `runtime/`: Python sandbox và quản lý trạng thái thực thi.
+
+### 2. Cài đặt & Chạy thử nghiệm (từ thư mục `DataMate/`)
+```powershell
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+Copy-Item .env.example .env
+
+# Kiểm thử hồi quy
+python -m pytest -q
+
+# Chạy benchmark & chấm điểm (ví dụ backend Groq)
+python run.py predict --backend groq --model "<model-id>" --data-dir datasets/train --limit 100 --stratified --output submissions/train_run.jsonl --logs-dir logs/train_run
+python run.py score --pred submissions/train_run.jsonl --ref datasets/train/answers.jsonl
+```
+Chi tiết đầy đủ xem tại [DataMate/README.md](DataMate/README.md) và [LifeMate/README.md](LifeMate/README.md).
 
 ---
 
